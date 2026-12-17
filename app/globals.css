@@ -218,7 +218,9 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .fb.resolved{opacity:.72}
 .fb-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .fb-date{font-size:.85rem}
-.fb-empty{font-style:italic;font-size:.92rem;margin:6px 0 0}
+.fb.silent{padding-top:9px;padding-bottom:9px}
+.fb-nomsg{font-size:.85rem;font-style:italic}
+.list-note{margin:-4px 0 12px;font-size:.85rem;overflow-wrap:anywhere}
 .fb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
 .stars-row{display:inline-flex;gap:1px;line-height:0}
 .stars-row svg path{fill:var(--star-off);stroke:var(--star-off)}

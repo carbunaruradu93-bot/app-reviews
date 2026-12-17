@@ -25,7 +25,10 @@ const slugify = (s: string) =>
 const fmtDate = (d: string, locale: string) =>
   new Date(d).toLocaleDateString(locale, { timeZone: "Europe/Bucharest" });
 
-const isUnread = (i: Item) => !!i.message && i.status === "new";
+// Categorii disjuncte, ca numerele din file să se adune: necitite + rezolvate + fără mesaj = toate
+const isSilent = (i: Item) => !i.message?.trim();
+const isUnread = (i: Item) => !isSilent(i) && i.status === "new";
+const isResolved = (i: Item) => !isSilent(i) && i.status !== "new";
 const tone = (r: number) => (r >= 4 ? "good" : r === 3 ? "mid" : "bad");
 const avgTone = (a: number) => (a >= 4 ? "good" : a >= 3 ? "mid" : "bad");
 
@@ -139,11 +142,13 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     : items.length ? items.reduce((s, i) => s + i.rating, 0) / items.length : null;
   const counts = {
     unread: items.filter(isUnread).length,
-    resolved: items.filter((i) => i.status === "resolved").length,
+    resolved: items.filter(isResolved).length,
     all: items.length,
   };
+  const silentCount = items.filter(isSilent).length;
+  const listLimited = totalRatings > items.length; // lista încarcă doar ultimele 200
   const visible = items.filter((i) =>
-    tab === "all" ? true : tab === "resolved" ? i.status === "resolved" : isUnread(i) || leaving.has(i.id));
+    tab === "all" ? true : tab === "resolved" ? isResolved(i) : isUnread(i) || leaving.has(i.id));
   const tabs: [Tab, string][] = [["unread", t.tabUnread], ["resolved", t.tabResolved], ["all", t.tabAll]];
   const empty = tab === "unread" ? t.emptyUnread : tab === "resolved" ? t.emptyResolved : t.noFeedback;
 
@@ -218,21 +223,27 @@ export default function DashboardClient({ business, initialItems, origin, stats 
             ))}
           </div>
         </div>
+        {(silentCount > 0 || listLimited) && (
+          <p className="muted list-note">
+            {silentCount > 0 && t.listBreakdown(counts.unread, counts.resolved, silentCount, counts.all)}
+            {silentCount > 0 && listLimited && " · "}
+            {listLimited && t.showingLatest(items.length, totalRatings)}
+          </p>
+        )}
         {listErr && <p role="alert" className="err">{listErr}</p>}
         {visible.length === 0 && <p className="muted empty">{empty}</p>}
         <div className="fb-list" role="tabpanel">
           {visible.map((i) => (
             <div key={i.id} className={`fb-wrap${leaving.has(i.id) ? " leaving" : ""}`}>
               <div className="fb-clip">
-                <article className={`fb ${tone(i.rating)}${i.status === "resolved" ? " resolved" : ""}`}>
+                <article className={`fb ${tone(i.rating)}${isResolved(i) ? " resolved" : ""}${isSilent(i) ? " silent" : ""}`}>
                   <div className="fb-head">
                     <StarsRow value={i.rating} />
                     <span className="muted fb-date">{fmtDate(i.created_at, t.dateLocale)}</span>
-                    {i.status === "resolved" && <span className="tag"><CheckIcon size={12} /> {t.resolvedBadge}</span>}
+                    {isResolved(i) && <span className="tag"><CheckIcon size={12} /> {t.resolvedBadge}</span>}
+                    {isSilent(i) && <span className="muted fb-nomsg">{t.noMessage}</span>}
                   </div>
-                  {i.message
-                    ? <p className="msg">{i.message}</p>
-                    : <p className="muted fb-empty">{t.ratingOnly}</p>}
+                  {!isSilent(i) && <p className="msg">{i.message}</p>}
                   {(i.contact || isUnread(i)) && (
                     <div className="fb-foot">
                       {i.contact && (

@@ -50,7 +50,7 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 Implemented (see `ROADMAP.md`, Phase 1):
 - Public review flow: SVG stars, equal Google review button for all ratings, "Rating saved ✓", separate 1–2★ / 3★ / 4–5★ copy, phone privacy hint, busy Send button, localized errors only (codes go to the console), honeypot, 45 s cooldown, thank-you state
 - Google review link: locked read-only view by default, explicit edit mode, hard `https://` validation + soft warning for non-Google or generic Maps links
-- Dashboard: KPIs (total + average from `business_stats`, fallback to loaded rows), missing-Google-link warning, guarded "Create business" form, Unread/Resolved/All tabs, resolve animation
+- Dashboard: KPIs (total + average from `business_stats`, fallback to loaded rows), missing-Google-link warning, guarded "Create business" form, Unread/Resolved/All tabs (disjoint: unread + resolved + no-message = all; silent ratings render as compact one-line rows under All; breakdown line and "showing latest 200 of N" note), resolve animation
 - Impact & statistics (collapsed by default, below KPIs): 7d/30d/all-time switcher, funnel bars (scans → ratings → Google clicks + private feedback), 5★→1★ distribution, 14-day scans/ratings trend, rule-based EN/RO insight. Data from RPC `business_stats` (migration 005, SECURITY DEFINER with explicit owner check, `authenticated` only); without 005 it falls back to all-time counts + loaded feedback
 - Link & QR: copy link, copy invite message, QR PNG download, printable card (A5 / A4 / 2× A5 with cut guide; 3 styles; neutral headline presets; QR viewfinder corners outside the quiet zone)
 - WhatsApp reply drawer with rating-aware EN/RO templates

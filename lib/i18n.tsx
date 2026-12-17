@@ -58,7 +58,10 @@ const en = {
   noFeedback: "Nothing yet. Open the link above and leave a test rating.",
   emptyUnread: "You're all caught up. No unread feedback.",
   emptyResolved: "Nothing resolved yet.",
-  ratingOnly: "Rating only, no message",
+  noMessage: "No message",
+  listBreakdown: (u: number, r: number, n: number, all: number): string =>
+    `Unread ${u} + Resolved ${r} + No message ${n} = All ${all}. Ratings without a message (star taps only) appear only under All.`,
+  showingLatest: (n: number, total: number): string => `Showing the latest ${n} of ${total} ratings.`,
   resolvedBadge: "Resolved",
   callPhone: (n: string) => `Call ${n}`,
   markResolved: "Mark as resolved",
@@ -381,7 +384,10 @@ const ro: Dict = {
   noFeedback: "Nimic încă. Deschide linkul de mai sus și dă o notă de test.",
   emptyUnread: "Ești la zi. Niciun feedback necitit.",
   emptyResolved: "Nimic rezolvat încă.",
-  ratingOnly: "Doar notă, fără mesaj",
+  noMessage: "Fără mesaj",
+  listBreakdown: (u: number, r: number, n: number, all: number): string =>
+    `Necitite ${u} + Rezolvate ${r} + Fără mesaj ${n} = Toate ${all}. Notele fără mesaj (doar stele) apar doar în Toate.`,
+  showingLatest: (n: number, total: number): string => `Se afișează cele mai recente ${n} din ${total}.`,
   resolvedBadge: "Rezolvat",
   callPhone: (n) => `Sună la ${n}`,
   markResolved: "Marchează rezolvat",
