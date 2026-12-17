@@ -15,7 +15,11 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 | `app/r/[slug]/` | Public review page. `page.tsx` calls RPC `public_business`; `RatingFlow.tsx` = stars, feedback form, Google CTA, thank-you state, funnel tracking, honeypot, cooldown |
 | `app/dashboard/` | Owner dashboard (first business of the user). `DashboardClient.tsx` = KPIs, link/QR/invite, feedback list + tabs; `ImpactStats.tsx` = collapsible Impact & statistics section (funnel bars, star distribution, 14-day trend, rule-based insight); `stats.ts` = its shared types/helpers (server-safe); `LogoEditor.tsx` = logo dialog; `WhatsAppReply.tsx` = reply drawer (has `actions` slot for Phase 2 AI) |
 | `app/dashboard/print/` | Owner-only printable A5/A4 QR card (`@media print`) |
-| `app/login/`, `app/page.tsx`, `app/not-found.tsx` | Generic pages: never show a business logo here |
+| `app/page.tsx` + `app/Landing.tsx` | Public landing page (static; nav CTA switches to Dashboard after mount if a session exists) |
+| `app/privacy/`, `app/terms/`, `components/LegalPage.tsx` | Starter legal pages (texts in `lib/i18n.tsx` → `privacy` / `terms`; **review before launch**) |
+| `components/SiteNav.tsx` | Public site nav, wordmark, footer, `useSignedIn()` |
+| `lib/site-config.ts` | `APP_NAME`, `APP_DOMAIN`, `CONTACT_EMAIL`, company name/location placeholders: change branding here |
+| `app/login/`, `app/not-found.tsx` | Generic pages: never show a business logo here (also true for `/`, `/privacy`, `/terms`) |
 | `app/api/dev-login/` | Auto sign-in, **dev only** (`DEV_EMAIL` / `DEV_PASSWORD` in `.env.local`) |
 | `middleware.ts` | Protects `/dashboard/:path*` |
 | `components/BusinessLogo.tsx` | The only way to render a business logo (+ initials fallback) |
@@ -48,6 +52,7 @@ Implemented (see `ROADMAP.md`, Phase 1):
 - Link & QR: copy link, copy invite message, QR PNG download, printable A5/A4 card
 - WhatsApp reply drawer with rating-aware EN/RO templates
 - Logo upload/replace/remove; EN/RO toggle everywhere
+- Public site: landing `/` (hero + illustrative CSS preview, how it works, features, roadmap badged "Coming soon", trust strip, footer) and starter `/privacy` + `/terms`, all EN/RO and public (middleware only guards `/dashboard`). Pages with a `.site` root hide the app's `.top` bar and use full width (CSS `:has`). Brand/contact placeholders in `lib/site-config.ts` still to be replaced; legal text still to be reviewed
 
 SQL to confirm as run in Supabase (user ticks these; all four confirmed 2026-12-17; 005 verified working on `/dashboard` with the SECURITY DEFINER version):
 - [x] `supabase/schema.sql` (latest version, incl. `submit_feedback` with `p_id` and limits)
