@@ -6,7 +6,8 @@
 - **Next.js 15** (App Router, React 19, TypeScript), no CSS framework: plain CSS in `app/globals.css`.
 - **Supabase**: Auth (email + password), Postgres with RLS, Storage (`business-logos` bucket). Client via `@supabase/ssr`.
 - **qrcode.react** for QR codes. No other runtime deps; no paid services or API keys yet.
-- **Deploy**: Vercel, env vars `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- **Deploy**: Vercel, env vars `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`; server-only for email alerts: `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `NOTIFY_WEBHOOK_SECRET`, optional `RESEND_FROM_EMAIL`.
+- **Resend** (email alerts): plain `fetch` to `https://api.resend.com/emails`, no SDK.
 - **Working branch**: `claude/inspiring-maxwell-gg777b`.
 
 ## Map
@@ -26,6 +27,7 @@
 | `app/auth/signout/route.ts`, `components/SignOutButton.tsx` | POST sign-out (clears Supabase cookies + `ek_recovery`); button in `TopBar` on `/dashboard*` |
 | `components/AuthShell.tsx`, `lib/auth.ts` | Shared auth frame (header, card, legal note), password eye input, Google G; `safeNext()` (internal paths only), Supabase error → translated key (by `error.code` first), `isAuthExpiredError()`, `RECOVERY_COOKIE` |
 | `app/login/`, `app/reset-password/`, `app/not-found.tsx` | Generic pages: never show a business logo here (also true for `/`, `/privacy`, `/terms`) |
+| `app/api/notify/route.ts`, `lib/email/feedbackAlert.ts`, `lib/supabase/admin.ts` | Email alert to the owner for 1–3★ feedback with a message. Supabase Database Webhook (INSERT + UPDATE on `feedback`, header `x-webhook-secret` checked in constant time against `NOTIFY_WEBHOOK_SECRET`) → service-role lookup of business name, `default_lang` (missing → RO) and owner email → Resend. Sends on INSERT with a message or UPDATE where the message is new/changed (ratings are saved first, the message arrives as an UPDATE); 200 for skipped rows, 401 bad secret, 500 on lookup/send errors; `Idempotency-Key` per row + message. Email texts live in `feedbackAlert.ts` (server-side, EN/RO), every user value HTML-escaped. `admin.ts` is `server-only`: never import it from client code |
 | `app/api/dev-login/` | Auto sign-in, **dev only** (`DEV_EMAIL` / `DEV_PASSWORD` in `.env.local`) |
 | `middleware.ts` | Protects `/dashboard/:path*`; redirects to `/login?next=<path>` and carries refreshed cookies onto the redirect |
 | `components/BusinessLogo.tsx` | The only way to render a business logo (+ initials fallback) |
@@ -65,6 +67,7 @@ Implemented (see `ROADMAP.md`, Phase 1):
 - Customer page language (2026-12-17): per-business default (Automatic / EN / RO, migration 007) chosen on the server for `/r/*`, browser language as fallback, EN/RO switch kept; neutral Google invitation + filled Google button with the colour G for every rating
 - Link & QR: copy link, copy invite message, QR PNG download, printable card (A5 / A4 / 2× A5 with cut guide; 3 styles; neutral headline presets; QR viewfinder corners outside the quiet zone)
 - WhatsApp reply drawer with rating-aware EN/RO templates
+- Instant email alert (2026-12-17) for 1–3★ feedback with a message: `/api/notify` + Supabase Database Webhook + Resend (setup in `docs/LAUNCH_CHECKLIST.md` §3b; needs the Vercel env vars and a verified `mail.e-kudos.com` sending domain)
 - Logo upload/replace/remove; EN/RO toggle everywhere
 - QA hardening (2026-12-17): sign-out, reset-password gate, translated/expired-session errors on every dashboard save, star radiogroup arrow keys, field-border and star-edge contrast tokens (`--field-border`, `--star-edge`), WhatsApp 9-digit RO numbers; migration 006
 - Auth: redesigned `/login` (sign in / create account / forgot password, Continue with Google, show/hide password, translated errors), `/auth/callback`, `/reset-password`; "Get started" → `/login?mode=signup`. No magic link
