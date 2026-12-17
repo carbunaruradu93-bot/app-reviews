@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";
+import { APP_NAME } from "@/lib/site-config";
 
-// ⚠ Text legal de pornire: revizuiește-l înainte de lansare (vezi components/LegalPage.tsx)
-export const metadata: Metadata = { alternates: { canonical: "/privacy" }, title: "Privacy policy", description: "What data we collect, how it is used and stored, and how to request deletion." };
+// Textele sunt în lib/i18n.tsx → privacy (EN/RO); vezi components/LegalPage.tsx
+export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
+  title: "Privacy Policy",
+  description: `How ${APP_NAME} collects, uses and protects personal data, our Google API Services Limited Use disclosure, subprocessors, retention and your GDPR rights.`,
+};
 
 export default function Page() {
   return <LegalPage kind="privacy" year={new Date().getFullYear()} />;

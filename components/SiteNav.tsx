@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useI18n, LangToggle } from "@/lib/i18n";
 import ThemeToggle from "./ThemeToggle";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { CONTACT_EMAIL, COMPANY_LEGAL_NAME } from "@/lib/site-config";
+import { APP_NAME, CONTACT_EMAIL, COMPANY_LEGAL_NAME } from "@/lib/site-config";
 import BrandMark from "./BrandMark";
 import SignOutButton from "./SignOutButton";
 
@@ -81,7 +81,7 @@ export function SiteFooter({ year }: { year: number }) {
             ? <SignOutButton variant="link" redirectTo="/" />
             : <Link className={pending(signedIn).trim() || undefined} href="/login">{t.site.footerSignIn}</Link>}
         </nav>
-        <p className="muted site-copy">{t.site.copyright(year, COMPANY_LEGAL_NAME)}</p>
+        <p className="muted site-copy">{t.site.copyright(year, COMPANY_LEGAL_NAME ?? APP_NAME)}</p>
       </div>
     </footer>
   );

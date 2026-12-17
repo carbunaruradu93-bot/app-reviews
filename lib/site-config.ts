@@ -10,10 +10,12 @@ export const APP_DESCRIPTION = "Collect customer feedback and Google reviews for
 export const APP_DOMAIN = (process.env.NEXT_PUBLIC_SITE_URL || "https://e-kudos.com").replace(/\/+$/, "");
 // Vizibil public (subsolul site-ului, /privacy, /terms). Activează Cloudflare Email Routing înainte de a-l face cunoscut.
 export const CONTACT_EMAIL = "contact@e-kudos.com";
-export const COMPANY_LEGAL_NAME = "[Your Company / Legal Name]";
-export const COMPANY_LOCATION = "[City, Country]";
+// Entitatea juridică (SRL, CUI, sediu): de completat înainte de facturare. Cât timp e null,
+// paginile legale și subsolul folosesc APP_NAME, fără date inventate.
+export const COMPANY_LEGAL_NAME: string | null = null;
+export const COMPANY_LOCATION: string | null = null;
 // Data ultimei actualizări a textelor legale (afișată pe /privacy și /terms)
-export const LEGAL_UPDATED = "2026-12-17";
+export const LEGAL_UPDATED = "2026-12-18";
 
 // Logo final (opțional): pune fișierul în public/brand/ și setează calea aici, ex. "/brand/logo.svg".
 // Cât timp e null, <BrandMark /> desenează semnul SVG provizoriu.

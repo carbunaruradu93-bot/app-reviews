@@ -106,8 +106,11 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 
 ## 7. Pre-pilot review & cleanup
 
-- [ ] Fill `COMPANY_LEGAL_NAME` and `COMPANY_LOCATION` in `lib/site-config.ts` (they show as `[…]` placeholders on `/privacy` and `/terms`).
-- [ ] Review the starter legal text (texts in `lib/i18n.tsx`). Add the note that hosting providers (Vercel, Supabase) may keep standard technical logs (audit item #20).
+- [ ] Before billing: once the company exists, set `COMPANY_LEGAL_NAME` and `COMPANY_LOCATION` in `lib/site-config.ts` (until then they are `null` and the pages show `e-Kudos`), and add the registration number (CUI) and registered address to the Privacy Policy and Terms.
+- [x] Privacy Policy and Terms rewritten (2026-12-18) for the Google Business Profile API / OAuth review: Limited Use disclosure, controller/processor roles, subprocessors, provider logs, retention, GDPR rights, no review gating.
+- [ ] Have a lawyer review `/privacy` and `/terms` before commercial launch (especially the liability cap in Terms §9, the DPA you offer on request, and governing law).
+- [ ] Make sure `contact@e-kudos.com` really receives mail (Cloudflare Email Routing, §2): the Privacy Policy names Cloudflare as forwarding it, and Google reviewers may write to it.
+- [ ] Before enabling Google Business Profile or AI drafts: update both pages (they describe these as planned), name the AI provider, and add an in-app "Disconnect Google" option if you build one.
 - [ ] Deferred UI items: finish them, or consciously decide to defer:
   - [ ] `app/error.tsx`
   - [ ] `app/dashboard/loading.tsx`
