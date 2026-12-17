@@ -8,15 +8,21 @@ Placeholders: `<final-domain>` = your purchased `.com` domain (e.g. `example.com
 
 ## 1. Domain & branding (`lib/site-config.ts`, `lib/origin.ts`)
 
+- [ ] Check that the **e-Kudos** name and the `.com` domain are free (domain availability and a trademark search in your markets, e.g. EUIPO / OSIM) before buying anything.
 - [ ] Buy the final `.com` domain and connect it in Vercel (Project → Settings → Domains).
 - [ ] Create a working email inbox on that domain (e.g. `hello@<final-domain>`), then turn it into a Google account ("Use my existing email" at account creation, or Cloud Identity Free).
 - [ ] Replace the placeholders in `lib/site-config.ts`:
-  - [ ] `APP_NAME` (currently `ReviewApp`)
+  - [x] `APP_NAME` → `e-Kudos` (done; change casing/wording only here)
   - [ ] `APP_DOMAIN` → `https://<final-domain>`
   - [ ] `CONTACT_EMAIL` → `hello@<final-domain>`
   - [ ] `COMPANY_LEGAL_NAME`
   - [ ] `COMPANY_LOCATION`
 - [ ] Update `lib/origin.ts` (audit item #13) to use `APP_DOMAIN` in production, so printed QR codes and copied links never point to `localhost` or a preview `*.vercel.app` URL.
+
+- [ ] Replace the starter `<BrandMark />` glyph and `app/icon.svg` with the final vector logo (light and dark versions):
+  - [ ] Put the files in `public/brand/` and set `BRAND_LOGO_SRC` in `lib/site-config.ts`.
+  - [ ] Replace `app/icon.svg` (keep it text-free so it stays crisp at 16 px).
+  - [ ] Optionally add an Open Graph image (`app/opengraph-image.png`).
 
 ## 2. Supabase Auth & email (Supabase → Authentication)
 
@@ -31,7 +37,8 @@ Placeholders: `<final-domain>` = your purchased `.com` domain (e.g. `example.com
 - [ ] **Sign In / Providers → Email**: decide whether "Confirm email" is on or off.
   - On: the app shows the "Check your email" screen with "Resend email" after sign-up.
   - Off: the user goes straight to `/dashboard`.
-- [ ] **Emails → Templates**: check that the *Confirm signup* and *Reset password* emails use the real brand name and read well in EN/RO. The default `{{ .ConfirmationURL }}` links work with `/auth/callback`.
+- [ ] **Emails → Templates**: rebrand the *Confirm signup* and *Reset password* emails to **e-Kudos** (subject, body text, final logo) and check that they read well in EN/RO. The default `{{ .ConfirmationURL }}` links work with `/auth/callback`.
+- [ ] **SMTP sender name**: set it to `e-Kudos` (e.g. `e-Kudos <hello@<final-domain>>`).
 - [ ] Test on the live domain:
   - [ ] Sign up (confirmation email arrives and the link opens `/dashboard`)
   - [ ] "Forgot password?" (email arrives, the link opens `/reset-password` and the new password works)
@@ -41,7 +48,7 @@ Placeholders: `<final-domain>` = your purchased `.com` domain (e.g. `example.com
 
 - [ ] Create a dedicated Google Cloud project while signed in with the domain Google account. Write down the numeric **Project Number** (not the Project ID).
 - [ ] **OAuth consent screen** (Google Auth Platform → Branding):
-  - [ ] App name and support email
+  - [ ] App name **e-Kudos**, app logo (final asset) and support email
   - [ ] Homepage `https://<final-domain>`
   - [ ] Privacy policy `https://<final-domain>/privacy`
   - [ ] Terms `https://<final-domain>/terms`

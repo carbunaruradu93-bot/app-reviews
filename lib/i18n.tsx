@@ -547,7 +547,7 @@ const ro: Dict = {
   printScanPill: "Scanează cu camera",
   printSteps: ["Scanează", "Evaluează", "Trimite"],
   printFoot: "Durează ~10 secunde · Fără aplicație",
-  printPowered: (app) => `Oferit de ${app}`,
+  printPowered: (app) => `Dezvoltat cu ${app}`,
   printStyle: "Stil",
   lookClassic: "Clasic",
   lookDark: "Antet închis",

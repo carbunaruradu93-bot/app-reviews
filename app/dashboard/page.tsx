@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requestOrigin } from "@/lib/origin";
 import DashboardClient from "./DashboardClient";
 import { TREND_DAYS, type DayStats, type RangeStats, type Stats } from "./stats";
+
+export const metadata: Metadata = { title: "Dashboard", robots: { index: false, follow: false } };
 
 type Sb = Awaited<ReturnType<typeof supabaseServer>>;
 type FbRow = { rating: number; message: string | null; created_at: string };

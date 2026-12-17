@@ -1,6 +1,6 @@
-# CLAUDE.md — recenzii-app
+# CLAUDE.md — e-Kudos
 
-Review-collection app for local businesses: customers scan a QR code, rate their visit, give private feedback (1–3★) or are sent to Google Reviews (4–5★). Owners manage everything on a dashboard.
+**e-Kudos** (package `e-kudos`; repo still `app-reviews`) is a review-collection app for local businesses: customers scan a QR code, rate their visit, give private feedback (1–3★) or are sent to Google Reviews (4–5★). Owners manage everything on a dashboard.
 
 ## Stack
 - **Next.js 15** (App Router, React 19, TypeScript), no CSS framework: plain CSS in `app/globals.css`.
@@ -18,7 +18,8 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 | `app/page.tsx` + `app/Landing.tsx` | Public landing page (static; nav CTA switches to Dashboard after mount if a session exists) |
 | `app/privacy/`, `app/terms/`, `components/LegalPage.tsx` | Starter legal pages (texts in `lib/i18n.tsx` → `privacy` / `terms`; **review before launch**) |
 | `components/SiteNav.tsx` | Public site nav, wordmark, footer, `useSignedIn()` |
-| `lib/site-config.ts` | `APP_NAME`, `APP_DOMAIN`, `CONTACT_EMAIL`, company name/location placeholders: change branding here |
+| `lib/site-config.ts` | Brand source of truth: `APP_NAME` (`e-Kudos`), `APP_SLUG`, `APP_DESCRIPTION`, `BRAND_LOGO_SRC` (final logo in `public/brand/`); `APP_DOMAIN`, `CONTACT_EMAIL`, company name/location are still placeholders. Never hard-code the brand name elsewhere |
+| `components/BrandMark.tsx`, `app/icon.svg` | Starter logo: glyph + wordmark (hyphen in accent color), used by `SiteNav`, `AuthShell`, `TopBar`; favicon. `components/TopBar.tsx` = app bar (brand hidden on `/r/*`) |
 | `app/login/` | Auth: `page.tsx` (server: signed-in → safe `next`/dashboard; reads `?mode=signin/signup/forgot`, `?error=`), `LoginClient.tsx` (one mode at a time, Google OAuth, check-email + resend cooldown, neutral forgot confirmation) |
 | `app/auth/callback/route.ts` | OAuth / email-link return: PKCE `code` → `exchangeCodeForSession`, `token_hash`+`type` → `verifyOtp`; errors → `/login?error=…`; recovery → `/reset-password` |
 | `app/reset-password/` | New-password form (needs the recovery session from the callback; otherwise "link expired" state) |
@@ -63,7 +64,7 @@ Implemented (see `ROADMAP.md`, Phase 1):
 - Auth: redesigned `/login` (sign in / create account / forgot password, Continue with Google, show/hide password, translated errors), `/auth/callback`, `/reset-password`; "Get started" → `/login?mode=signup`. No magic link
 - **Not configured yet: Google Cloud Console, Supabase Google OAuth, custom SMTP, final domain.** Live Google sign-in and reliable emails need these; see `docs/LAUNCH_CHECKLIST.md`
 - Light/dark toggle on every page (follows OS until the user picks; print card stays paper-white)
-- Public site: landing `/` (hero + illustrative CSS preview, how it works, features, roadmap badged "Coming soon", trust strip, footer) and starter `/privacy` + `/terms`, all EN/RO and public (middleware only guards `/dashboard`). Pages with a `.site` root hide the app's `.top` bar and use full width (CSS `:has`). Brand/contact placeholders in `lib/site-config.ts` still to be replaced; legal text still to be reviewed
+- Public site: landing `/` (hero + illustrative CSS preview, how it works, features, roadmap badged "Coming soon", trust strip, footer) and starter `/privacy` + `/terms`, all EN/RO and public (middleware only guards `/dashboard`). Pages with a `.site` root hide the app's `.top` bar and use full width (CSS `:has`). Brand name is e-Kudos; domain/contact placeholders in `lib/site-config.ts` still to be replaced; legal text still to be reviewed
 
 SQL to confirm as run in Supabase (user ticks these; all four confirmed 2026-12-17; 005 verified working on `/dashboard` with the SECURITY DEFINER version):
 - [x] `supabase/schema.sql` (latest version, incl. `submit_feedback` with `p_id` and limits)

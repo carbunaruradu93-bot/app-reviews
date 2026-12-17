@@ -91,6 +91,9 @@ input:focus-visible,textarea:focus-visible{outline:none}
 
 /* ---------- Comutator limbă (pastilă glisantă) ---------- */
 .top{max-width:680px;margin:0 auto;padding:16px 16px 0;display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.top.has-brand{justify-content:space-between}
+.top-end{display:flex;align-items:center;gap:8px;margin-left:auto}
+.top .wordmark{font-size:1rem}
 .lang{
   position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:3px;
   border:1px solid var(--line);border-radius:999px;background:var(--card);box-shadow:var(--shadow-sm);
@@ -642,18 +645,21 @@ html:has(.site){scroll-behavior:smooth;scroll-padding-top:76px}
 }
 .site-nav-in{display:flex;align-items:center;gap:20px;min-height:60px}
 .wordmark{display:inline-flex;align-items:center;gap:9px;font-weight:750;font-size:1.05rem;color:var(--ink);text-decoration:none;letter-spacing:-.01em;flex:none}
-.wordmark-mark{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--green);color:var(--on-accent);box-shadow:0 4px 10px -4px rgba(31,111,92,.6)}
+.brand-glyph{display:inline-grid;place-items:center;flex:none;border-radius:28%;background:var(--green);color:var(--on-accent);box-shadow:0 4px 10px -4px rgba(31,111,92,.6)}
+.brand-glyph-img{display:block;flex:none;object-fit:contain}
+.brand-name{white-space:nowrap}
+.brand-dash{color:var(--green);margin:0 .02em}
 .site-links{display:flex;gap:4px;flex:1;min-width:0}
 .site-links a{color:var(--muted);text-decoration:none;font-weight:600;font-size:.92rem;padding:7px 10px;border-radius:8px;transition:color .2s,background-color .2s}
 .site-links a:hover{color:var(--ink);background:var(--green-50)}
 .site-nav-end{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none}
 @media (max-width:760px){.site-links{display:none}}
 @media (max-width:420px){
-  .site-wrap{padding:0 16px}.site-nav-in{gap:8px}.wordmark-mark{display:none}.site-nav-end{gap:6px}
+  .site-wrap{padding:0 16px}.site-nav-in{gap:8px}.site-nav-end{gap:6px}
   .site-nav-end .btn{padding:8px 10px;font-size:.88rem}.site-nav-end .theme-toggle{width:32px;height:32px}
   .site-nav-end .lang button{padding:7px 10px}
 }
-@media (max-width:374px){.wordmark{font-size:.95rem}.site-nav-end{gap:5px}.site-nav-end .lang button{padding:7px 8px}.site-nav-end .btn{padding:8px;font-size:.84rem}}
+@media (max-width:374px){.wordmark{font-size:.95rem}.site-nav .brand-glyph{display:none}.site-nav-end{gap:5px}.site-nav-end .lang button{padding:7px 8px}.site-nav-end .btn{padding:8px;font-size:.84rem}}
 @media (max-width:340px){.site-wrap{padding:0 12px}.site-nav-end .btn{padding:7px 7px;font-size:.8rem}.site-nav-end .lang button{padding:6px 7px;font-size:.74rem}.site-nav-end .theme-toggle{width:30px;height:30px}}
 
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:44px;align-items:center;padding-top:56px;padding-bottom:40px}

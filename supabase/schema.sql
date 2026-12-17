@@ -1,4 +1,4 @@
--- Schema pentru recenzii-app. Rulează în Supabase > SQL Editor.
+-- Schema pentru e-Kudos (aplicația de recenzii). Rulează în Supabase > SQL Editor.
 -- Se poate rula din nou oricând (nu șterge date), ca să aplici schimbările.
 
 create table if not exists public.businesses (

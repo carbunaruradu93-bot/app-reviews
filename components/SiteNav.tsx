@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useI18n, LangToggle } from "@/lib/i18n";
 import ThemeToggle from "./ThemeToggle";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { APP_NAME, CONTACT_EMAIL, COMPANY_LEGAL_NAME } from "@/lib/site-config";
+import { CONTACT_EMAIL, COMPANY_LEGAL_NAME } from "@/lib/site-config";
+import BrandMark from "./BrandMark";
 
 // Bara de sus a site-ului public. Pagina rămâne statică: sesiunea se verifică doar după montare
 // (citire locală din cookie, fără cerere la rețea), apoi butonul devine „Dashboard”.
@@ -20,15 +21,9 @@ export function useSignedIn() {
   return signedIn;
 }
 
+// Păstrat pentru importurile existente: același lucru ca <BrandMark />
 export function Wordmark() {
-  return (
-    <Link href="/" className="wordmark">
-      <span className="wordmark-mark" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.6l2.9 5.88 6.5.95-4.7 4.58 1.11 6.47L12 17.43l-5.81 3.05 1.11-6.47-4.7-4.58 6.5-.95z" /></svg>
-      </span>
-      {APP_NAME}
-    </Link>
-  );
+  return <BrandMark />;
 }
 
 export default function SiteNav({ home = false }: { home?: boolean }) {

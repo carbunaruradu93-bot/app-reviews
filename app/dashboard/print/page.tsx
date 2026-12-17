@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requestOrigin } from "@/lib/origin";
 import PrintCard from "./PrintCard";
+
+export const metadata: Metadata = { title: "Print QR card", robots: { index: false, follow: false } };
 
 // Protejat de middleware (/dashboard/:path*); RLS întoarce doar afacerea proprietarului logat.
 export default async function PrintPage() {

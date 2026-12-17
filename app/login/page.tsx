@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { CALLBACK_ERRORS, DEFAULT_NEXT, safeNext } from "@/lib/auth";
 import LoginClient, { type Mode } from "./LoginClient";
+
+export const metadata: Metadata = { title: "Sign in" };
 
 type SP = Promise<{ mode?: string; next?: string; error?: string }>;
 
