@@ -1,10 +1,15 @@
 "use client";
 import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { useI18n } from "@/lib/i18n";
+
+// Doar cifre (și la paste); limita de 15 cifre se aplică după curățare
+const digitsOnly = (v: string) => v.replace(/\D/g, "").slice(0, 15);
 
 type Props = { slug: string; name: string; googleUrl: string | null };
 
 export default function RatingFlow({ slug, name, googleUrl }: Props) {
+  const { t } = useI18n();
   const [rating, setRating] = useState(0);
   const [msg, setMsg] = useState("");
   const [contact, setContact] = useState("");
@@ -21,7 +26,7 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
       });
       if (error) {
         console.error("submit_feedback", { code: error.code, message: error.message, details: error.details, hint: error.hint });
-        setErr(`Nu am putut salva nota. Încearcă din nou. (${error.message})`);
+        setErr(error.message || error.code || "unknown");
         throw error;
       }
       setErr("");
@@ -40,55 +45,56 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
   // Aceeași vizibilitate pentru toate notele, conform politicii Google
   const google = googleUrl && (
     <a className="btn" href={googleUrl} target="_blank" rel="noopener">
-      Lasă recenzia pe Google
+      {t.leaveGoogle}
     </a>
   );
 
   return (
     <div>
-      <h1>Cum a fost vizita ta la {name}?</h1>
-      <p className="muted">Durează zece secunde.</p>
-      <div className="stars" role="radiogroup" aria-label="Nota de la 1 la 5">
+      <h1>{t.howWasVisit(name)}</h1>
+      <p className="muted">{t.tenSeconds}</p>
+      <div className="stars" role="radiogroup" aria-label={t.ratingGroup}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} role="radio" aria-checked={n === rating} aria-label={`${n} stele`}
+          <button key={n} role="radio" aria-checked={n === rating} aria-label={t.stars(n)}
             className={n <= rating ? "on" : ""} onClick={() => pick(n)}>★</button>
         ))}
       </div>
 
       {rating >= 4 && (
         <div className="card">
-          <h2>Mulțumim!</h2>
-          <p>Ne bucurăm că ți-a plăcut. O recenzie pe Google îi ajută pe alții să ne găsească.</p>
+          <h2>{t.thanks}</h2>
+          <p>{t.gladYouLiked}</p>
           <div className="row">{google}</div>
         </div>
       )}
 
       {rating > 0 && rating <= 3 && (
         <div className="card">
-          <h2>Ne pare rău că nu a fost cum te așteptai.</h2>
-          <p>Spune-ne ce a mers prost; mesajul ajunge direct la proprietar. Poți lăsa oricând și o recenzie publică pe Google.</p>
-          <label htmlFor="m">Ce putem face mai bine?</label>
+          <h2>{t.sorry}</h2>
+          <p>{t.tellUs}</p>
+          <label htmlFor="m">{t.whatBetter}</label>
           <textarea id="m" rows={4} value={msg} onChange={(e) => setMsg(e.target.value)} />
-          <label htmlFor="c">Telefon sau email (opțional)</label>
-          <input id="c" value={contact} onChange={(e) => setContact(e.target.value)} />
+          <label htmlFor="c">{t.phoneOptional}</label>
+          <input id="c" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="tel"
+            value={contact} onChange={(e) => setContact(digitsOnly(e.target.value))} />
           <div className="row">
             <button className="btn" disabled={sent || !msg.trim()}
               onClick={async () => {
-                try { await save(rating, msg.trim(), contact.trim() || null); setSent(true); } catch {}
+                try { await save(rating, msg.trim(), contact || null); setSent(true); } catch {}
               }}>
-              Trimite feedbackul
+              {t.sendFeedback}
             </button>
             {googleUrl && (
               <a className="btn alt" href={googleUrl} target="_blank" rel="noopener">
-                Lasă recenzia pe Google
+                {t.leaveGoogle}
               </a>
             )}
           </div>
-          {sent && <p role="status">Feedback trimis. Mulțumim!</p>}
+          {sent && <p role="status">{t.feedbackSent}</p>}
         </div>
       )}
 
-      {err && <p role="alert" className="err">{err}</p>}
+      {err && <p role="alert" className="err">{t.saveError} ({err})</p>}
     </div>
   );
 }

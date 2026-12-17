@@ -16,3 +16,7 @@ input,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-
 .item{border-top:1px solid var(--line);padding:12px 0}.item:first-child{border-top:0}
 .err{color:var(--bad)}
 :focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.top{max-width:680px;margin:0 auto;padding:16px 16px 0;display:flex;justify-content:flex-end}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.lang button{background:none;border:0;color:var(--muted);font:600 .85rem system-ui;padding:6px 12px;cursor:pointer}
+.lang button.on{background:var(--green);color:#fff}
