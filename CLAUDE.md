@@ -67,7 +67,7 @@ Implemented (see `ROADMAP.md`, Phase 1):
 - Customer page language (2026-12-17): per-business default (Automatic / EN / RO, migration 007) chosen on the server for `/r/*`, browser language as fallback, EN/RO switch kept; neutral Google invitation + filled Google button with the colour G for every rating
 - Link & QR: copy link, copy invite message, QR PNG download, printable card (A5 / A4 / 2× A5 with cut guide; 3 styles; neutral headline presets; QR viewfinder corners outside the quiet zone)
 - WhatsApp reply drawer with rating-aware EN/RO templates
-- Instant email alert (2026-12-17) for 1–3★ feedback with a message: `/api/notify` + Supabase Database Webhook + Resend (setup in `docs/LAUNCH_CHECKLIST.md` §3b; needs the Vercel env vars and a verified `mail.e-kudos.com` sending domain)
+- Instant email alert (2026-12-17) for 1–3★ feedback with a message: `/api/notify` + Supabase Database Webhook + Resend (setup in `docs/LAUNCH_CHECKLIST.md` §3b; live and verified end-to-end on production 2026-12-17: Resend domain, Vercel env vars, Supabase webhook, migration 008)
 - Logo upload/replace/remove; EN/RO toggle everywhere
 - QA hardening (2026-12-17): sign-out, reset-password gate, translated/expired-session errors on every dashboard save, star radiogroup arrow keys, field-border and star-edge contrast tokens (`--field-border`, `--star-edge`), WhatsApp 9-digit RO numbers; migration 006
 - Auth: redesigned `/login` (sign in / create account / forgot password, Continue with Google, show/hide password, translated errors), `/auth/callback`, `/reset-password`; "Get started" → `/login?mode=signup`. No magic link
