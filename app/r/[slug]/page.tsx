@@ -28,9 +28,21 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   };
 }
 
+// Doar linkuri https:// complete ajung pe pagina clientului (și migrarea 006 le impune în DB);
+// orice altă valoare veche (http:, data:, javascript:) e tratată ca „fără link”.
+function safeGoogleUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === "https:" && u.hostname.includes(".") ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function Page({ params }: Params) {
   const { slug } = await params;
   const biz = await getBusiness(slug);
   if (!biz) notFound();
-  return <RatingFlow slug={slug} name={biz.name} googleUrl={biz.google_review_url} logoUrl={biz.logo_url ?? null} />;
+  return <RatingFlow slug={slug} name={biz.name} googleUrl={safeGoogleUrl(biz.google_review_url)} logoUrl={biz.logo_url ?? null} />;
 }

@@ -69,10 +69,32 @@ drop policy if exists "owner select" on public.feedback;
 create policy "owner select" on public.feedback
   for select using (exists (
     select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
+-- Doar coloana `status` poate fi modificată de proprietar (privilegiu pe coloană, migrarea 006)
 drop policy if exists "owner update" on public.feedback;
 create policy "owner update" on public.feedback
   for update using (exists (
+    select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()))
+  with check (exists (
     select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
+revoke update on public.feedback from anon, authenticated;
+grant update (status) on public.feedback to authenticated;
+
+-- Link Google doar https://, nume max 80 caractere (migrarea 006). Întâi reparăm rândurile vechi
+-- (http:// → https://, alte valori → null, nume tăiat la 80), apoi constrângerea se validează complet:
+-- un CHECK „not valid” ar bloca altfel orice UPDATE ulterior pe un rând vechi (ex. schimbarea logoului).
+update public.businesses set google_review_url = trim(google_review_url)
+  where google_review_url <> trim(google_review_url);
+update public.businesses set google_review_url = regexp_replace(trim(google_review_url), '^http://', 'https://', 'i')
+  where google_review_url ~* '^\s*http://';
+update public.businesses set google_review_url = null
+  where google_review_url is not null and google_review_url !~* '^https://[^[:space:]]+$';
+update public.businesses set name = left(name, 80) where char_length(name) > 80;
+alter table public.businesses drop constraint if exists businesses_google_url_https;
+alter table public.businesses add constraint businesses_google_url_https
+  check (google_review_url is null or google_review_url ~* '^https://[^[:space:]]+$');
+alter table public.businesses drop constraint if exists businesses_name_len;
+alter table public.businesses add constraint businesses_name_len
+  check (char_length(name) <= 80);
 
 -- Pagina publică /r/<slug>: expune doar numele, linkul Google și logoul.
 -- logo_url e adăugat de migrations/003_business_logos.sql; îl adăugăm și aici
@@ -110,6 +132,10 @@ begin
     raise exception 'invalid_phone' using errcode = '22023';
   end if;
 
+  if p_slug is null or length(p_slug) > 120 then
+    raise exception 'business not found';
+  end if;
+
   select id into v_biz from public.businesses where slug = p_slug;
   if v_biz is null then raise exception 'business not found'; end if;
 
@@ -121,6 +147,14 @@ begin
      where id = p_id and business_id = v_biz and created_at > now() - interval '1 hour'
     returning id into v_id;
     if v_id is not null then return v_id; end if;
+  end if;
+
+  -- Limită pe rânduri noi (migrarea 006): max 20/minut și 300/oră per afacere
+  if (select count(*) from public.feedback
+       where business_id = v_biz and created_at > now() - interval '1 minute') >= 20
+  or (select count(*) from public.feedback
+       where business_id = v_biz and created_at > now() - interval '1 hour') >= 300 then
+    raise exception 'rate_limited' using errcode = '54000';
   end if;
 
   insert into public.feedback (business_id, rating, message, contact)
@@ -188,7 +222,7 @@ $$;
 revoke execute on function public.business_stats(uuid) from public, anon;
 grant execute on function public.business_stats(uuid) to authenticated;
 
--- Rulează și migrările din supabase/migrations/ (003 logouri, 004 funnel, 005 statistici), în ordine.
+-- Rulează și migrările din supabase/migrations/ (003 logouri, 004 funnel, 005 statistici, 006 întărire), în ordine.
 
 -- Supabase reîncarcă imediat lista de funcții (altfel API-ul poate vedea încă versiunea veche)
 notify pgrst, 'reload schema';

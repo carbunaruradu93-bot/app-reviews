@@ -1,6 +1,6 @@
 :root{
   --bg:#f3f6f4;--bg-2:#e9f1ee;--card:#fff;--field:#fff;--ink:#14232b;--muted:#5b6b72;
-  --line:#dfe6e2;--line-strong:#c9d4cf;
+  --line:#dfe6e2;--line-strong:#c9d4cf;--field-border:#7f9089;--star-edge:#b07a00;
   --green:#1f6f5c;--green-600:#185a4b;--green-50:#e8f3ef;--ring:rgba(31,111,92,.18);
   --star:#f2a900;--star-off:#82938c;--on-accent:#fff;--bad:#c93c34;--bad-50:#fbeceb;--warn:#b45309;--warn-50:#fdf3e6;--good:#1f6f5c;
   --shadow:0 1px 2px rgba(16,32,40,.05),0 10px 30px -14px rgba(16,32,40,.18);
@@ -11,7 +11,7 @@
 /* Tema închisă: aleasă explicit (data-theme) sau, fără alegere salvată, după sistem */
 html[data-theme=dark]{
   --bg:#0d171b;--bg-2:#10221f;--card:#15232a;--field:#101c22;--ink:#e8efec;--muted:#9bb0b8;
-  --line:#26363e;--line-strong:#33474f;
+  --line:#26363e;--line-strong:#33474f;--field-border:#5a6f77;--star-edge:#f2a900;
   --green:#4fb99d;--green-600:#43a68b;--green-50:#16302b;--ring:rgba(79,185,157,.25);
   --star-off:#6b8089;--on-accent:#0b1f1a;--bad:#f07167;--bad-50:#3a2222;--warn:#f59e0b;--warn-50:#3a2e18;--good:#4fb99d;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -14px rgba(0,0,0,.6);--shadow-sm:0 1px 2px rgba(0,0,0,.3);
@@ -19,7 +19,7 @@ html[data-theme=dark]{
 }
 @media (prefers-color-scheme:dark){html:not([data-theme=light]){
   --bg:#0d171b;--bg-2:#10221f;--card:#15232a;--field:#101c22;--ink:#e8efec;--muted:#9bb0b8;
-  --line:#26363e;--line-strong:#33474f;
+  --line:#26363e;--line-strong:#33474f;--field-border:#5a6f77;--star-edge:#f2a900;
   --green:#4fb99d;--green-600:#43a68b;--green-50:#16302b;--ring:rgba(79,185,157,.25);
   --star-off:#6b8089;--on-accent:#0b1f1a;--bad:#f07167;--bad-50:#3a2222;--warn:#f59e0b;--warn-50:#3a2e18;--good:#4fb99d;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -14px rgba(0,0,0,.6);--shadow-sm:0 1px 2px rgba(0,0,0,.3);
@@ -54,7 +54,7 @@ p{margin:0 0 10px}
 /* ---------- Câmpuri ---------- */
 label{display:block;font-weight:600;font-size:.92rem;margin:16px 0 6px}
 input,textarea{
-  width:100%;padding:11px 13px;border:1px solid var(--line-strong);border-radius:10px;
+  width:100%;padding:11px 13px;border:1px solid var(--field-border);border-radius:10px;
   background:var(--field);color:var(--ink);font:inherit;box-shadow:var(--shadow-sm);
   transition:border-color .15s,box-shadow .15s;
 }
@@ -93,7 +93,10 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .top{max-width:680px;margin:0 auto;padding:16px 16px 0;display:flex;justify-content:flex-end;align-items:center;gap:8px}
 .top.has-brand{justify-content:space-between}
 .top-end{display:flex;align-items:center;gap:8px;margin-left:auto}
+.signout-btn{white-space:nowrap}
+.signout-err{font-size:.8rem;margin:0}
 .top .wordmark{font-size:1rem}
+@media (max-width:374px){.top{padding:12px 12px 0;gap:6px}.top-end{gap:5px}.top .brand-name{display:none}.top .lang button{padding:7px 9px}.top .signout-btn{padding:7px 10px;font-size:.84rem}}
 .lang{
   position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:3px;
   border:1px solid var(--line);border-radius:999px;background:var(--card);box-shadow:var(--shadow-sm);
@@ -145,6 +148,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .star:hover > span{transform:scale(1.14)}
 .star svg path{fill:currentColor;stroke:currentColor;transition:fill .2s,stroke .2s}
 .star.on{color:var(--star)}
+.star.on svg path{stroke:var(--star-edge)}
 /* Cascadă de umplere: fiecare stea se aprinde cu o mică întârziere după cea dinainte */
 .stars.picked .star.on svg path{transition-delay:calc(var(--i) * 45ms)}
 .star .pop{animation:pop .42s var(--ease)}
@@ -205,7 +209,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 }
 .url-box{
   display:flex;gap:6px;align-items:center;width:100%;min-width:0;padding:5px 5px 5px 12px;
-  background:var(--field);border:1px solid var(--line-strong);border-radius:11px;
+  background:var(--field);border:1px solid var(--field-border);border-radius:11px;
   transition:border-color .15s,box-shadow .15s;
 }
 .url-box:focus-within{border-color:var(--green);box-shadow:0 0 0 4px var(--ring)}
@@ -263,7 +267,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .fb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
 .stars-row{display:inline-flex;gap:1px;line-height:0}
 .stars-row svg path{fill:var(--star-off);stroke:var(--star-off)}
-.stars-row svg.on path{fill:var(--star);stroke:var(--star)}
+.stars-row svg.on path{fill:var(--star);stroke:var(--star-edge)}
 .pill{
   display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
   background:var(--green-50);color:var(--green-600);border:1px solid transparent;

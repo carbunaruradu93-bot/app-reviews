@@ -39,10 +39,12 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
   - On: the app shows "Check your email" with "Resend email" after sign-up.
   - Off: the user goes straight to `/dashboard`.
 - [ ] **Emails → Templates**: rebrand *Confirm signup* and *Reset password* to **e-Kudos** (subject, text, logo once final), EN/RO wording. The default `{{ .ConfirmationURL }}` links work with `/auth/callback`.
+- [ ] **Sign In / Providers → Email → "Secure password change"**: turn it on. Supabase then refuses a password change from a session that isn't recent, even through the API. The app already only shows `/reset-password` after a real reset link (short-lived `ek_recovery` cookie set by `/auth/callback`).
 - [ ] **Sign In / Providers → Google**: enable it after §4, and paste the Client ID and Secret (in Supabase only, never in the repo).
 - [ ] Test on `https://e-kudos.com`:
   - [ ] Sign up (confirmation email arrives and the link opens `/dashboard`)
-  - [ ] "Forgot password?" (email arrives, `/reset-password` works)
+  - [ ] "Forgot password?" (email arrives, `/reset-password` works; opening `/reset-password` directly while signed in says the link expired)
+  - [ ] "Sign out" in the dashboard bar returns to `/login`, and Back doesn't reopen the dashboard
   - [ ] "Continue with Google"
 
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")

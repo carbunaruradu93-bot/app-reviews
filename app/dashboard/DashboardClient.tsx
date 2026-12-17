@@ -10,6 +10,8 @@ import WhatsAppReply from "./WhatsAppReply";
 import ImpactStats from "./ImpactStats";
 import GoogleLinkEditor from "./GoogleLinkEditor";
 import type { Stats } from "./stats";
+import { isAuthExpiredError } from "@/lib/auth";
+import ErrorLine, { type ErrKey } from "./ErrorLine";
 
 type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null };
 type Item = { id: string; rating: number; message: string | null; contact: string | null; status: string; created_at: string };
@@ -17,9 +19,14 @@ type Tab = "unread" | "resolved" | "all";
 
 const LEAVE_MS = 320; // durata animației de colaps (aceeași ca în globals.css)
 const FLASH_MS = 1800; // cât stă afișat „Copiat ✓” / „Salvat ✓”
+export const NAME_MAX = 80; // aceeași limită ca businesses_name_len (migrarea 006)
+const SLUG_TRIES = 3;     // slug deja folosit (23505): încă o încercare cu alt sufix
 
 const slugify = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Nume fără litere latine (ex. „☕”, chirilică) → „business-xxxx”, nu „-xxxx”
+const makeSlug = (name: string) =>
+  `${slugify(name).slice(0, 40).replace(/-+$/, "") || "business"}-${Math.random().toString(36).slice(2, 6)}`;
 
 // Fus orar fix, ca serverul și browserul să afișeze aceeași dată
 const fmtDate = (d: string, locale: string) =>
@@ -51,8 +58,8 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const [biz, setBiz] = useState(business);
   const [items, setItems] = useState(initialItems);
   const [name, setName] = useState("");
-  const [err, setErr] = useState("");
-  const [listErr, setListErr] = useState("");
+  const [err, setErr] = useState<ErrKey | "">("");
+  const [listErr, setListErr] = useState<ErrKey | "">("");
   const [creating, setCreating] = useState(false);
   const [copied, flashCopied] = useFlash();
   const [invited, flashInvited] = useFlash();
@@ -69,11 +76,18 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     setCreating(true);
     try {
       const { data: { user } } = await sb.auth.getUser();
-      if (!user) return;
-      const slug = `${slugify(name)}-${Math.random().toString(36).slice(2, 6)}`;
-      const { data, error } = await sb.from("businesses").insert({ owner_id: user.id, name: name.trim(), slug }).select().single();
-      if (error) return setErr(error.message);
-      setBiz(data);
+      if (!user) return setErr("sessionExpired");
+      for (let i = 0; i < SLUG_TRIES; i++) {
+        const { data, error } = await sb.from("businesses")
+          .insert({ owner_id: user.id, name: name.trim().slice(0, NAME_MAX), slug: makeSlug(name) }).select().single();
+        if (!error) return setBiz(data);
+        if (error.code === "23505" && i < SLUG_TRIES - 1) continue;
+        console.error("business_create", error.code, error.message);
+        return setErr(isAuthExpiredError(error) ? "sessionExpired" : "createError");
+      }
+    } catch (e) {
+      console.error("business_create", e);
+      setErr("createError");
     } finally {
       setCreating(false);
     }
@@ -106,12 +120,21 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     const collapse = tab === "unread"; // în „Toate” elementul rămâne, doar își schimbă starea
     if (collapse) setLeaving((s) => new Set(s).add(id));
     const started = Date.now();
-    const { error } = await sb.from("feedback").update({ status: "resolved" }).eq("id", id);
+    // .select("id"): fără sesiune validă RLS nu dă eroare, doar nu modifică nimic (0 rânduri)
+    let fail: ErrKey | "" = "";
+    try {
+      const { data, error } = await sb.from("feedback").update({ status: "resolved" }).eq("id", id).select("id");
+      if (error) { console.error("feedback_resolve", error.code, error.message); fail = isAuthExpiredError(error) ? "sessionExpired" : "resolveError"; }
+      else if (!data?.length) fail = "sessionExpired";
+    } catch (e) {
+      console.error("feedback_resolve", e);
+      fail = "resolveError";
+    }
     const done = () => {
       setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
-      if (!error) setItems((l) => l.map((i) => (i.id === id ? { ...i, status: "resolved" } : i)));
+      if (!fail) setItems((l) => l.map((i) => (i.id === id ? { ...i, status: "resolved" } : i)));
     };
-    if (error) { setListErr(t.resolveError); return done(); }
+    if (fail) { setListErr(fail); return done(); }
     // Așteaptă finalul animației înainte să scoată elementul din listă
     setTimeout(done, collapse ? Math.max(0, LEAVE_MS - (Date.now() - started)) : 0);
   }
@@ -121,13 +144,14 @@ export default function DashboardClient({ business, initialItems, origin, stats 
       <form className="card" onSubmit={create}>
         <h1>{t.createFirstBiz}</h1>
         <label htmlFor="n">{t.bizName}</label>
-        <input id="n" value={name} onChange={(e) => setName(e.target.value)} />
+        <input id="n" value={name} maxLength={NAME_MAX} aria-describedby="n-hint" onChange={(e) => { setName(e.target.value); if (err) setErr(""); }} />
+        <p id="n-hint" className="muted hint">{t.bizNameHint(NAME_MAX)}</p>
         <div className="row">
           <button type="submit" className="btn" disabled={creating || !name.trim()} aria-busy={creating}>
             {creating ? t.creating : t.create}
           </button>
         </div>
-        {err && <p role="alert" className="err">{err}</p>}
+        {err && <ErrorLine k={err} />}
       </form>
     );
   }
@@ -230,7 +254,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
             {listLimited && t.showingLatest(items.length, totalRatings)}
           </p>
         )}
-        {listErr && <p role="alert" className="err">{listErr}</p>}
+        {listErr && <ErrorLine k={listErr} />}
         {visible.length === 0 && <p className="muted empty">{empty}</p>}
         <div className="fb-list" role="tabpanel">
           {visible.map((i) => (
@@ -269,3 +293,4 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     </div>
   );
 }
+

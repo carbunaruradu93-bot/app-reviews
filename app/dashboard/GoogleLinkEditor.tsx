@@ -3,10 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { ExternalIcon, PencilIcon } from "@/components/icons";
+import { isAuthExpiredError } from "@/lib/auth";
+import ErrorLine from "./ErrorLine";
 
 const SAVED_MS = 2500; // cât stă afișat „Salvat ✓” după salvare
 
 type Check = "ok" | "generic" | "notGoogle";
+type ErrKey = "" | "glErrHttps" | "glErrInvalid" | "glErrSave" | "sessionExpired";
 type Parsed = { ok: true; url: string } | { ok: false; error: "https" | "invalid" };
 
 // Validare strictă: gol (= ștergere) sau un URL https:// complet
@@ -40,7 +43,7 @@ export default function GoogleLinkEditor({ bizId, saved, onSaved }: { bizId: str
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(saved ?? "");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ErrKey>(""); // cheie: textul se traduce la randare (EN/RO)
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
@@ -66,9 +69,18 @@ export default function GoogleLinkEditor({ bizId, saved, onSaved }: { bizId: str
 
   async function persist(url: string | null) {
     setBusy(true);
-    const { error: dbErr } = await supabaseBrowser().from("businesses").update({ google_review_url: url }).eq("id", bizId);
-    setBusy(false);
-    if (dbErr) { console.error("google_link_save", dbErr.code, dbErr.message); setError(t.glErrSave); return false; }
+    let fail: ErrKey = "";
+    try {
+      // .select("id"): fără sesiune validă RLS nu dă eroare, doar nu modifică nimic (0 rânduri)
+      const { data, error: dbErr } = await supabaseBrowser().from("businesses")
+        .update({ google_review_url: url }).eq("id", bizId).select("id");
+      if (dbErr) { console.error("google_link_save", dbErr.code, dbErr.message); fail = isAuthExpiredError(dbErr) ? "sessionExpired" : "glErrSave"; }
+      else if (!data?.length) fail = "sessionExpired";
+    } catch (e) {
+      console.error("google_link_save", e);
+      fail = "glErrSave";
+    } finally { setBusy(false); }
+    if (fail) { setError(fail); return false; }
     setError(""); setConfirmRemove(false); setEditing(false); setValue(url ?? "");
     onSaved(url);
     return true;
@@ -78,7 +90,7 @@ export default function GoogleLinkEditor({ bizId, saved, onSaved }: { bizId: str
     e.preventDefault();
     if (busy) return;
     const p = parseReviewUrl(value);
-    if (!p.ok) { setError(p.error === "https" ? t.glErrHttps : t.glErrInvalid); inputRef.current?.focus(); return; }
+    if (!p.ok) { setError(p.error === "https" ? "glErrHttps" : "glErrInvalid"); inputRef.current?.focus(); return; }
     if (p.url === (saved ?? "")) return;
     if (await persist(p.url || null)) {
       if (p.url) {
@@ -138,12 +150,12 @@ export default function GoogleLinkEditor({ bizId, saved, onSaved }: { bizId: str
           <input
             id="g" ref={inputRef} type="url" inputMode="url" autoComplete="off" spellCheck={false}
             value={value} placeholder={t.googlePlaceholder}
-            aria-invalid={error ? true : undefined} aria-describedby="gl-help"
+            aria-invalid={error ? true : undefined} aria-describedby={error ? "gl-help gl-err" : "gl-help"}
             onChange={(e) => { setValue(e.target.value); if (error) setError(""); }}
             onKeyDown={(e) => { if (e.key === "Escape" && saved) { e.preventDefault(); cancel(); } }}
           />
           <p id="gl-help" className="gl-help">{t.glHelp}</p>
-          {error && <p role="alert" className="err gl-err">{error}</p>}
+          {error === "sessionExpired" ? <ErrorLine k="sessionExpired" id="gl-err" /> : error && <p id="gl-err" role="alert" className="err gl-err">{t[error]}</p>}
           {!error && preview && preview !== "ok" && <p className="gl-note">{note(preview)}</p>}
           <div className="gl-row">
             <button type="submit" className="btn btn-sm" disabled={busy || trimmed === (saved ?? "")}>

@@ -4,15 +4,17 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import BusinessLogo from "@/components/BusinessLogo";
 import { CheckIcon, PencilIcon, PlusIcon, UploadIcon } from "@/components/icons";
+import { isAuthExpiredError } from "@/lib/auth";
 
 const BUCKET = "business-logos";
 const MAX_BYTES = 2 * 1024 * 1024;
 // Doar raster; SVG e respins (poate conține scripturi). Același set e impus și de bucket.
 const TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const CLOSE_AFTER_MS = 900;
+const EXPIRED = new Error("session_expired"); // 0 rânduri actualizate: sesiunea nu mai e validă
 
 type Biz = { id: string; name: string; logo_url: string | null };
-type Err = { key: "logoBadType" | "logoUploadFail" | "logoRemoveFail" } | { key: "logoTooBig"; mb: string } | null;
+type Err = { key: "logoBadType" | "logoUploadFail" | "logoRemoveFail" | "sessionExpired" } | { key: "logoTooBig"; mb: string } | null;
 
 // Verifică semnătura reală a fișierului, nu doar extensia/tipul declarat de browser
 async function sniff(file: File): Promise<string | null> {
@@ -31,7 +33,6 @@ export default function LogoEditor({ biz, onChange }: { biz: Biz; onChange: (url
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [err, setErr] = useState<Err>(null);
-  const [detail, setDetail] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<"saved" | "removed" | null>(null);
   const [drag, setDrag] = useState(false);
@@ -42,7 +43,7 @@ export default function LogoEditor({ biz, onChange }: { biz: Biz; onChange: (url
   useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   function reset() {
-    setFile(null); setPreview(null); setErr(null); setDetail(""); setDone(null); setDrag(false);
+    setFile(null); setPreview(null); setErr(null); setDone(null); setDrag(false);
     if (input.current) input.current.value = "";
   }
   function open() { reset(); dialog.current?.showModal(); }
@@ -53,7 +54,7 @@ export default function LogoEditor({ biz, onChange }: { biz: Biz; onChange: (url
   }
 
   async function choose(f: File | undefined) {
-    setErr(null); setDetail(""); setDone(null);
+    setErr(null); setDone(null);
     if (!f) return;
     const real = await sniff(f);
     if (!real) { setFile(null); setPreview(null); return setErr({ key: "logoBadType" }); }
@@ -77,40 +78,44 @@ export default function LogoEditor({ biz, onChange }: { biz: Biz; onChange: (url
     }
   }
 
+  // .select("id"): fără sesiune validă RLS nu dă eroare, doar nu modifică nimic (0 rânduri)
+  async function updateLogoUrl(url: string | null) {
+    const { data, error } = await supabaseBrowser().from("businesses").update({ logo_url: url }).eq("id", biz.id).select("id");
+    if (error) throw error;
+    if (!data?.length) throw EXPIRED;
+  }
+
   async function save() {
     if (!file) return;
-    setBusy(true); setErr(null); setDetail("");
+    setBusy(true); setErr(null);
     const sb = supabaseBrowser();
     const path = `${biz.id}/logo.${TYPES[file.type]}`;
     try {
       const up = await sb.storage.from(BUCKET).upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
       if (up.error) throw up.error;
       const url = `${sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
-      const { error } = await sb.from("businesses").update({ logo_url: url }).eq("id", biz.id);
-      if (error) throw error;
+      await updateLogoUrl(url);
       onChange(url);
       // Logoul nou e deja salvat; o eroare la curățenie nu trebuie să blocheze utilizatorul
       await cleanup(path).catch((e) => console.warn("logo cleanup", e));
       finish("saved");
     } catch (e) {
       console.error("logo upload", e);
-      setErr({ key: "logoUploadFail" }); setDetail((e as Error)?.message ?? "");
+      setErr({ key: e === EXPIRED || isAuthExpiredError(e as never) ? "sessionExpired" : "logoUploadFail" });
     } finally { setBusy(false); }
   }
 
   async function remove() {
-    setBusy(true); setErr(null); setDetail("");
-    const sb = supabaseBrowser();
+    setBusy(true); setErr(null);
     try {
-      const { error } = await sb.from("businesses").update({ logo_url: null }).eq("id", biz.id);
-      if (error) throw error;
+      await updateLogoUrl(null);
       onChange(null);
       await cleanup(null).catch((e) => console.warn("logo cleanup", e));
       reset();
       finish("removed");
     } catch (e) {
       console.error("logo remove", e);
-      setErr({ key: "logoRemoveFail" }); setDetail((e as Error)?.message ?? "");
+      setErr({ key: e === EXPIRED || isAuthExpiredError(e as never) ? "sessionExpired" : "logoRemoveFail" });
     } finally { setBusy(false); }
   }
 
@@ -152,7 +157,7 @@ export default function LogoEditor({ biz, onChange }: { biz: Biz; onChange: (url
             <span>{file ? file.name : has ? t.logoReplace : t.logoDrop}</span>
           </label>
           <p id="logo-hint" className="muted hint">{t.logoHint}</p>
-          {errText && <p role="alert" className="err">{errText}{detail && <span className="muted"> ({detail})</span>}</p>}
+          {errText && <p role="alert" className="err">{errText}</p>}
 
           <div className="modal-foot">
             {has && (
