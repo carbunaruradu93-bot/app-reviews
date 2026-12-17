@@ -39,7 +39,7 @@
 | `app/robots.ts`, `app/sitemap.ts` | Production only indexes `/`, `/privacy`, `/terms` (canonical `https://e-kudos.com`); previews disallow all |
 
 ## Database & Supabase rules
-- **Source of truth**: `supabase/schema.sql` (base tables, RLS, `public_business`, `submit_feedback`; safe to re-run) plus numbered files in `supabase/migrations/` (003 logos/storage, 004 funnel, 005 `business_stats` RPC, 006 hardening: https-only Google link + name ≤ 80 checks, owners may update only `feedback.status`, rate limits in `submit_feedback` (`rate_limited`) and `track_event`; 007 `businesses.default_lang` + `public_business` returns it). Re-running an older migration that recreates `public_business` (003) after 007 drops `default_lang` from its result; run 007 again afterwards (the app treats a missing value as Automatic). New DB changes go in a **new numbered migration**; keep `schema.sql` re-runnable where it touches the same objects.
+- **Source of truth**: `supabase/schema.sql` (base tables, RLS, `public_business`, `submit_feedback`; safe to re-run) plus numbered files in `supabase/migrations/` (003 logos/storage, 004 funnel, 005 `business_stats` RPC, 006 hardening: https-only Google link + name ≤ 80 checks, owners may update only `feedback.status`, rate limits in `submit_feedback` (`rate_limited`) and `track_event`; 007 `businesses.default_lang` + `public_business` returns it; 008 `grant select on businesses to service_role` for the email alert, read-only). Re-running an older migration that recreates `public_business` (003) after 007 drops `default_lang` from its result; run 007 again afterwards (the app treats a missing value as Automatic). New DB changes go in a **new numbered migration**; keep `schema.sql` re-runnable where it touches the same objects.
 - **Claude cannot reach Supabase.** Always give the user the exact SQL to paste into the Supabase SQL Editor and say it must be run manually. Never assume it was executed; ask the user to confirm.
 - **Changing a function's return type** (or arguments): `DROP FUNCTION IF EXISTS name(argtypes);` before `CREATE FUNCTION`, otherwise Postgres error `42P13`.
 - In storage policies, qualify `objects.name` (unqualified `name` can resolve to `businesses.name` inside subqueries).
@@ -83,6 +83,7 @@ SQL to confirm as run in Supabase (user ticks these; 003–007 confirmed 2026-12
 - [x] Dropped leftover overload `submit_feedback(text, smallint, text, text)` returning `void` (unused; `schema.sql` drops it too)
 - [x] `supabase/migrations/006_hardening.sql` (QA hardening; run 2026-12-17. `schema.sql` carries the same definitions)
 - [x] `supabase/migrations/007_default_lang.sql` (`businesses.default_lang` + `public_business` returns it; run 2026-12-17. `schema.sql` carries the same definitions)
+- [ ] `supabase/migrations/008_service_role_read_businesses.sql` (read-only grant for `/api/notify`; fixes `42501 permission denied for table businesses`; **not run yet**)
 
 ## Workflow
 - Plans for Phase 2 (AI replies, email alerts) and Phase 3 (QR tags, CRM, rate limiting, GBP API): `ROADMAP.md`.
