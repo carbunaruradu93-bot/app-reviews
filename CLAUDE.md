@@ -5,10 +5,10 @@
 ## Stack
 - **Next.js 15** (App Router, React 19, TypeScript), no CSS framework: plain CSS in `app/globals.css`.
 - **Supabase**: Auth (email + password), Postgres with RLS, Storage (`business-logos` bucket). Client via `@supabase/ssr`.
-- **qrcode.react** for QR codes. No other runtime deps; no paid services or API keys yet.
+- **qrcode.react** for QR codes. No other runtime deps (no AI, analytics or ad SDKs).
 - **Deploy**: Vercel, env vars `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`; server-only for email alerts: `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `NOTIFY_WEBHOOK_SECRET`, optional `RESEND_FROM_EMAIL`.
 - **Resend** (email alerts): plain `fetch` to `https://api.resend.com/emails`, no SDK.
-- **Working branch**: `claude/inspiring-maxwell-gg777b`.
+- **Working branch**: `claude/inspiring-maxwell-gg777b` (GitHub default branch; ignore `claude/eloquent-mayer-bmb6gr`, never create new branches).
 
 ## Map
 | Path | What |
@@ -58,36 +58,30 @@
 - **Errors**: keep error *keys* in state and translate at render (so EN/RO switching updates them); never show raw Supabase/Postgres messages. Owner updates use `.update(...).select("id")` and treat 0 rows as "session expired" (`app/dashboard/ErrorLine.tsx`), because RLS returns no error for an expired session.
 - **Security**: never commit `.env.local` or any key (`.gitignore` covers `.env*.local`). Keep RPCs narrow; no new anon table grants. Every redirect target from a query param goes through `safeNext()`; auth errors are shown only via `t.auth.errors` keys (raw messages to the console).
 
-## Current status
-Implemented (see `ROADMAP.md`, Phase 1):
-- Public review flow: SVG stars, equal Google review button for all ratings, "Rating saved ✓" / "Rating updated to n★ ✓" (stars stay editable; one row per visit via `p_id`, kept in `sessionStorage` per slug; taps queued), locked stars + "Change rating" after sending 1–3★ feedback, separate 1–2★ / 3★ / 4–5★ copy, phone privacy hint, busy Send button, localized errors only (codes go to the console), honeypot, 45 s cooldown, thank-you state
-- Google review link: locked read-only view by default, explicit edit mode, hard `https://` validation + soft warning for non-Google or generic Maps links
-- Dashboard: KPIs (total, average, Google review clicks in the last 30 days, unread; from `business_stats`, total/average fall back to loaded rows), feedback rows show date + time (Europe/Bucharest) and clamp long messages to 4 lines with Show more, customer page language setting, missing-Google-link warning, guarded "Create business" form, Unread/Resolved/All tabs (disjoint: unread + resolved + no-message = all; silent ratings render as compact one-line rows under All; breakdown line and "showing latest 200 of N" note), resolve animation
-- Results (collapsed by default, below KPIs): 7d/30d/all-time switcher, "From scan to review" bars (visits → ratings → Google clicks + private messages), 5★→1★ distribution, 14-day visits/ratings trend, rule-based EN/RO insight. Data from RPC `business_stats` (migration 005, SECURITY DEFINER with explicit owner check, `authenticated` only); if the RPC fails the section is hidden (no more migration-004/005 fallback)
-- Customer page language (2026-12-17): per-business default (Automatic / EN / RO, migration 007) chosen on the server for `/r/*`, browser language as fallback, EN/RO switch kept; neutral Google invitation + filled Google button with the colour G for every rating
-- Link & QR: copy link, copy invite message, QR PNG download, printable card (A5 / A4 / 2× A5 with cut guide; 3 styles; neutral headline presets; QR viewfinder corners outside the quiet zone)
-- WhatsApp reply drawer with rating-aware EN/RO templates
-- Instant email alert (2026-12-17) for 1–3★ feedback with a message: `/api/notify` + Supabase Database Webhook + Resend (setup in `docs/LAUNCH_CHECKLIST.md` §3b; live and verified end-to-end on production 2026-12-17: Resend domain, Vercel env vars, Supabase webhook, migration 008)
-- Logo upload/replace/remove; EN/RO toggle everywhere
-- QA hardening (2026-12-17): sign-out, reset-password gate, translated/expired-session errors on every dashboard save, star radiogroup arrow keys, field-border and star-edge contrast tokens (`--field-border`, `--star-edge`), WhatsApp 9-digit RO numbers; migration 006
-- Auth: redesigned `/login` (sign in / create account / forgot password, Continue with Google, show/hide password, translated errors), `/auth/callback`, `/reset-password`; "Get started" → `/login?mode=signup`. No magic link
-- **Not configured yet: Google Cloud Console, Supabase Google OAuth, custom SMTP, final domain.** Live Google sign-in and reliable emails need these; see `docs/LAUNCH_CHECKLIST.md`
-- Light/dark toggle on every page (follows OS until the user picks; print card stays paper-white)
-- Public site: landing `/` (hero + illustrative CSS preview, how it works, features, roadmap badged "Coming soon", trust strip, footer) and starter `/privacy` + `/terms`, all EN/RO and public (middleware only guards `/dashboard`). Pages with a `.site` root hide the app's `.top` bar and use full width (CSS `:has`). Brand name is e-Kudos, live on `https://e-kudos.com` (Cloudflare DNS → Vercel, `www` 308 → apex); Privacy Policy and Terms rewritten 2026-12-18 for Google review (legal entity still to be added; lawyer review recommended)
+## Current Status & External Setup (Dec 2026)
+Trust this section; don't re-verify done items or re-scan docs. Repo is **public**: never commit secrets, case IDs or pilot-client names.
+- **Live**: `https://e-kudos.com` (Cloudflare DNS → Vercel, `www` → apex; legacy `app-reviews-zeta.vercel.app`). Phase 1 is shipped (feature detail: `ROADMAP.md`).
+- **Verified on production (don't rebuild)**: password reset flow; 1–3★ email alerts (`/api/notify` + Supabase webhook + Resend, `mail.e-kudos.com`); `/privacy` + `/terms` rewritten 2026-12-18 for Google review (Limited Use disclosure; GBP and AI drafts described as *planned*).
+- **SQL**: `schema.sql` + migrations 003–008 all run in Supabase (2026-12-17). Next DB change = migration 009.
+- **Google identity**: `contact@e-kudos.com` (account name e-Kudos) owns everything Google-side.
+- **Google Cloud project**: name/ID `e-kudos`, number `648376524961`, no organization.
+- **GBP access**: `contact@e-kudos.com` is Manager on a verified pilot Business Profile (RO barbershop, verified >60 days).
+- **GBP API Basic Access**: requested Dec 2026, under review (~7–10 business days); case ID is in the `contact@e-kudos.com` inbox. **Do not submit a duplicate request.**
+- **OAuth consent screen** (Google Auth Platform, project `e-kudos`): External, **Testing** (test users incl. `contact@e-kudos.com`); branding = e-Kudos, `contact@e-kudos.com`, privacy/terms URLs, authorized domain `e-kudos.com`. Web OAuth client created. To verify when implementing: redirect URI matches our callback route; `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` set in Vercel only (placeholders in `.env.example`). Scope `business.manage` **not added yet** (needs API approval).
+- **Not confirmed**: Supabase "Continue with Google" provider (separate from the GBP client); in-app Google disconnect (doesn't exist yet).
 
-SQL to confirm as run in Supabase (user ticks these; 003–008 confirmed 2026-12-17; 005 verified working on `/dashboard` with the SECURITY DEFINER version):
-- [x] `supabase/schema.sql` (latest version, incl. `submit_feedback` with `p_id` and limits)
-- [x] `supabase/migrations/003_business_logos.sql` (logo column, `public_business` with `logo_url`, bucket + policies)
-- [x] `supabase/migrations/004_funnel_events.sql` (`funnel_events`, `track_event`)
-- [x] `supabase/migrations/005_business_stats.sql` (`business_stats(uuid)`, SECURITY DEFINER; verified working)
-- [x] Dropped leftover overload `submit_feedback(text, smallint, text, text)` returning `void` (unused; `schema.sql` drops it too)
-- [x] `supabase/migrations/006_hardening.sql` (QA hardening; run 2026-12-17. `schema.sql` carries the same definitions)
-- [x] `supabase/migrations/007_default_lang.sql` (`businesses.default_lang` + `public_business` returns it; run 2026-12-17. `schema.sql` carries the same definitions)
-- [x] `supabase/migrations/008_service_role_read_businesses.sql` (read-only grant for `/api/notify`; fixes `42501 permission denied for table businesses`; run 2026-12-17)
+**Next steps (blocked on Google approval)**
+1. Wait for the approval email at `contact@e-kudos.com`.
+2. Enable the Business Profile APIs (APIs & Services → Library) in project `e-kudos`.
+3. Add scope `https://www.googleapis.com/auth/business.manage` (Google Auth Platform → Data Access).
+4. Build the Next.js OAuth 2.0 flow (tokens server-side only), test reading reviews and posting owner-approved replies on the pilot profile; update `/privacy` + `/terms` from "planned" to live before enabling.
+5. Before OAuth "In production": Google OAuth verification (+ Search Console domain verification if asked) and real legal entity (name, CUI, address) in `lib/site-config.ts` and the legal pages before billing.
+
+**Guardrails**: no review gating (same neutral Google invitation for every rating; never block, filter or discourage 1–3★ customers); AI replies are drafts only, never posted without explicit owner approval; keep updates to this file concise and in place.
 
 ## Workflow
-- Plans for Phase 2 (AI replies, email alerts) and Phase 3 (QR tags, CRM, rate limiting, GBP API): `ROADMAP.md`.
+- Read `ROADMAP.md` only for planning/roadmap tasks (shipped Phase 1 detail, Phase 2 AI replies, Phase 3 QR tags, CRM, rate limiting, GBP API). Launch/setup steps: `docs/LAUNCH_CHECKLIST.md`.
 - Before every push: `npm run build` must pass (dummy `NEXT_PUBLIC_SUPABASE_*` values are fine). `next build` may rewrite `tsconfig.json`; revert that if it is unintended.
 - UI testing in the sandbox: Supabase is not reachable, so test with Playwright against a small local fake Supabase HTTP server; check for hydration errors and horizontal scroll on mobile.
 - Commit messages describe the change; push only to the working branch.
-- After finishing a major feature slice, update **Current status** above (and the SQL checklist if a migration was added).
+- After finishing a major feature slice, update **Current Status & External Setup** in place (and `ROADMAP.md` if a feature shipped).
