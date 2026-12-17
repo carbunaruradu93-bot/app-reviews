@@ -362,7 +362,7 @@ const en = {
         "We do not sell personal data and do not use it for advertising.",
       ] },
       { h: "Where data is stored", p: [
-        "Data is stored with Supabase (database, authentication and file storage) and the app is hosted on Vercel. Access is restricted so that each owner can only see the data of their own business.",
+        "Data is stored with Supabase (database, authentication and file storage) and the app is hosted on Vercel. Email alerts to owners about new feedback are sent through Resend. Access is restricted so that each owner can only see the data of their own business.",
       ] },
       { h: "Retention and deletion", p: [
         "Data is kept while the account is active. Business owners can ask us to delete their account and all related data. Customers can ask for their message or phone number to be deleted, by contacting the business directly or by writing to us.",
@@ -778,7 +778,7 @@ const ro: Dict = {
         "Nu vindem date personale și nu le folosim pentru publicitate.",
       ] },
       { h: "Unde sunt stocate datele", p: [
-        "Datele sunt stocate la Supabase (bază de date, autentificare și stocare de fișiere), iar aplicația este găzduită pe Vercel. Accesul este restricționat astfel încât fiecare proprietar vede doar datele propriei afaceri.",
+        "Datele sunt stocate la Supabase (bază de date, autentificare și stocare de fișiere), iar aplicația este găzduită pe Vercel. Alertele prin e-mail trimise proprietarilor despre feedback nou pleacă prin Resend. Accesul este restricționat astfel încât fiecare proprietar vede doar datele propriei afaceri.",
       ] },
       { h: "Păstrare și ștergere", p: [
         "Datele sunt păstrate cât timp contul este activ. Proprietarii pot cere ștergerea contului și a tuturor datelor asociate. Clienții pot cere ștergerea mesajului sau a numărului de telefon, contactând direct afacerea sau scriindu-ne.",

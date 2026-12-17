@@ -13,7 +13,7 @@
   - Prompt-injection safe: feedback text treated as data only, never as instructions
   - Always editable before sending; nothing is sent automatically
   - Daily generation limit per business
-- **Instant email alerts** (Resend or a webhook) for 1–2 star feedback
+- ~~**Instant email alerts** (Resend or a webhook) for 1–2 star feedback~~ Done (pre-pilot): 1–3★ feedback with a message, via `/api/notify` + Supabase Database Webhook + Resend
 
 ## Phase 3 — Commercial / Pro
 - Multi-location, staff and table QR tags (`/r/<slug>?src=table-4`), with funnel stats per tag

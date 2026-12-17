@@ -47,6 +47,22 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
   - [ ] "Sign out" in the dashboard bar returns to `/login`, and Back doesn't reopen the dashboard
   - [ ] "Continue with Google"
 
+## 3b. Email alerts for 1–3★ feedback (Resend + Supabase Database Webhook)
+
+- [ ] **Resend → Domains → Add domain** `mail.e-kudos.com` (region EU if offered). Add the DNS records it shows (MX, SPF TXT, DKIM TXT, optional DMARC) in **Cloudflare DNS**, all as **DNS only** (grey cloud). Wait for "Verified".
+- [ ] **Resend → API Keys → Create**: permission *Sending access*, domain `mail.e-kudos.com`. Copy the `re_…` key once.
+- [ ] **Vercel → Project → Settings → Environment Variables** (Production; Preview only if you want alerts from previews):
+  - `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API Keys → `service_role` / secret key). Mark it **Sensitive**. Never prefix it with `NEXT_PUBLIC_`.
+  - `RESEND_API_KEY` (the `re_…` key). Sensitive.
+  - `NOTIFY_WEBHOOK_SECRET`: a long random string (e.g. `openssl rand -hex 32`). Sensitive. The same value goes in the Supabase webhook header.
+  - Optional `RESEND_FROM_EMAIL` (default `e-Kudos <noreply@mail.e-kudos.com>`).
+  - Then **Redeploy** production (env vars apply only to new deployments).
+- [ ] **Supabase → Database → Webhooks → Create a new hook** (enable the Webhooks integration first if asked):
+  - Name `notify_feedback`; Table `public.feedback`; Events **Insert** and **Update** (not Delete).
+  - Type **HTTP Request**; Method **POST**; URL `https://e-kudos.com/api/notify`; Timeout **5000** ms.
+  - HTTP Headers: keep `Content-type: application/json`, add `x-webhook-secret` = the `NOTIFY_WEBHOOK_SECRET` value.
+- [ ] Test: on `/r/<slug>` (private window) tap 2★, write a message, Send. The owner inbox gets "Feedback nou de 2★ …" within seconds. Check Spam the first time. If nothing arrives: Supabase → Integrations → Webhooks (or `select * from net._http_response order by created desc limit 5;`) for the response code, Vercel → Logs for `notify:` lines, Resend → Emails / Logs.
+
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 
 - [ ] Create a dedicated Google Cloud project with the `contact@e-kudos.com` Google account. Write down the numeric **Project Number** (not the Project ID).
