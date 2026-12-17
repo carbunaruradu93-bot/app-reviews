@@ -1,0 +1,61 @@
+# CLAUDE.md — recenzii-app
+
+Review-collection app for local businesses: customers scan a QR code, rate their visit, give private feedback (1–3★) or are sent to Google Reviews (4–5★). Owners manage everything on a dashboard.
+
+## Stack
+- **Next.js 15** (App Router, React 19, TypeScript), no CSS framework: plain CSS in `app/globals.css`.
+- **Supabase**: Auth (email + password), Postgres with RLS, Storage (`business-logos` bucket). Client via `@supabase/ssr`.
+- **qrcode.react** for QR codes. No other runtime deps; no paid services or API keys yet.
+- **Deploy**: Vercel, env vars `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- **Working branch**: `claude/inspiring-maxwell-gg777b`.
+
+## Map
+| Path | What |
+|---|---|
+| `app/r/[slug]/` | Public review page. `page.tsx` calls RPC `public_business`; `RatingFlow.tsx` = stars, feedback form, Google CTA, thank-you state, funnel tracking, honeypot, cooldown |
+| `app/dashboard/` | Owner dashboard (first business of the user). `DashboardClient.tsx` = KPIs, funnel card, link/QR/invite, feedback list + tabs; `LogoEditor.tsx` = logo dialog; `WhatsAppReply.tsx` = reply drawer (has `actions` slot for Phase 2 AI) |
+| `app/dashboard/print/` | Owner-only printable A5/A4 QR card (`@media print`) |
+| `app/login/`, `app/page.tsx`, `app/not-found.tsx` | Generic pages: never show a business logo here |
+| `app/api/dev-login/` | Auto sign-in, **dev only** (`DEV_EMAIL` / `DEV_PASSWORD` in `.env.local`) |
+| `middleware.ts` | Protects `/dashboard/:path*` |
+| `components/BusinessLogo.tsx` | The only way to render a business logo (+ initials fallback) |
+| `components/icons.tsx` | Inline SVG icons (stars, check, etc.) |
+| `lib/i18n.tsx` | EN/RO dictionaries, `I18nProvider`, `useI18n()`, `LangToggle` |
+| `lib/supabase/{client,server}.ts` | Browser / server Supabase clients |
+| `lib/track.ts`, `lib/phone.ts`, `lib/origin.ts` | Funnel events (keepalive), wa.me number normalization, request origin |
+
+## Database & Supabase rules
+- **Source of truth**: `supabase/schema.sql` (base tables, RLS, `public_business`, `submit_feedback`; safe to re-run) plus numbered files in `supabase/migrations/` (003 logos/storage, 004 funnel). New DB changes go in a **new numbered migration**; keep `schema.sql` re-runnable where it touches the same objects.
+- **Claude cannot reach Supabase.** Always give the user the exact SQL to paste into the Supabase SQL Editor and say it must be run manually. Never assume it was executed; ask the user to confirm.
+- **Changing a function's return type** (or arguments): `DROP FUNCTION IF EXISTS name(argtypes);` before `CREATE FUNCTION`, otherwise Postgres error `42P13`.
+- In storage policies, qualify `objects.name` (unqualified `name` can resolve to `businesses.name` inside subqueries).
+- End migrations with `notify pgrst, 'reload schema';`.
+- Anonymous visitors never touch tables directly: only `SECURITY DEFINER` RPCs (`public_business`, `submit_feedback`, `track_event`) that validate input (slug exists, allowed values, lengths) and `grant execute` to `anon, authenticated` only.
+
+## Hard conventions
+- **Bilingual UI**: English default, Romanian second. Every visible string lives in `lib/i18n.tsx` (both `en` and `ro`; `ro` is typed against `en`, so missing keys fail the build). First render (SSR + hydration) is always EN; the saved choice from `localStorage` is applied after mount. Never branch on `window` during render, never format dates without a fixed `timeZone` (`Europe/Bucharest`).
+- **Look**: clean neutral layout, existing teal palette and CSS variables. No color pickers, color extraction or per-business theming. Respect `prefers-reduced-motion`; no animation libraries.
+- **Logos** (`<BusinessLogo />`): plain `<img>`, `object-fit: contain`, natural aspect ratio, max-width/max-height only; no circular crop, box, background, border or shadow on the image. PNG/JPG/WebP only (file signature checked; SVG rejected), max 2 MB, path `business-logos/<business_id>/logo.<ext>`, stale files deleted, `?v=<timestamp>` cache-busting.
+- **QR codes**: strictly black on white, generous quiet zone (`marginSize={4}`).
+- **Validation** (client and DB): phone digits only, empty or 9–15 digits; feedback message max 1,000 chars; rating 1–5. Long unbroken text must wrap (`overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; min-width: 0`).
+- **Security**: never commit `.env.local` or any key (`.gitignore` covers `.env*.local`). Keep RPCs narrow; no new anon table grants.
+
+## Current status
+Implemented (see `ROADMAP.md`, Phase 1):
+- Public review flow: SVG stars, low/high rating paths, honeypot, 45 s cooldown, thank-you state
+- Dashboard: KPIs, review funnel (scans → ratings → Google clicks), Unread/Resolved/All tabs, resolve animation
+- Link & QR: copy link, copy invite message, QR PNG download, printable A5/A4 card
+- WhatsApp reply drawer with rating-aware EN/RO templates
+- Logo upload/replace/remove; EN/RO toggle everywhere
+
+SQL to confirm as run in Supabase (user ticks these):
+- [ ] `supabase/schema.sql` (latest version, incl. `submit_feedback` with `p_id` and limits)
+- [ ] `supabase/migrations/003_business_logos.sql` (logo column, `public_business` with `logo_url`, bucket + policies)
+- [ ] `supabase/migrations/004_funnel_events.sql` (`funnel_events`, `track_event`)
+
+## Workflow
+- Plans for Phase 2 (AI replies, email alerts) and Phase 3 (QR tags, CRM, rate limiting, GBP API): `ROADMAP.md`.
+- Before every push: `npm run build` must pass (dummy `NEXT_PUBLIC_SUPABASE_*` values are fine). `next build` may rewrite `tsconfig.json`; revert that if it is unintended.
+- UI testing in the sandbox: Supabase is not reachable, so test with Playwright against a small local fake Supabase HTTP server; check for hydration errors and horizontal scroll on mobile.
+- Commit messages describe the change; push only to the working branch.
+- After finishing a major feature slice, update **Current status** above (and the SQL checklist if a migration was added).
