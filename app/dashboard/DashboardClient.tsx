@@ -51,6 +51,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const [err, setErr] = useState("");
   const [listErr, setListErr] = useState("");
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [saved, flashSaved] = useFlash();
   const [copied, flashCopied] = useFlash();
   const [invited, flashInvited] = useFlash();
@@ -59,14 +60,22 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const urlRef = useRef<HTMLInputElement>(null);
   const qrRef = useRef<HTMLCanvasElement>(null);
 
-  async function create() {
+  // Gardă „busy”: dublu-click sau Enter repetat nu pot crea două afaceri
+  async function create(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (creating || !name.trim()) return;
     setErr("");
-    const { data: { user } } = await sb.auth.getUser();
-    if (!user || !name.trim()) return;
-    const slug = `${slugify(name)}-${Math.random().toString(36).slice(2, 6)}`;
-    const { data, error } = await sb.from("businesses").insert({ owner_id: user.id, name: name.trim(), slug }).select().single();
-    if (error) return setErr(error.message);
-    setBiz(data);
+    setCreating(true);
+    try {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) return;
+      const slug = `${slugify(name)}-${Math.random().toString(36).slice(2, 6)}`;
+      const { data, error } = await sb.from("businesses").insert({ owner_id: user.id, name: name.trim(), slug }).select().single();
+      if (error) return setErr(error.message);
+      setBiz(data);
+    } finally {
+      setCreating(false);
+    }
   }
 
   async function saveLink() {
@@ -117,18 +126,28 @@ export default function DashboardClient({ business, initialItems, origin, stats 
 
   if (!biz) {
     return (
-      <div className="card">
+      <form className="card" onSubmit={create}>
         <h1>{t.createFirstBiz}</h1>
         <label htmlFor="n">{t.bizName}</label>
         <input id="n" value={name} onChange={(e) => setName(e.target.value)} />
-        <div className="row"><button className="btn" onClick={create}>{t.create}</button></div>
-        {err && <p className="err">{err}</p>}
-      </div>
+        <div className="row">
+          <button type="submit" className="btn" disabled={creating || !name.trim()} aria-busy={creating}>
+            {creating ? t.creating : t.create}
+          </button>
+        </div>
+        {err && <p role="alert" className="err">{err}</p>}
+      </form>
     );
   }
 
   const publicUrl = `${origin}/r/${biz.slug}`;
-  const avgNum = items.length ? items.reduce((s, i) => s + i.rating, 0) / items.length : null;
+  // KPI din statistici (toate notele, nu doar cele 200 încărcate); fallback la listă dacă lipsesc
+  const dist = stats?.ranges.all?.dist;
+  const distTotal = dist ? dist.reduce((a, b) => a + b, 0) : 0;
+  const totalRatings = stats?.ranges.all?.ratings ?? items.length;
+  const avgNum = dist && distTotal
+    ? dist.reduce((s, n, i) => s + n * (i + 1), 0) / distTotal
+    : items.length ? items.reduce((s, i) => s + i.rating, 0) / items.length : null;
   const counts = {
     unread: items.filter(isUnread).length,
     resolved: items.filter((i) => i.status === "resolved").length,
@@ -149,7 +168,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
       <div className="kpis">
         <div className="kpi">
           <span className="kpi-label">{t.kpiTotal}</span>
-          <span className="kpi-value">{items.length}</span>
+          <span className="kpi-value">{totalRatings}</span>
         </div>
         <div className={`kpi${avgNum === null ? "" : ` ${avgTone(avgNum)}`}`}>
           <span className="kpi-label">{t.kpiAvg}</span>
@@ -170,7 +189,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
         <h2>{t.linkAndQr}</h2>
         <div className="share">
           <div className="qr-frame">
-            <QRCodeSVG value={publicUrl} size={148} marginSize={0} title={t.qrAlt} />
+            <QRCodeSVG value={publicUrl} size={164} marginSize={4} title={t.qrAlt} />
           </div>
           {/* Versiune mare, ascunsă, pentru descărcarea PNG */}
           <QRCodeCanvas ref={qrRef} value={publicUrl} size={1024} marginSize={4} hidden aria-hidden="true" />
@@ -194,6 +213,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
           </div>
         </div>
 
+        {!biz.google_review_url && <p className="notice google-missing" role="note">{t.googleMissing}</p>}
         <label htmlFor="g">{t.googleLink}</label>
         <input id="g" value={link} placeholder={t.googlePlaceholder} onChange={(e) => setLink(e.target.value)} />
         <div className="row">

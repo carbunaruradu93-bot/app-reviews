@@ -2,7 +2,7 @@
   --bg:#f3f6f4;--bg-2:#e9f1ee;--card:#fff;--field:#fff;--ink:#14232b;--muted:#5b6b72;
   --line:#dfe6e2;--line-strong:#c9d4cf;
   --green:#1f6f5c;--green-600:#185a4b;--green-50:#e8f3ef;--ring:rgba(31,111,92,.18);
-  --star:#f2a900;--star-off:#d6ded9;--bad:#c93c34;--bad-50:#fbeceb;--warn:#b45309;--warn-50:#fdf3e6;--good:#1f6f5c;
+  --star:#f2a900;--star-off:#82938c;--on-accent:#fff;--bad:#c93c34;--bad-50:#fbeceb;--warn:#b45309;--warn-50:#fdf3e6;--good:#1f6f5c;
   --shadow:0 1px 2px rgba(16,32,40,.05),0 10px 30px -14px rgba(16,32,40,.18);
   --shadow-sm:0 1px 2px rgba(16,32,40,.06);
   --radius:16px;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--ease:cubic-bezier(.2,.7,.2,1);
@@ -11,7 +11,7 @@
   --bg:#0d171b;--bg-2:#10221f;--card:#15232a;--field:#101c22;--ink:#e8efec;--muted:#9bb0b8;
   --line:#26363e;--line-strong:#33474f;
   --green:#4fb99d;--green-600:#43a68b;--green-50:#16302b;--ring:rgba(79,185,157,.25);
-  --star-off:#33474f;--bad:#f07167;--bad-50:#3a2222;--warn:#f59e0b;--warn-50:#3a2e18;--good:#4fb99d;
+  --star-off:#6b8089;--on-accent:#0b1f1a;--bad:#f07167;--bad-50:#3a2222;--warn:#f59e0b;--warn-50:#3a2e18;--good:#4fb99d;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -14px rgba(0,0,0,.6);--shadow-sm:0 1px 2px rgba(0,0,0,.3);
 }}
 
@@ -58,7 +58,7 @@ input[aria-invalid=true]:focus{box-shadow:0 0 0 4px color-mix(in srgb,var(--bad)
 /* ---------- Butoane ---------- */
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
-  background:var(--green);color:#fff;border:1px solid transparent;border-radius:10px;
+  background:var(--green);color:var(--on-accent);border:1px solid transparent;border-radius:10px;
   padding:12px 18px;font:600 1rem/1.2 var(--font);cursor:pointer;text-decoration:none;
   box-shadow:0 1px 2px rgba(16,32,40,.12);
   transition:transform .15s var(--ease),box-shadow .2s,background-color .2s,color .2s,border-color .2s,opacity .2s;
@@ -72,7 +72,7 @@ input[aria-invalid=true]:focus{box-shadow:0 0 0 4px color-mix(in srgb,var(--bad)
 .btn.alt:disabled:hover{background:var(--card)}
 .btn-sm{padding:8px 12px;font-size:.9rem;border-radius:9px}
 .btn-block{width:100%;margin-top:18px}
-.btn.is-done{background:var(--green-600);color:#fff;border-color:transparent}
+.btn.is-done{background:var(--green-600);color:var(--on-accent);border-color:transparent}
 .btn .tick path{stroke-dasharray:24;stroke-dashoffset:0;animation:draw .35s var(--ease)}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 :focus-visible{outline:3px solid var(--green);outline-offset:2px}
@@ -95,7 +95,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
   font:700 .8rem/1 var(--font);letter-spacing:.04em;padding:7px 13px;cursor:pointer;border-radius:999px;
   transition:color .25s;
 }
-.lang button.on{color:#fff}
+.lang button.on{color:var(--on-accent)}
 .lang button:not(.on):hover{color:var(--ink)}
 
 /* ---------- Pagina publică ---------- */
@@ -120,6 +120,11 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .star-label{min-height:1.5em;margin:4px 0 0;font-weight:600;color:var(--muted);transition:color .2s}
 .star-label.has{color:var(--ink)}
 .panel{border-top:1px solid var(--line);margin-top:22px;padding-top:20px}
+/* „Notă salvată ✓”: rând cu înălțime fixă, ca butonul Google de dedesubt să nu sară */
+.saved-note{min-height:1.4em;margin:2px 0 0;display:flex;align-items:center;justify-content:center;gap:5px;font-size:.85rem;font-weight:600;color:var(--green-600);opacity:0;transition:opacity .25s}
+.saved-note.on{opacity:1}
+.google-cta{margin-top:14px}
+.review-card .panel .hint{margin-top:6px}
 .reveal{animation:rise .38s var(--ease) both}
 .textarea-wrap{position:relative;border-radius:10px}
 .textarea-wrap textarea{padding-bottom:16px}
@@ -127,11 +132,6 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .meter > span{display:block;height:100%;width:0;border-radius:inherit;transition:width .2s var(--ease),background-color .3s}
 .counter{margin:6px 0 0;font-size:.82rem;color:var(--muted);text-align:right;transition:color .2s}
 .counter.low{color:var(--warn);font-weight:600}
-.link-subtle{
-  display:flex;align-items:center;justify-content:center;gap:6px;margin-top:14px;
-  color:var(--muted);font-size:.92rem;text-decoration:none;transition:color .2s;
-}
-.link-subtle:hover{color:var(--green);text-decoration:underline;text-underline-offset:3px}
 .success{text-align:center !important}
 .check-anim{display:block;margin:4px auto 12px}
 .check-circle{stroke:var(--green);stroke-dasharray:151;stroke-dashoffset:151;animation:draw .55s var(--ease) forwards}
@@ -161,7 +161,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .share-body{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 .share-body label{margin:0}
 .qr-frame{
-  flex:none;padding:12px;background:#fff;border:1px solid var(--line);border-radius:14px;line-height:0;
+  flex:none;padding:2px;background:#fff;border:1px solid var(--line);border-radius:14px;line-height:0;
   box-shadow:var(--shadow-sm);
 }
 .url-box{
@@ -197,7 +197,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .tabs button:hover{color:var(--ink)}
 .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(16,32,40,.12)}
 .tabs .count{font-size:.75rem;padding:2px 7px;border-radius:999px;background:var(--line);color:var(--muted);font-variant-numeric:tabular-nums}
-.tabs button.on .count{background:var(--green);color:#fff}
+.tabs button.on .count{background:var(--green);color:var(--on-accent)}
 .empty{padding:18px 0 6px;text-align:center}
 .fb-list{display:flex;flex-direction:column}
 /* Colaps lin la „Marchează rezolvat”: rândul grilei trece de la 1fr la 0fr */
@@ -431,6 +431,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 /* ---------- Anti-spam ---------- */
 /* Honeypot: în afara ecranului (nu display:none, pe care unii boți îl sar) */
 .hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+.google-missing{margin:16px 0 0}
 .notice{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--warn-50);color:var(--warn);font-size:.9rem;font-weight:500}
 
 /* ---------- Card QR printabil ---------- */
@@ -484,13 +485,14 @@ html:has(.site){scroll-behavior:smooth;scroll-padding-top:76px}
 }
 .site-nav-in{display:flex;align-items:center;gap:20px;min-height:60px}
 .wordmark{display:inline-flex;align-items:center;gap:9px;font-weight:750;font-size:1.05rem;color:var(--ink);text-decoration:none;letter-spacing:-.01em;flex:none}
-.wordmark-mark{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--green);color:#fff;box-shadow:0 4px 10px -4px rgba(31,111,92,.6)}
+.wordmark-mark{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--green);color:var(--on-accent);box-shadow:0 4px 10px -4px rgba(31,111,92,.6)}
 .site-links{display:flex;gap:4px;flex:1;min-width:0}
 .site-links a{color:var(--muted);text-decoration:none;font-weight:600;font-size:.92rem;padding:7px 10px;border-radius:8px;transition:color .2s,background-color .2s}
 .site-links a:hover{color:var(--ink);background:var(--green-50)}
 .site-nav-end{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none}
 @media (max-width:760px){.site-links{display:none}}
-@media (max-width:380px){.site-nav-in{gap:8px}.wordmark-mark{display:none}.site-nav-end{gap:6px}.site-nav-end .btn{padding:8px 10px}}
+@media (max-width:420px){.site-nav-in{gap:10px}.wordmark-mark{display:none}.site-nav-end{gap:6px}.site-nav-end .btn{padding:8px 10px}}
+@media (max-width:340px){.site-nav-in{gap:8px}.site-nav-end .lang button{padding:7px 9px}.site-nav-end .btn{padding:8px;font-size:.85rem}}
 
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:44px;align-items:center;padding-top:56px;padding-bottom:40px}
 .eyebrow{display:inline-block;margin:0 0 14px;padding:5px 11px;border-radius:999px;background:var(--green-50);color:var(--green-600);font-size:.82rem;font-weight:600}
@@ -515,7 +517,7 @@ html:has(.site){scroll-behavior:smooth;scroll-padding-top:76px}
 .mock-stars svg path{fill:var(--star-off);stroke:var(--star-off)}
 .mock-stars svg.on path{fill:var(--star);stroke:var(--star)}
 .mock-hint{margin:0 0 14px;font-size:.75rem;color:var(--muted)}
-.mock-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:10px;background:var(--green);color:#fff;font-weight:600;font-size:.74rem;line-height:1.25;max-width:100%}
+.mock-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:10px;background:var(--green);color:var(--on-accent);font-weight:600;font-size:.74rem;line-height:1.25;max-width:100%}
 .mock-funnel{
   position:absolute;z-index:2;right:0;bottom:0;width:210px;max-width:52%;padding:14px;
   background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);

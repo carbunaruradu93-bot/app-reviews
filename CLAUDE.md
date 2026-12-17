@@ -41,13 +41,15 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 - **Look**: clean neutral layout, existing teal palette and CSS variables. No color pickers, color extraction or per-business theming. Respect `prefers-reduced-motion`; no animation libraries.
 - **Logos** (`<BusinessLogo />`): plain `<img>`, `object-fit: contain`, natural aspect ratio, max-width/max-height only; no circular crop, box, background, border or shadow on the image. PNG/JPG/WebP only (file signature checked; SVG rejected), max 2 MB, path `business-logos/<business_id>/logo.<ext>`, stale files deleted, `?v=<timestamp>` cache-busting.
 - **QR codes**: strictly black on white, generous quiet zone (`marginSize={4}`).
+- **Google review access (no review gating)**: `/r/[slug]` shows the *same* "Leave a Google review" button (same style, wording and position, outside the rating panel) for every rating 1–5★. Never make it smaller, greyer, later or conditional on the rating. Copy says "Google review clicks", never claims a review was posted.
+- **Accent contrast**: text on teal fills uses `var(--on-accent)` (white in light, dark in dark mode); never hard-code `#fff` on `var(--green)`.
 - **Validation** (client and DB): phone digits only, empty or 9–15 digits; feedback message max 1,000 chars; rating 1–5. Long unbroken text must wrap (`overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; min-width: 0`).
 - **Security**: never commit `.env.local` or any key (`.gitignore` covers `.env*.local`). Keep RPCs narrow; no new anon table grants.
 
 ## Current status
 Implemented (see `ROADMAP.md`, Phase 1):
-- Public review flow: SVG stars, low/high rating paths, honeypot, 45 s cooldown, thank-you state
-- Dashboard: KPIs, Unread/Resolved/All tabs, resolve animation
+- Public review flow: SVG stars, equal Google review button for all ratings, "Rating saved ✓", separate 1–2★ / 3★ / 4–5★ copy, phone privacy hint, busy Send button, localized errors only (codes go to the console), honeypot, 45 s cooldown, thank-you state
+- Dashboard: KPIs (total + average from `business_stats`, fallback to loaded rows), missing-Google-link warning, guarded "Create business" form, Unread/Resolved/All tabs, resolve animation
 - Impact & statistics (collapsed by default, below KPIs): 7d/30d/all-time switcher, funnel bars (scans → ratings → Google clicks + private feedback), 5★→1★ distribution, 14-day scans/ratings trend, rule-based EN/RO insight. Data from RPC `business_stats` (migration 005, SECURITY DEFINER with explicit owner check, `authenticated` only); without 005 it falls back to all-time counts + loaded feedback
 - Link & QR: copy link, copy invite message, QR PNG download, printable A5/A4 card
 - WhatsApp reply drawer with rating-aware EN/RO templates
