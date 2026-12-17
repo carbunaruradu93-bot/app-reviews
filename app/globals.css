@@ -488,6 +488,12 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 /* ---------- Anti-spam ---------- */
 /* Honeypot: în afara ecranului (nu display:none, pe care unii boți îl sar) */
 .hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+/* Cloudflare Turnstile: gol cât timp e invizibil; centrat dacă cere o confirmare */
+.turnstile{display:flex;justify-content:center}
+.turnstile:not(:empty){margin:4px 0 8px}
+.load-error{text-align:center}
+.load-error .btn{margin-top:14px}
+.copy-err{margin:8px 0 0}
 .google-missing{margin:10px 0 0}
 .notice{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--warn-50);color:var(--warn);font-size:.9rem;font-weight:500}
 

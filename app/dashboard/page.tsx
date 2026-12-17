@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requestOrigin } from "@/lib/origin";
 import DashboardClient from "./DashboardClient";
+import LoadError from "./LoadError";
 import type { Stats } from "./stats";
 
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false, follow: false } };
@@ -10,10 +11,20 @@ type Sb = Awaited<ReturnType<typeof supabaseServer>>;
 
 export default async function Dashboard() {
   const sb = await supabaseServer();
-  const { data: biz } = await sb.from("businesses").select("*").order("created_at").limit(1).maybeSingle();
-  const { data: items } = biz
+  // O eroare la citire NU înseamnă „fără afacere” / „fără feedback”: arătăm ecranul de eroare cu Reîncearcă
+  // (altfel proprietarul ar vedea formularul de creare și ar putea face o a doua afacere, cu alt cod QR).
+  const { data: biz, error: bizErr } = await sb.from("businesses").select("*").order("created_at").limit(1).maybeSingle();
+  if (bizErr) {
+    console.error("dashboard: business load failed", bizErr.code);
+    return <LoadError />;
+  }
+  const { data: items, error: itemsErr } = biz
     ? await sb.from("feedback").select("*").eq("business_id", biz.id).order("created_at", { ascending: false }).limit(200)
-    : { data: [] };
+    : { data: [], error: null };
+  if (itemsErr) {
+    console.error("dashboard: feedback load failed", itemsErr.code);
+    return <LoadError />;
+  }
   const stats = biz ? await loadStats(sb, biz.id) : null;
   return <DashboardClient business={biz} initialItems={items ?? []} origin={await requestOrigin()} stats={stats} />;
 }

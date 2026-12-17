@@ -73,6 +73,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const [creating, setCreating] = useState(false);
   const [copied, flashCopied] = useFlash();
   const [invited, flashInvited] = useFlash();
+  const [copyErr, setCopyErr] = useState(false);
   const [tab, setTab] = useState<Tab>("unread");
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const urlRef = useRef<HTMLInputElement>(null);
@@ -103,18 +104,36 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     }
   }
 
-  async function copyText(text: string) {
+  // true doar dacă textul chiar a ajuns în clipboard; altfel arătăm o eroare, nu „Copiat ✓”
+  async function copyText(text: string): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(text);
+      return true;
     } catch {
       // Fallback pentru browsere fără Clipboard API (ex. HTTP pe rețeaua locală)
-      const ta = document.createElement("textarea");
-      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch {
+        return false;
+      }
     }
   }
-  async function copyLink() { await copyText(urlRef.current?.value ?? ""); flashCopied(); }
-  async function copyInvite() { if (biz) { await copyText(t.inviteMsg(biz.name, `${origin}/r/${biz.slug}`)); flashInvited(); } }
+  async function copyLink() {
+    const ok = await copyText(urlRef.current?.value ?? "");
+    setCopyErr(!ok);
+    if (ok) flashCopied(); else urlRef.current?.select(); // linkul rămâne selectat pentru copiere manuală
+  }
+  async function copyInvite() {
+    if (!biz) return;
+    const ok = await copyText(t.inviteMsg(biz.name, `${origin}/r/${biz.slug}`));
+    setCopyErr(!ok);
+    if (ok) flashInvited();
+  }
 
   function downloadQr() {
     const canvas = qrRef.current;
@@ -255,6 +274,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
                 <DownloadIcon /> {t.downloadQr}
               </button>
             </div>
+            {copyErr && <p role="alert" className="err copy-err">{t.copyFailed}</p>}
           </div>
         </div>
 

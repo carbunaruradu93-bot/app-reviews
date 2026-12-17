@@ -16,6 +16,8 @@ export const dynamic = "force-dynamic";
 
 const RESEND_URL = "https://api.resend.com/emails";
 const DEFAULT_FROM = "e-Kudos <noreply@mail.e-kudos.com>";
+// Plafon pe afacere: un val de feedback fals nu poate umple căsuța proprietarului sau cota Resend
+const ALERTS_PER_HOUR = 15;
 
 type FeedbackRow = {
   id?: string;
@@ -102,6 +104,23 @@ async function handle(req: NextRequest) {
   if (!biz) return ignored("business_not_found");
   if (!biz.owner_id || typeof biz.name !== "string") return failed("business_incomplete", { key_kind: keyKind });
 
+  // Plafon de emailuri pe afacere (tabelul alert_log, migrarea 009): cel mult o alertă pe rând de
+  // feedback și cel mult ALERTS_PER_HOUR pe oră. Dacă tabelul lipsește încă (009 nerulată), trimitem
+  // ca înainte: alerta e mai importantă decât plafonul.
+  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const [{ count: sentForRow, error: rowErr }, { count: sentLastHour, error: capErr }] = await Promise.all([
+    sb.from("alert_log").select("id", { count: "exact", head: true }).eq("feedback_id", rec.id),
+    sb.from("alert_log").select("id", { count: "exact", head: true })
+      .eq("business_id", rec.business_id).gte("created_at", since),
+  ]);
+  const capReady = !rowErr && !capErr;
+  if (!capReady) console.error("notify: alert_log unavailable, sending without cap", (rowErr ?? capErr)?.code);
+  if (capReady && (sentForRow ?? 0) > 0) return ignored("already_alerted");
+  if (capReady && (sentLastHour ?? 0) >= ALERTS_PER_HOUR) {
+    console.warn("notify: hourly alert cap reached", { business_id: rec.business_id });
+    return ignored("hourly_cap");
+  }
+
   const { data: owner, error: ownerErr } = await sb.auth.admin.getUserById(biz.owner_id);
   if (ownerErr) {
     const detail = { status: ownerErr.status, code: ownerErr.code, message: ownerErr.message, key_kind: keyKind };
@@ -142,6 +161,13 @@ async function handle(req: NextRequest) {
       return failed("send", { status: res.status, resend: body });
     }
     const sent = (await res.json().catch(() => ({}))) as { id?: string };
+    if (capReady) {
+      const { error: logErr } = await sb.from("alert_log").upsert(
+        { business_id: rec.business_id, feedback_id: rec.id },
+        { onConflict: "feedback_id", ignoreDuplicates: true },
+      );
+      if (logErr) console.error("notify: alert_log insert failed", logErr.code);
+    }
     return NextResponse.json({ ok: true, sent: sent.id ?? true });
   } catch (e) {
     console.error("notify: resend request failed", e);
