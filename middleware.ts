@@ -18,7 +18,10 @@ export async function middleware(req: NextRequest) {
     }
   );
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.redirect(new URL("/login", req.url));
+  if (!user) {
+    const devLogin = process.env.NODE_ENV === "development" && process.env.DEV_EMAIL && process.env.DEV_PASSWORD;
+    return NextResponse.redirect(new URL(devLogin ? "/api/dev-login" : "/login", req.url));
+  }
   return res;
 }
 

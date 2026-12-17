@@ -9,19 +9,37 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
   const [msg, setMsg] = useState("");
   const [contact, setContact] = useState("");
   const [sent, setSent] = useState(false);
-  const logged = useRef(false);
+  const [err, setErr] = useState("");
+  // O singură înregistrare pe vizită: prima notă o creează, restul o actualizează
+  const fid = useRef<string | null>(null);
+  const queue = useRef<Promise<void>>(Promise.resolve());
 
-  async function log(message: string | null, ct: string | null) {
-    if (logged.current) return;
-    logged.current = true;
-    await supabaseBrowser().rpc("submit_feedback", {
-      p_slug: slug, p_rating: rating, p_message: message, p_contact: ct,
+  function save(r: number, message: string | null, ct: string | null) {
+    const run = queue.current.then(async () => {
+      const { data, error } = await supabaseBrowser().rpc("submit_feedback", {
+        p_slug: slug, p_rating: r, p_message: message, p_contact: ct, p_id: fid.current,
+      });
+      if (error) {
+        console.error("submit_feedback", error);
+        setErr(`Nu am putut salva nota. Încearcă din nou. (${error.message})`);
+        throw error;
+      }
+      setErr("");
+      fid.current = data as string;
     });
+    queue.current = run.catch(() => {});
+    return run;
+  }
+
+  function pick(n: number) {
+    setRating(n);
+    setSent(false);
+    save(n, null, null).catch(() => {});
   }
 
   // Aceeași vizibilitate pentru toate notele, conform politicii Google
   const google = googleUrl && (
-    <a className="btn" href={googleUrl} target="_blank" rel="noopener" onClick={() => log(null, null)}>
+    <a className="btn" href={googleUrl} target="_blank" rel="noopener">
       Lasă recenzia pe Google
     </a>
   );
@@ -33,7 +51,7 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
       <div className="stars" role="radiogroup" aria-label="Nota de la 1 la 5">
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} role="radio" aria-checked={n === rating} aria-label={`${n} stele`}
-            className={n <= rating ? "on" : ""} onClick={() => setRating(n)}>★</button>
+            className={n <= rating ? "on" : ""} onClick={() => pick(n)}>★</button>
         ))}
       </div>
 
@@ -55,11 +73,13 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
           <input id="c" value={contact} onChange={(e) => setContact(e.target.value)} />
           <div className="row">
             <button className="btn" disabled={sent || !msg.trim()}
-              onClick={async () => { await log(msg.trim(), contact.trim() || null); setSent(true); }}>
+              onClick={async () => {
+                try { await save(rating, msg.trim(), contact.trim() || null); setSent(true); } catch {}
+              }}>
               Trimite feedbackul
             </button>
             {googleUrl && (
-              <a className="btn alt" href={googleUrl} target="_blank" rel="noopener" onClick={() => log(null, null)}>
+              <a className="btn alt" href={googleUrl} target="_blank" rel="noopener">
                 Lasă recenzia pe Google
               </a>
             )}
@@ -67,6 +87,8 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
           {sent && <p role="status">Feedback trimis. Mulțumim!</p>}
         </div>
       )}
+
+      {err && <p role="alert" className="err">{err}</p>}
     </div>
   );
 }

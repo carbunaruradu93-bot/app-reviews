@@ -1,4 +1,5 @@
--- Schema pentru recenzii-app. Rulează o dată în Supabase > SQL Editor.
+-- Schema pentru recenzii-app. Rulează în Supabase > SQL Editor.
+-- Se poate rula din nou oricând (nu șterge date), ca să aplici schimbările.
 
 create table if not exists public.businesses (
   id uuid primary key default gen_random_uuid(),
@@ -53,21 +54,37 @@ language sql stable security definer set search_path = public as $$
   select b.name, b.google_review_url from public.businesses b where b.slug = p_slug;
 $$;
 
--- Clienții anonimi trimit nota fără acces direct la tabel
+-- Clienții anonimi trimit nota fără acces direct la tabel.
+-- Primul apel creează rândul și îi întoarce id-ul; apelurile cu p_id îl actualizează
+-- (aceeași vizită: schimbă nota sau adaugă mesajul), doar în prima oră.
+drop function if exists public.submit_feedback(text, int, text, text);
 create or replace function public.submit_feedback(
-  p_slug text, p_rating int, p_message text, p_contact text)
-returns void
+  p_slug text, p_rating int, p_message text, p_contact text, p_id uuid default null)
+returns uuid
 language plpgsql security definer set search_path = public as $$
-declare v_id uuid;
+declare v_biz uuid; v_id uuid;
 begin
-  select id into v_id from public.businesses where slug = p_slug;
-  if v_id is null then raise exception 'business not found'; end if;
+  select id into v_biz from public.businesses where slug = p_slug;
+  if v_biz is null then raise exception 'business not found'; end if;
+
+  if p_id is not null then
+    update public.feedback
+       set rating = p_rating,
+           message = coalesce(nullif(trim(p_message), ''), message),
+           contact = coalesce(nullif(trim(p_contact), ''), contact)
+     where id = p_id and business_id = v_biz and created_at > now() - interval '1 hour'
+    returning id into v_id;
+    if v_id is not null then return v_id; end if;
+  end if;
+
   insert into public.feedback (business_id, rating, message, contact)
-  values (v_id, p_rating, nullif(trim(p_message), ''), nullif(trim(p_contact), ''));
+  values (v_biz, p_rating, nullif(trim(p_message), ''), nullif(trim(p_contact), ''))
+  returning id into v_id;
+  return v_id;
 end;
 $$;
 
 revoke all on function public.public_business(text) from public;
-revoke all on function public.submit_feedback(text, int, text, text) from public;
+revoke all on function public.submit_feedback(text, int, text, text, uuid) from public;
 grant execute on function public.public_business(text) to anon, authenticated;
-grant execute on function public.submit_feedback(text, int, text, text) to anon, authenticated;
+grant execute on function public.submit_feedback(text, int, text, text, uuid) to anon, authenticated;
