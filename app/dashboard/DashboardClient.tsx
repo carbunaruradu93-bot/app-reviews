@@ -69,7 +69,7 @@ export default function DashboardClient({ business, initialItems, origin }: { bu
 
       <div className="card">
         <h2>{t.linkAndQr}</h2>
-        <p><a href={publicUrl}>{publicUrl}</a></p>
+        <p className="wrap"><a href={publicUrl}>{publicUrl}</a></p>
         <QRCodeSVG value={publicUrl} size={160} />
         <label htmlFor="g">{t.googleLink}</label>
         <input id="g" value={link} placeholder={t.googlePlaceholder} onChange={(e) => { setLink(e.target.value); setSaved(false); }} />
@@ -84,8 +84,8 @@ export default function DashboardClient({ business, initialItems, origin }: { bu
         {items.map((i) => (
           <div className="item" key={i.id}>
             <div>{"★".repeat(i.rating)}{"☆".repeat(5 - i.rating)} <span className="muted">{fmtDate(i.created_at, t.dateLocale)}</span></div>
-            {i.message && <p>{i.message}</p>}
-            {i.contact && <p className="muted">{t.contactLabel}: {i.contact}</p>}
+            {i.message && <p className="msg">{i.message}</p>}
+            {i.contact && <p className="muted wrap">{t.contactLabel}: {i.contact}</p>}
             {i.message && i.status === "new" && <button className="btn alt" onClick={() => resolve(i.id)}>{t.markResolved}</button>}
           </div>
         ))}
