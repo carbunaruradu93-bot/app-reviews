@@ -25,7 +25,7 @@ export default function Landing({ year }: { year: number }) {
           <h1>{s.heroTitle}</h1>
           <p className="hero-text">{s.heroText}</p>
           <div className="hero-ctas">
-            <Link className="btn" href={signedIn ? "/dashboard" : "/login"}>{signedIn ? s.dashboard : s.getStarted}</Link>
+            <Link className="btn" href={signedIn ? "/dashboard" : "/login?mode=signup"}>{signedIn ? s.dashboard : s.getStarted}</Link>
             <a className="btn alt" href="#how-it-works">{s.seeHow}</a>
           </div>
         </div>
