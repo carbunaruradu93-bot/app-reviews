@@ -31,7 +31,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   const [msg, setMsg] = useState("");
   const [contact, setContact] = useState("");
   const [sent, setSent] = useState(false);
-  const [err, setErr] = useState(false); // doar mesajul localizat ajunge la client; codul merge în consolă
+  const [err, setErr] = useState<null | "save" | "rate">(null); // doar mesajul localizat ajunge la client; codul merge în consolă
   const [sending, setSending] = useState(false);
   // Confirmarea de sub stele: „Se salvează…” cât timp ultima atingere e în curs, apoi salvat / actualizat
   const [note, setNote] = useState<{ r: number; kind: "saved" | "updated"; k: number } | null>(null);
@@ -70,11 +70,12 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
       const latest = tap > 0 && tap === seq.current;
       if (error) {
         console.error("submit_feedback", { code: error.code, message: error.message, details: error.details, hint: error.hint });
-        setErr(true);
+        // Limita de pe server (migrarea 006) are mesaj propriu; restul: eroarea generică de salvare
+        setErr(/rate_limited/.test(error.message ?? "") ? "rate" : "save");
         if (latest) setPendingFor(0);
         throw error;
       }
-      setErr(false);
+      setErr(null);
       fid.current = data as string;
       try { sessionStorage.setItem(fidKey, data as string); } catch {}
       // Doar ultima atingere actualizează confirmarea: fără text vechi pentru o stea anterioară
@@ -143,6 +144,18 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   }
 
   const starsRef = useRef<HTMLDivElement>(null);
+  // Tastatură (model ARIA radiogroup): un singur Tab în grup, săgețile mută și aleg nota
+  function onStarKey(e: React.KeyboardEvent<HTMLButtonElement>, n: number) {
+    let to = 0;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") to = n === 5 ? 1 : n + 1;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") to = n === 1 ? 5 : n - 1;
+    else if (e.key === "Home") to = 1;
+    else if (e.key === "End") to = 5;
+    else return;
+    e.preventDefault();
+    pick(to);
+    starsRef.current?.querySelectorAll<HTMLButtonElement>("button[role=radio]")[to - 1]?.focus();
+  }
   const focusStar = useRef(false);
   function changeRating() {
     focusStar.current = true;
@@ -177,7 +190,8 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={n === rating} aria-label={t.stars(n)}
             className={`star${n <= shown ? " on" : ""}`} style={{ "--i": n - 1 } as React.CSSProperties}
-            disabled={sent} onMouseEnter={() => !sent && setHover(n)} onClick={() => pick(n)}>
+            tabIndex={(rating ? n === rating : n === 1) ? 0 : -1}
+            disabled={sent} onMouseEnter={() => !sent && setHover(n)} onClick={() => pick(n)} onKeyDown={(e) => onStarKey(e, n)}>
             <span key={pop.n === n ? pop.k : 0} className={pop.n === n ? "pop" : undefined}>
               <StarIcon size={44} />
             </span>
@@ -252,7 +266,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
         </div>
       )}
 
-      {err && <p role="alert" className="err">{t.saveError}</p>}
+      {err && <p role="alert" className="err">{err === "rate" ? t.rateLimited : t.saveError}</p>}
     </div>
   );
 }

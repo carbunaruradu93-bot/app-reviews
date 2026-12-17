@@ -22,11 +22,12 @@
 | `components/BrandMark.tsx`, `app/icon.svg` | Starter logo: glyph + wordmark (hyphen in accent color), used by `SiteNav`, `AuthShell`, `TopBar`; favicon. `components/TopBar.tsx` = app bar (brand hidden on `/r/*`) |
 | `app/login/` | Auth: `page.tsx` (server: signed-in → safe `next`/dashboard; reads `?mode=signin/signup/forgot`, `?error=`), `LoginClient.tsx` (one mode at a time, Google OAuth, check-email + resend cooldown, neutral forgot confirmation) |
 | `app/auth/callback/route.ts` | OAuth / email-link return: PKCE `code` → `exchangeCodeForSession`, `token_hash`+`type` → `verifyOtp`; errors → `/login?error=…`; recovery → `/reset-password` |
-| `app/reset-password/` | New-password form (needs the recovery session from the callback; otherwise "link expired" state) |
-| `components/AuthShell.tsx`, `lib/auth.ts` | Shared auth frame (header, card, legal note), password eye input, Google G; `safeNext()` (internal paths only), Supabase error → translated key |
+| `app/reset-password/` | `page.tsx` (server) shows `ResetClient.tsx` only if the `ek_recovery` cookie set by `/auth/callback` after a real reset link matches the signed-in user (15 min); otherwise "link expired". After saving, other sessions are signed out |
+| `app/auth/signout/route.ts`, `components/SignOutButton.tsx` | POST sign-out (clears Supabase cookies + `ek_recovery`); button in `TopBar` on `/dashboard*` |
+| `components/AuthShell.tsx`, `lib/auth.ts` | Shared auth frame (header, card, legal note), password eye input, Google G; `safeNext()` (internal paths only), Supabase error → translated key (by `error.code` first), `isAuthExpiredError()`, `RECOVERY_COOKIE` |
 | `app/login/`, `app/reset-password/`, `app/not-found.tsx` | Generic pages: never show a business logo here (also true for `/`, `/privacy`, `/terms`) |
 | `app/api/dev-login/` | Auto sign-in, **dev only** (`DEV_EMAIL` / `DEV_PASSWORD` in `.env.local`) |
-| `middleware.ts` | Protects `/dashboard/:path*` |
+| `middleware.ts` | Protects `/dashboard/:path*`; redirects to `/login?next=<path>` and carries refreshed cookies onto the redirect |
 | `components/BusinessLogo.tsx` | The only way to render a business logo (+ initials fallback) |
 | `components/ThemeToggle.tsx` | Light/dark toggle (next to EN/RO in `.top` and `SiteNav`, on every page including `/r/[slug]`). Saved in `localStorage.theme`, applied pre-paint by the inline script in `layout.tsx` |
 | `components/icons.tsx` | Inline SVG icons (stars, check, etc.) |
@@ -36,7 +37,7 @@
 | `app/robots.ts`, `app/sitemap.ts` | Production only indexes `/`, `/privacy`, `/terms` (canonical `https://e-kudos.com`); previews disallow all |
 
 ## Database & Supabase rules
-- **Source of truth**: `supabase/schema.sql` (base tables, RLS, `public_business`, `submit_feedback`; safe to re-run) plus numbered files in `supabase/migrations/` (003 logos/storage, 004 funnel, 005 `business_stats` RPC). New DB changes go in a **new numbered migration**; keep `schema.sql` re-runnable where it touches the same objects.
+- **Source of truth**: `supabase/schema.sql` (base tables, RLS, `public_business`, `submit_feedback`; safe to re-run) plus numbered files in `supabase/migrations/` (003 logos/storage, 004 funnel, 005 `business_stats` RPC, 006 hardening: https-only Google link + name ≤ 80 checks, owners may update only `feedback.status`, rate limits in `submit_feedback` (`rate_limited`) and `track_event`). New DB changes go in a **new numbered migration**; keep `schema.sql` re-runnable where it touches the same objects.
 - **Claude cannot reach Supabase.** Always give the user the exact SQL to paste into the Supabase SQL Editor and say it must be run manually. Never assume it was executed; ask the user to confirm.
 - **Changing a function's return type** (or arguments): `DROP FUNCTION IF EXISTS name(argtypes);` before `CREATE FUNCTION`, otherwise Postgres error `42P13`.
 - In storage policies, qualify `objects.name` (unqualified `name` can resolve to `businesses.name` inside subqueries).
@@ -51,6 +52,7 @@
 - **Google review access (no review gating)**: `/r/[slug]` shows the *same* "Leave a Google review" button (same style, wording and position, outside the rating panel) for every rating 1–5★. Never make it smaller, greyer, later or conditional on the rating. Copy says "Google review clicks", never claims a review was posted.
 - **Accent contrast**: text on teal fills uses `var(--on-accent)` (white in light, dark in dark mode); never hard-code `#fff` on `var(--green)`.
 - **Validation** (client and DB): phone digits only, empty or 9–15 digits; feedback message max 1,000 chars; rating 1–5. Long unbroken text must wrap (`overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; min-width: 0`).
+- **Errors**: keep error *keys* in state and translate at render (so EN/RO switching updates them); never show raw Supabase/Postgres messages. Owner updates use `.update(...).select("id")` and treat 0 rows as "session expired" (`app/dashboard/ErrorLine.tsx`), because RLS returns no error for an expired session.
 - **Security**: never commit `.env.local` or any key (`.gitignore` covers `.env*.local`). Keep RPCs narrow; no new anon table grants. Every redirect target from a query param goes through `safeNext()`; auth errors are shown only via `t.auth.errors` keys (raw messages to the console).
 
 ## Current status
@@ -62,6 +64,7 @@ Implemented (see `ROADMAP.md`, Phase 1):
 - Link & QR: copy link, copy invite message, QR PNG download, printable card (A5 / A4 / 2× A5 with cut guide; 3 styles; neutral headline presets; QR viewfinder corners outside the quiet zone)
 - WhatsApp reply drawer with rating-aware EN/RO templates
 - Logo upload/replace/remove; EN/RO toggle everywhere
+- QA hardening (2026-12-17): sign-out, reset-password gate, translated/expired-session errors on every dashboard save, star radiogroup arrow keys, field-border and star-edge contrast tokens (`--field-border`, `--star-edge`), WhatsApp 9-digit RO numbers; migration 006
 - Auth: redesigned `/login` (sign in / create account / forgot password, Continue with Google, show/hide password, translated errors), `/auth/callback`, `/reset-password`; "Get started" → `/login?mode=signup`. No magic link
 - **Not configured yet: Google Cloud Console, Supabase Google OAuth, custom SMTP, final domain.** Live Google sign-in and reliable emails need these; see `docs/LAUNCH_CHECKLIST.md`
 - Light/dark toggle on every page (follows OS until the user picks; print card stays paper-white)
@@ -73,6 +76,7 @@ SQL to confirm as run in Supabase (user ticks these; all four confirmed 2026-12-
 - [x] `supabase/migrations/004_funnel_events.sql` (`funnel_events`, `track_event`)
 - [x] `supabase/migrations/005_business_stats.sql` (`business_stats(uuid)`, SECURITY DEFINER; verified working)
 - [x] Dropped leftover overload `submit_feedback(text, smallint, text, text)` returning `void` (unused; `schema.sql` drops it too)
+- [x] `supabase/migrations/006_hardening.sql` (QA hardening; run 2026-12-17. `schema.sql` carries the same definitions)
 
 ## Workflow
 - Plans for Phase 2 (AI replies, email alerts) and Phase 3 (QR tags, CRM, rate limiting, GBP API): `ROADMAP.md`.

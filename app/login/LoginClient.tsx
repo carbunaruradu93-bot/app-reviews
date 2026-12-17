@@ -10,6 +10,7 @@ import { authErrorKey, DEFAULT_NEXT, emailLooksValid, PASSWORD_MIN, type AuthErr
 export type Mode = "signin" | "signup" | "forgot";
 type View = "form" | "checkEmail" | "forgotDone";
 const RESEND_S = 60;
+type FieldKey = "errEmail" | "errPassword" | "errShort";
 
 export default function LoginClient({ initialMode, next, initialError }: {
   initialMode: Mode; next: string | null; initialError: AuthErrorKey | null;
@@ -21,7 +22,7 @@ export default function LoginClient({ initialMode, next, initialError }: {
   const [view, setView] = useState<View>("form");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [fieldErr, setFieldErr] = useState<{ email?: string; password?: string }>({});
+  const [fieldErr, setFieldErr] = useState<{ email?: FieldKey; password?: FieldKey }>({});
   const [err, setErr] = useState<AuthErrorKey | null>(initialError);
   const [busy, setBusy] = useState<null | "form" | "google">(null);
   const [cooldown, setCooldown] = useState(0);
@@ -85,9 +86,9 @@ export default function LoginClient({ initialMode, next, initialError }: {
 
   function validate(): boolean {
     const fe: typeof fieldErr = {};
-    if (!emailLooksValid(email)) fe.email = a.errEmail;
-    if (mode === "signin" && !password) fe.password = a.errPassword;
-    if (mode === "signup" && password.length < PASSWORD_MIN) fe.password = a.errShort;
+    if (!emailLooksValid(email)) fe.email = "errEmail";
+    if (mode === "signin" && !password) fe.password = "errPassword";
+    if (mode === "signup" && (password.length < PASSWORD_MIN || !password.trim())) fe.password = "errShort";
     setFieldErr(fe);
     const first = fe.email ? "e" : fe.password ? "p" : null;
     if (first) document.getElementById(first)?.focus();
@@ -195,7 +196,7 @@ export default function LoginClient({ initialMode, next, initialError }: {
         <input id="e" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
           value={email} onChange={(e) => { setEmail(e.target.value); if (fieldErr.email) setFieldErr((f) => ({ ...f, email: undefined })); }}
           aria-invalid={fieldErr.email ? true : undefined} aria-describedby={fieldErr.email ? "e-err" : undefined} />
-        {fieldErr.email && <p id="e-err" className="err field-err">{fieldErr.email}</p>}
+        {fieldErr.email && <p id="e-err" className="err field-err">{a[fieldErr.email]}</p>}
 
         {mode !== "forgot" && (
           <>
@@ -208,7 +209,7 @@ export default function LoginClient({ initialMode, next, initialError }: {
               invalid={!!fieldErr.password}
               describedBy={[mode === "signup" ? "p-hint" : "", fieldErr.password ? "p-err" : ""].filter(Boolean).join(" ") || undefined} />
             {mode === "signup" && !fieldErr.password && <p id="p-hint" className="muted hint">{a.minHint}</p>}
-            {fieldErr.password && <p id="p-err" className="err field-err">{fieldErr.password}</p>}
+            {fieldErr.password && <p id="p-err" className="err field-err">{a[fieldErr.password]}</p>}
           </>
         )}
 
