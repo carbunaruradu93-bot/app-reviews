@@ -7,8 +7,9 @@ const title = `${APP_NAME} · Feedback and review management for local businesse
 const description = "Collect quick customer ratings and private feedback with a QR code, track scans and Google review clicks, and reply politely. Google review access stays open for every customer.";
 export const metadata: Metadata = {
   title: { absolute: title },
+  alternates: { canonical: "/" },
   description,
-  openGraph: { siteName: APP_NAME, title, description, type: "website" },
+  openGraph: { siteName: APP_NAME, title, description, type: "website", url: "/" },
   twitter: { card: "summary", title, description },
 };
 

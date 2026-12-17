@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { CALLBACK_ERRORS, DEFAULT_NEXT, safeNext } from "@/lib/auth";
 import LoginClient, { type Mode } from "./LoginClient";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: true } };
 
 type SP = Promise<{ mode?: string; next?: string; error?: string }>;
 

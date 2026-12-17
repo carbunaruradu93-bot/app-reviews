@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_DESCRIPTION,
   applicationName: APP_NAME,
-  openGraph: { siteName: APP_NAME, title: APP_NAME, description: APP_DESCRIPTION, type: "website" },
+  openGraph: { siteName: APP_NAME, title: APP_NAME, description: APP_DESCRIPTION, type: "website", url: APP_DOMAIN },
   twitter: { card: "summary", title: APP_NAME, description: APP_DESCRIPTION },
 };
 

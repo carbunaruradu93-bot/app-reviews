@@ -3,84 +3,109 @@
 Manual and external setup that the code can't do for you. Tick items as you finish them.
 Never paste real keys, client secrets or passwords into this file or anywhere in the repo.
 
-Placeholders: `<final-domain>` = your purchased `.com` domain (e.g. `example.com`),
-`<project-ref>` = your Supabase project reference (Supabase → Project Settings → General).
+Production domain: **`https://e-kudos.com`** (canonical; `www` redirects to it).
+Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Project Settings → General).
 
-## 1. Domain & branding (`lib/site-config.ts`, `lib/origin.ts`)
+## 1. Domain, DNS & hosting ✅
 
-- [ ] Check that the **e-Kudos** name and the `.com` domain are free (domain availability and a trademark search in your markets, e.g. EUIPO / OSIM) before buying anything.
-- [ ] Buy the final `.com` domain and connect it in Vercel (Project → Settings → Domains).
-- [ ] Create a working email inbox on that domain (e.g. `hello@<final-domain>`), then turn it into a Google account ("Use my existing email" at account creation, or Cloud Identity Free).
-- [ ] Replace the placeholders in `lib/site-config.ts`:
-  - [x] `APP_NAME` → `e-Kudos` (done; change casing/wording only here)
-  - [ ] `APP_DOMAIN` → `https://<final-domain>`
-  - [ ] `CONTACT_EMAIL` → `hello@<final-domain>`
-  - [ ] `COMPANY_LEGAL_NAME`
-  - [ ] `COMPANY_LOCATION`
-- [ ] Update `lib/origin.ts` (audit item #13) to use `APP_DOMAIN` in production, so printed QR codes and copied links never point to `localhost` or a preview `*.vercel.app` URL.
+- [x] Name and domain check done; `e-kudos.com` bought on Cloudflare Registrar (expires 17 Dec 2027, auto-renew on, WHOIS privacy on).
+- [x] Cloudflare DNS: `CNAME` for `@` and `www`, both **DNS only** (grey cloud).
+- [x] Vercel (`crb93/app-reviews`): `e-kudos.com` on Production; `www.e-kudos.com` → `308` redirect to `e-kudos.com`.
+- [x] Both `https://e-kudos.com` and `https://www.e-kudos.com` verified live in the browser.
+- [x] Code: `APP_DOMAIN` = `https://e-kudos.com` and `CONTACT_EMAIL` = `contact@e-kudos.com` in `lib/site-config.ts`.
+- [x] Code: `lib/origin.ts` uses `APP_DOMAIN` on Vercel Production, so QR codes and copied links always point to `https://e-kudos.com`. Preview and local keep their own address.
+- [x] Code: canonical tags, `robots.txt` and `sitemap.xml` use `https://e-kudos.com`. Previews are `noindex`.
+- [ ] Optional: in Vercel → Domains, redirect `app-reviews-zeta.vercel.app` to `e-kudos.com`, so nobody signs in on the technical domain. Printed QR codes are already safe without it.
 
-- [ ] Replace the starter `<BrandMark />` glyph and `app/icon.svg` with the final vector logo (light and dark versions):
-  - [ ] Put the files in `public/brand/` and set `BRAND_LOGO_SRC` in `lib/site-config.ts`.
-  - [ ] Replace `app/icon.svg` (keep it text-free so it stays crisp at 16 px).
-  - [ ] Optionally add an Open Graph image (`app/opengraph-image.png`).
+## 2. Domain email & Google account
 
-## 2. Supabase Auth & email (Supabase → Authentication)
+- [ ] **Confirm the Cloudflare registrant verification email** (15-day window for `.com`, or the domain can be suspended).
+- [ ] **Cloudflare Email Routing**: create `contact@e-kudos.com` → forward to your personal inbox, and test it.
+  `contact@e-kudos.com` is already **publicly visible** in the site footer (`/`, `/privacy`, `/terms`) and in the legal pages' contact section.
+- [ ] Create a dedicated Google account on `contact@e-kudos.com` ("Use my existing email") for Google Cloud, OAuth and the GBP API.
 
-- [ ] **URL Configuration → Site URL**: `https://<final-domain>` (until then, the Vercel production URL).
+## 3. Supabase Auth & email (Supabase → Authentication)
+
+- [ ] Confirm the Supabase project **region is in the EU** (Project Settings → General), for latency and simpler GDPR.
+- [ ] **URL Configuration → Site URL**: `https://e-kudos.com`.
 - [ ] **URL Configuration → Redirect URLs**: add all of these:
-  - [ ] `http://localhost:3000/auth/callback`
-  - [ ] `https://app-reviews-zeta.vercel.app/auth/callback`
-  - [ ] `https://<final-domain>/auth/callback`
-  - [ ] Check that `…/auth/callback?next=/reset-password` is accepted. Exact entries match exact URLs only, so if Supabase rejects the query string, use a wildcard such as `https://<final-domain>/auth/callback**`.
-- [ ] **Sign In / Providers → Google**: enable it after step 3, and paste the Google **Client ID** and **Client Secret** (in Supabase only, never in the repo).
-- [ ] **Emails → SMTP Settings**: connect a custom SMTP provider (Resend, Brevo or your domain's mail server) before onboarding real customers. Supabase's built-in sender is rate-limited, meant for testing, and often lands in Spam.
+  - [ ] `https://e-kudos.com/auth/callback`
+  - [ ] `http://localhost:3000/auth/callback` (keep it, for local development)
+  - [ ] `https://app-reviews-zeta.vercel.app/auth/callback` (only while that domain still serves the app; drop it after the optional redirect in §1)
+  - [ ] Check that `…/auth/callback?next=/reset-password` is accepted. Exact entries match exact URLs only, so if it's rejected, use a wildcard such as `https://e-kudos.com/auth/callback**`.
+- [ ] **Transactional SMTP** (Emails → SMTP Settings): connect Resend or Brevo and verify `e-kudos.com` there (SPF/DKIM records in Cloudflare DNS). Do this before onboarding real customers: Supabase's built-in sender is rate-limited and often lands in Spam.
+  - [ ] Sender: `e-Kudos <contact@e-kudos.com>` (or a `no-reply@e-kudos.com` address).
 - [ ] **Sign In / Providers → Email**: decide whether "Confirm email" is on or off.
-  - On: the app shows the "Check your email" screen with "Resend email" after sign-up.
+  - On: the app shows "Check your email" with "Resend email" after sign-up.
   - Off: the user goes straight to `/dashboard`.
-- [ ] **Emails → Templates**: rebrand the *Confirm signup* and *Reset password* emails to **e-Kudos** (subject, body text, final logo) and check that they read well in EN/RO. The default `{{ .ConfirmationURL }}` links work with `/auth/callback`.
-- [ ] **SMTP sender name**: set it to `e-Kudos` (e.g. `e-Kudos <hello@<final-domain>>`).
-- [ ] Test on the live domain:
+- [ ] **Emails → Templates**: rebrand *Confirm signup* and *Reset password* to **e-Kudos** (subject, text, logo once final), EN/RO wording. The default `{{ .ConfirmationURL }}` links work with `/auth/callback`.
+- [ ] **Sign In / Providers → Google**: enable it after §4, and paste the Client ID and Secret (in Supabase only, never in the repo).
+- [ ] Test on `https://e-kudos.com`:
   - [ ] Sign up (confirmation email arrives and the link opens `/dashboard`)
-  - [ ] "Forgot password?" (email arrives, the link opens `/reset-password` and the new password works)
+  - [ ] "Forgot password?" (email arrives, `/reset-password` works)
   - [ ] "Continue with Google"
 
-## 3. Google Cloud Console: sign-in OAuth ("Continue with Google")
+## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 
-- [ ] Create a dedicated Google Cloud project while signed in with the domain Google account. Write down the numeric **Project Number** (not the Project ID).
+- [ ] Create a dedicated Google Cloud project with the `contact@e-kudos.com` Google account. Write down the numeric **Project Number** (not the Project ID).
 - [ ] **OAuth consent screen** (Google Auth Platform → Branding):
-  - [ ] App name **e-Kudos**, app logo (final asset) and support email
-  - [ ] Homepage `https://<final-domain>`
-  - [ ] Privacy policy `https://<final-domain>/privacy`
-  - [ ] Terms `https://<final-domain>/terms`
-  - [ ] Authorized domain `<final-domain>`
+  - [ ] App name **e-Kudos**, support email `contact@e-kudos.com`, logo (once final)
+  - [ ] Homepage `https://e-kudos.com`
+  - [ ] Privacy policy `https://e-kudos.com/privacy`
+  - [ ] Terms `https://e-kudos.com/terms`
+  - [ ] Authorized domain `e-kudos.com`
   - [ ] Publish the app (out of "Testing") before launch
 - [ ] **Clients → Create OAuth client ID** → *Web application*:
-  - [ ] Authorized JavaScript origins: `https://<final-domain>` (plus `http://localhost:3000` for local testing).
+  - [ ] Authorized JavaScript origins: `https://e-kudos.com` (plus `http://localhost:3000` for local testing).
   - [ ] Authorized redirect URIs: Supabase's Google callback, **exactly** as shown in Supabase → Providers → Google, normally `https://<project-ref>.supabase.co/auth/v1/callback`.
-- [ ] Copy the Client ID and Secret into Supabase (step 2) and test "Continue with Google".
+- [ ] Copy the Client ID and Secret into Supabase (§3) and test "Continue with Google".
 
-## 4. Google Business Profile API: Basic Access & verification (Phase 3)
+## 5. Google Business Profile API: Basic Access & verification (Phase 3)
 
-- [ ] Ask the pilot business owner (verified profile, 1+ year old) to invite the domain Google account as **Manager** on their profile. Leave the business's own website on their profile unchanged.
-- [ ] Submit the **Application for Basic API Access** from the same domain Google account, with:
+- [ ] Ask the pilot business owner (verified profile, 1+ year old) to invite `contact@e-kudos.com` as **Manager**. Leave the business's own website on their profile unchanged.
+- [ ] Submit the **Application for Basic API Access** from the same account, with:
   - [ ] the Project Number
-  - [ ] the app website
+  - [ ] `https://e-kudos.com`
   - [ ] a clear description of the SaaS and the pilot profile
 - [ ] Once the quota moves from `0 QPM` to active:
-  - [ ] Enable the Business Profile API endpoints in the Cloud project.
+  - [ ] Enable the Business Profile API endpoints.
   - [ ] Submit OAuth verification for the `https://www.googleapis.com/auth/business.manage` scope.
 
-## 5. Pre-launch review & cleanup
+## 6. Brand assets (logo still in exploration; don't ship a placeholder as final)
 
-- [ ] Review and finalize the starter legal text on `/privacy` and `/terms` (texts in `lib/i18n.tsx`). Add the note that hosting providers (Vercel, Supabase) may keep standard technical logs (audit item #20).
+- [x] `APP_NAME` = `e-Kudos` everywhere (single source: `lib/site-config.ts`).
+- [ ] Finalize the production SVG logo set:
+  - [ ] light version
+  - [ ] dark version
+  - [ ] monochrome version
+  - [ ] text-free `app/icon.svg` (crisp at 16 px)
+- [ ] Put the files in `public/brand/`, set `BRAND_LOGO_SRC` in `lib/site-config.ts`, and replace `app/icon.svg`. Optionally add `app/opengraph-image.png`.
+- [ ] `ReviewApp` cleanup: nothing left in code. Infrastructure names stay as they are on purpose:
+  - GitHub repo `app-reviews`
+  - Vercel project `crb93/app-reviews` and `app-reviews-zeta.vercel.app`
+  - Supabase project ref
+  Rename them only if ever needed, and update Supabase/Google redirect URLs if you do.
+
+## 7. Pre-pilot review & cleanup
+
+- [ ] Fill `COMPANY_LEGAL_NAME` and `COMPANY_LOCATION` in `lib/site-config.ts` (they show as `[…]` placeholders on `/privacy` and `/terms`).
+- [ ] Review the starter legal text (texts in `lib/i18n.tsx`). Add the note that hosting providers (Vercel, Supabase) may keep standard technical logs (audit item #20).
 - [ ] Deferred UI items: finish them, or consciously decide to defer:
   - [ ] `app/error.tsx`
   - [ ] `app/dashboard/loading.tsx`
   - [ ] 44 px touch targets (audit item #19)
-- [ ] Delete test data from Supabase before the pilot: `[TEST]` / test rows in `feedback`, test rows in `funnel_events`, test businesses and test accounts.
-- [ ] Check on real phones (iOS Safari and Android Chrome), in EN and RO, light and dark:
+- [ ] Delete test data from Supabase before the pilot: test rows in `feedback` and `funnel_events`, test businesses and accounts.
+- [ ] Check on real phones (iOS Safari, Android Chrome; EN/RO; light/dark):
   - [ ] `/login`
-  - [ ] `/reset-password` (via a real reset email)
+  - [ ] `/reset-password` (via a real email)
   - [ ] `/r/[slug]`
-  - [ ] the printed QR card
-- [ ] If the auth callback path changes from `/auth/callback` (see `app/auth/callback/route.ts`), update the redirect URLs in sections 2 and 3 to match.
+  - [ ] a printed QR card (scan it: it must open `https://e-kudos.com/r/…`)
+- [ ] If the auth callback path changes from `/auth/callback`, update the redirect URLs in §3 and §4.
+
+## 8. Deferred: commercial launch (after the pilot)
+
+- [ ] `subscriptions` table + `lib/plans.ts`, only after the core product (AI replies, alerts) is ready.
+- [ ] Upgrade to **Vercel Pro** (commercial use) and **Supabase Pro** (no inactivity pausing, stronger backups).
+- [ ] Final legal pages `/terms` and `/privacy` with the SRL as GDPR controller (name, CUI, registered address, contact).
+- [ ] e-Factura compliance for invoicing.
+- [ ] Transfer `e-kudos.com` from the personal account to the SRL, or sign a comodat / usage-rights agreement (as agreed with the accountant).

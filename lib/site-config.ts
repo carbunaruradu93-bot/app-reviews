@@ -4,10 +4,12 @@ export const APP_NAME = "e-Kudos";
 export const APP_SLUG = "e-kudos"; // pentru nume tehnice (fișiere, identificatori); nu schimba cheile din localStorage
 export const APP_DESCRIPTION = "Collect customer feedback and Google reviews for your local business, and respond quickly.";
 
-// PLACEHOLDER până la cumpărarea domeniului .com final (vezi docs/LAUNCH_CHECKLIST.md).
-// lib/origin.ts rămâne neschimbat până la lansare.
-export const APP_DOMAIN = "https://yourdomain.com";
-export const CONTACT_EMAIL = "hello@yourdomain.com";
+// Domeniul canonic de producție (fără „/” la final). Folosit pentru metadate, canonical,
+// sitemap și, în producție, pentru linkurile publice și codurile QR (vezi lib/origin.ts).
+// Opțional: NEXT_PUBLIC_SITE_URL îl suprascrie (ex. pentru un alt mediu); altfel e-kudos.com.
+export const APP_DOMAIN = (process.env.NEXT_PUBLIC_SITE_URL || "https://e-kudos.com").replace(/\/+$/, "");
+// Vizibil public (subsolul site-ului, /privacy, /terms). Activează Cloudflare Email Routing înainte de a-l face cunoscut.
+export const CONTACT_EMAIL = "contact@e-kudos.com";
 export const COMPANY_LEGAL_NAME = "[Your Company / Legal Name]";
 export const COMPANY_LOCATION = "[City, Country]";
 // Data ultimei actualizări a textelor legale (afișată pe /privacy și /terms)

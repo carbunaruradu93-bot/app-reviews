@@ -18,7 +18,7 @@
 | `app/page.tsx` + `app/Landing.tsx` | Public landing page (static; nav CTA switches to Dashboard after mount if a session exists) |
 | `app/privacy/`, `app/terms/`, `components/LegalPage.tsx` | Starter legal pages (texts in `lib/i18n.tsx` → `privacy` / `terms`; **review before launch**) |
 | `components/SiteNav.tsx` | Public site nav, wordmark, footer, `useSignedIn()` |
-| `lib/site-config.ts` | Brand source of truth: `APP_NAME` (`e-Kudos`), `APP_SLUG`, `APP_DESCRIPTION`, `BRAND_LOGO_SRC` (final logo in `public/brand/`); `APP_DOMAIN`, `CONTACT_EMAIL`, company name/location are still placeholders. Never hard-code the brand name elsewhere |
+| `lib/site-config.ts` | Brand source of truth: `APP_NAME` (`e-Kudos`), `APP_SLUG`, `APP_DESCRIPTION`, `BRAND_LOGO_SRC` (final logo in `public/brand/`), `APP_DOMAIN` = `https://e-kudos.com` (optional `NEXT_PUBLIC_SITE_URL` override), `CONTACT_EMAIL` = `contact@e-kudos.com` (public in footer + legal pages); company name/location still placeholders. Never hard-code the brand name or domain elsewhere |
 | `components/BrandMark.tsx`, `app/icon.svg` | Starter logo: glyph + wordmark (hyphen in accent color), used by `SiteNav`, `AuthShell`, `TopBar`; favicon. `components/TopBar.tsx` = app bar (brand hidden on `/r/*`) |
 | `app/login/` | Auth: `page.tsx` (server: signed-in → safe `next`/dashboard; reads `?mode=signin/signup/forgot`, `?error=`), `LoginClient.tsx` (one mode at a time, Google OAuth, check-email + resend cooldown, neutral forgot confirmation) |
 | `app/auth/callback/route.ts` | OAuth / email-link return: PKCE `code` → `exchangeCodeForSession`, `token_hash`+`type` → `verifyOtp`; errors → `/login?error=…`; recovery → `/reset-password` |
@@ -32,7 +32,8 @@
 | `components/icons.tsx` | Inline SVG icons (stars, check, etc.) |
 | `lib/i18n.tsx` | EN/RO dictionaries, `I18nProvider`, `useI18n()`, `LangToggle` |
 | `lib/supabase/{client,server}.ts` | Browser / server Supabase clients |
-| `lib/track.ts`, `lib/phone.ts`, `lib/origin.ts` | Funnel events (keepalive), wa.me number normalization, request origin |
+| `lib/track.ts`, `lib/phone.ts`, `lib/origin.ts` | Funnel events (keepalive), wa.me number normalization; `requestOrigin()` = `APP_DOMAIN` when `VERCEL_ENV=production` (QR codes / links never use `*.vercel.app`), request host on preview/local |
+| `app/robots.ts`, `app/sitemap.ts` | Production only indexes `/`, `/privacy`, `/terms` (canonical `https://e-kudos.com`); previews disallow all |
 
 ## Database & Supabase rules
 - **Source of truth**: `supabase/schema.sql` (base tables, RLS, `public_business`, `submit_feedback`; safe to re-run) plus numbered files in `supabase/migrations/` (003 logos/storage, 004 funnel, 005 `business_stats` RPC). New DB changes go in a **new numbered migration**; keep `schema.sql` re-runnable where it touches the same objects.
@@ -64,7 +65,7 @@ Implemented (see `ROADMAP.md`, Phase 1):
 - Auth: redesigned `/login` (sign in / create account / forgot password, Continue with Google, show/hide password, translated errors), `/auth/callback`, `/reset-password`; "Get started" → `/login?mode=signup`. No magic link
 - **Not configured yet: Google Cloud Console, Supabase Google OAuth, custom SMTP, final domain.** Live Google sign-in and reliable emails need these; see `docs/LAUNCH_CHECKLIST.md`
 - Light/dark toggle on every page (follows OS until the user picks; print card stays paper-white)
-- Public site: landing `/` (hero + illustrative CSS preview, how it works, features, roadmap badged "Coming soon", trust strip, footer) and starter `/privacy` + `/terms`, all EN/RO and public (middleware only guards `/dashboard`). Pages with a `.site` root hide the app's `.top` bar and use full width (CSS `:has`). Brand name is e-Kudos; domain/contact placeholders in `lib/site-config.ts` still to be replaced; legal text still to be reviewed
+- Public site: landing `/` (hero + illustrative CSS preview, how it works, features, roadmap badged "Coming soon", trust strip, footer) and starter `/privacy` + `/terms`, all EN/RO and public (middleware only guards `/dashboard`). Pages with a `.site` root hide the app's `.top` bar and use full width (CSS `:has`). Brand name is e-Kudos, live on `https://e-kudos.com` (Cloudflare DNS → Vercel, `www` 308 → apex); company placeholders and legal text still to be reviewed
 
 SQL to confirm as run in Supabase (user ticks these; all four confirmed 2026-12-17; 005 verified working on `/dashboard` with the SECURITY DEFINER version):
 - [x] `supabase/schema.sql` (latest version, incl. `submit_feedback` with `p_id` and limits)
