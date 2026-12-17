@@ -8,5 +8,5 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const { data } = await sb.rpc("public_business", { p_slug: slug });
   const biz = data?.[0];
   if (!biz) notFound();
-  return <RatingFlow slug={slug} name={biz.name} googleUrl={biz.google_review_url} />;
+  return <RatingFlow slug={slug} name={biz.name} googleUrl={biz.google_review_url} logoUrl={biz.logo_url ?? null} />;
 }

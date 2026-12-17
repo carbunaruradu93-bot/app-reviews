@@ -74,11 +74,15 @@ create policy "owner update" on public.feedback
   for update using (exists (
     select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
 
--- Pagina publică /r/<slug>: expune doar numele și linkul Google
-create or replace function public.public_business(p_slug text)
-returns table (name text, google_review_url text)
+-- Pagina publică /r/<slug>: expune doar numele, linkul Google și logoul.
+-- logo_url e adăugat de migrations/003_business_logos.sql; îl adăugăm și aici
+-- ca fișierul să rămână rulabil de la zero. DROP înainte: tipul returnat s-a schimbat (42P13).
+alter table public.businesses add column if not exists logo_url text;
+drop function if exists public.public_business(text);
+create function public.public_business(p_slug text)
+returns table (name text, google_review_url text, logo_url text)
 language sql stable security definer set search_path = public as $$
-  select b.name, b.google_review_url from public.businesses b where b.slug = p_slug;
+  select b.name, b.google_review_url, b.logo_url from public.businesses b where b.slug = p_slug;
 $$;
 
 -- Clienții anonimi trimit nota fără acces direct la tabel.
@@ -128,6 +132,8 @@ revoke all on function public.public_business(text) from public;
 revoke all on function public.submit_feedback(text, int, text, text, uuid) from public;
 grant execute on function public.public_business(text) to anon, authenticated;
 grant execute on function public.submit_feedback(text, int, text, text, uuid) to anon, authenticated;
+
+-- Logourile (bucket Storage + politici): rulează și supabase/migrations/003_business_logos.sql.
 
 -- Supabase reîncarcă imediat lista de funcții (altfel API-ul poate vedea încă versiunea veche)
 notify pgrst, 'reload schema';

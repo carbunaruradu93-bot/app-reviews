@@ -64,3 +64,21 @@ export const ExternalIcon = ({ size = 16 }: P) => (
     <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
   </svg>
 );
+
+export const PencilIcon = ({ size = 12 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line} strokeWidth={2.4}>
+    <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+  </svg>
+);
+
+export const PlusIcon = ({ size = 12 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line} strokeWidth={3}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const UploadIcon = ({ size = 20 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+    <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+  </svg>
+);

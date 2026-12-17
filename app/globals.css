@@ -102,11 +102,12 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .review-card{text-align:center;padding:30px 24px 26px;margin-top:8px}
 .review-card .panel{text-align:left}
 .badge{
-  width:64px;height:64px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;
-  font:700 1.35rem/1 var(--font);letter-spacing:.02em;color:#fff;
+  flex:none;border-radius:50%;display:inline-grid;place-items:center;
+  font-weight:700;line-height:1;letter-spacing:.02em;color:#fff;
   background:linear-gradient(135deg,var(--green),#2f9a7f);
-  box-shadow:0 0 0 5px var(--green-50),0 8px 20px -8px rgba(31,111,92,.6);
+  box-shadow:0 0 0 4px var(--green-50),0 6px 16px -8px rgba(31,111,92,.6);
 }
+.review-logo{display:flex;justify-content:center;margin:0 auto 14px}
 .stars{display:flex;justify-content:center;gap:2px;margin:18px 0 4px}
 .star{background:none;border:0;padding:4px;cursor:pointer;border-radius:12px;line-height:0;color:var(--star-off)}
 .star > span{display:inline-block;transition:transform .18s var(--ease)}
@@ -233,6 +234,72 @@ input:focus-visible,textarea:focus-visible{outline:none}
   display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:600;
   background:var(--green-50);color:var(--green-600);animation:rise .3s var(--ease) both;
 }
+
+/* ---------- Logo afacere ---------- */
+/* Zona are înălțime fixă (fără salt la încărcare); imaginea își păstrează forma naturală:
+   fără decupare, fără fundal, fără chenar, fără umbră. */
+.biz-logo{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:0;line-height:0}
+.biz-logo img{display:block;object-fit:contain;background:none;border:0;border-radius:0;box-shadow:none}
+
+/* Dashboard: logo lângă numele afacerii */
+.dash-head{display:flex;align-items:center;gap:14px;min-width:0;margin-top:4px}
+.dash-head h1{margin:0;min-width:0}
+.logo-slot{
+  position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;
+  padding:4px;margin:-4px;background:none;border:0;border-radius:12px;cursor:pointer;
+  transition:background-color .2s;
+}
+.logo-slot:hover,.logo-slot:focus-visible{background:var(--green-50)}
+.logo-slot .badge{transition:transform .2s var(--ease)}
+.logo-slot:hover .badge{transform:scale(1.04)}
+.logo-slot-icon{
+  position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;
+  display:grid;place-items:center;background:var(--card);color:var(--green-600);
+  border:1px solid var(--line-strong);box-shadow:var(--shadow-sm);
+  transition:opacity .2s,transform .2s var(--ease);
+}
+/* Cu logo: iconul de editare apare la hover/focus; pe ecrane tactile rămâne vizibil */
+.logo-slot.has .logo-slot-icon{opacity:0;transform:scale(.8)}
+.logo-slot.has:hover .logo-slot-icon,.logo-slot.has:focus-visible .logo-slot-icon{opacity:1;transform:none}
+@media (hover:none){.logo-slot.has .logo-slot-icon{opacity:1;transform:none}}
+
+/* Fereastra de logo (dialog nativ) */
+.modal{
+  width:min(440px,calc(100vw - 32px));padding:0;border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--card);color:var(--ink);box-shadow:0 24px 60px -20px rgba(16,32,40,.45);
+}
+.modal[open]{animation:rise .25s var(--ease)}
+.modal::backdrop{background:rgba(14,26,30,.38);backdrop-filter:blur(2px)}
+.modal-body{padding:20px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.modal-head h2{margin:0}
+.icon-btn{
+  width:32px;height:32px;border-radius:8px;border:0;background:none;color:var(--muted);
+  font:400 1.5rem/1 var(--font);cursor:pointer;transition:background-color .2s,color .2s;
+}
+.icon-btn:hover{background:var(--bg);color:var(--ink)}
+.checker{
+  display:grid;place-items:center;min-height:140px;padding:18px;border-radius:12px;border:1px solid var(--line);
+  background-color:#fff;
+  background-image:linear-gradient(45deg,#eef2f0 25%,transparent 25%),linear-gradient(-45deg,#eef2f0 25%,transparent 25%),
+    linear-gradient(45deg,transparent 75%,#eef2f0 75%),linear-gradient(-45deg,transparent 75%,#eef2f0 75%);
+  background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0;
+}
+.checker.empty{background:var(--bg);text-align:center;font-size:.9rem}
+.checker img{max-width:100%;max-height:120px;width:auto;height:auto;object-fit:contain}
+.drop{
+  display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 0;padding:16px;
+  border:1.5px dashed var(--line-strong);border-radius:12px;color:var(--muted);font-weight:500;font-size:.92rem;
+  text-align:center;cursor:pointer;overflow-wrap:anywhere;transition:border-color .2s,background-color .2s,color .2s;
+}
+.drop:hover,.drop.over,.drop:focus-within{border-color:var(--green);background:var(--green-50);color:var(--green-600)}
+.hint{font-size:.8rem;margin:8px 0 0}
+.modal-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:18px}
+.modal-foot .spacer{flex:1}
+.btn-text{background:none;border:0;padding:8px 4px;font:600 .9rem/1 var(--font);cursor:pointer;color:var(--muted);border-radius:6px}
+.btn-text.danger:hover{color:var(--bad)}
+.btn-text:disabled{opacity:.5;cursor:not-allowed}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 /* Texte lungi fără spații (mesaje, linkuri) se rup pe rânduri, nu ies din card */
 .wrap,.msg{overflow-wrap:anywhere;word-break:break-word;min-width:0}

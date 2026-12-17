@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { AnimatedCheck, ExternalIcon, StarIcon } from "@/components/icons";
+import BusinessLogo from "@/components/BusinessLogo";
 
 // Limite comune cu supabase/schema.sql
 const MSG_MAX = 1000;
@@ -13,9 +14,6 @@ const COUNTER_WARN = 100;
 const digitsOnly = (v: string) => v.replace(/\D/g, "").slice(0, PHONE_MAX);
 const phoneValid = (v: string) => v === "" || (v.length >= PHONE_MIN && v.length <= PHONE_MAX);
 
-const initials = (name: string) =>
-  name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("").toUpperCase() || "★";
-
 // Bara de sub textarea: teal până la 60% folosit, apoi trece lin spre chihlimbar și roșu
 const meterColor = (used: number) => {
   const r = used / MSG_MAX;
@@ -23,9 +21,9 @@ const meterColor = (used: number) => {
   return `hsl(${hue.toFixed(0)} 65% 40%)`;
 };
 
-type Props = { slug: string; name: string; googleUrl: string | null };
+type Props = { slug: string; name: string; googleUrl: string | null; logoUrl: string | null };
 
-export default function RatingFlow({ slug, name, googleUrl }: Props) {
+export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   const { t } = useI18n();
   const [rating, setRating] = useState(0);
   const [msg, setMsg] = useState("");
@@ -96,7 +94,10 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
 
   return (
     <div className="card review-card">
-      <div className="badge" aria-hidden="true">{initials(name)}</div>
+      {/* Rămâne vizibil în toate stările: formular, mulțumire, recenzie Google */}
+      <div className="review-logo">
+        <BusinessLogo name={name} url={logoUrl} alt={t.logoAlt(name)} maxWidth={220} maxHeight={72} badgeSize={64} />
+      </div>
       <h1>{t.howWasVisit(name)}</h1>
       <p className="muted">{t.tenSeconds}</p>
 

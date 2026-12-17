@@ -4,8 +4,9 @@ import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { CheckIcon, CopyIcon, DownloadIcon, PhoneIcon, StarIcon, StarsRow } from "@/components/icons";
+import LogoEditor from "./LogoEditor";
 
-type Biz = { id: string; name: string; slug: string; google_review_url: string | null };
+type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null };
 type Item = { id: string; rating: number; message: string | null; contact: string | null; status: string; created_at: string };
 type Tab = "unread" | "resolved" | "all";
 
@@ -134,7 +135,10 @@ export default function DashboardClient({ business, initialItems, origin }: { bu
 
   return (
     <div>
-      <h1>{biz.name}</h1>
+      <div className="dash-head">
+        <LogoEditor biz={biz} onChange={(logo_url) => setBiz({ ...biz, logo_url })} />
+        <h1>{biz.name}</h1>
+      </div>
 
       <div className="kpis">
         <div className="kpi">
