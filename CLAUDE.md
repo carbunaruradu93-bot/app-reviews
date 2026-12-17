@@ -72,14 +72,14 @@ Implemented (see `ROADMAP.md`, Phase 1):
 - Light/dark toggle on every page (follows OS until the user picks; print card stays paper-white)
 - Public site: landing `/` (hero + illustrative CSS preview, how it works, features, roadmap badged "Coming soon", trust strip, footer) and starter `/privacy` + `/terms`, all EN/RO and public (middleware only guards `/dashboard`). Pages with a `.site` root hide the app's `.top` bar and use full width (CSS `:has`). Brand name is e-Kudos, live on `https://e-kudos.com` (Cloudflare DNS → Vercel, `www` 308 → apex); company placeholders and legal text still to be reviewed
 
-SQL to confirm as run in Supabase (user ticks these; 003–006 confirmed 2026-12-17; 005 verified working on `/dashboard` with the SECURITY DEFINER version):
+SQL to confirm as run in Supabase (user ticks these; 003–007 confirmed 2026-12-17; 005 verified working on `/dashboard` with the SECURITY DEFINER version):
 - [x] `supabase/schema.sql` (latest version, incl. `submit_feedback` with `p_id` and limits)
 - [x] `supabase/migrations/003_business_logos.sql` (logo column, `public_business` with `logo_url`, bucket + policies)
 - [x] `supabase/migrations/004_funnel_events.sql` (`funnel_events`, `track_event`)
 - [x] `supabase/migrations/005_business_stats.sql` (`business_stats(uuid)`, SECURITY DEFINER; verified working)
 - [x] Dropped leftover overload `submit_feedback(text, smallint, text, text)` returning `void` (unused; `schema.sql` drops it too)
 - [x] `supabase/migrations/006_hardening.sql` (QA hardening; run 2026-12-17. `schema.sql` carries the same definitions)
-- [ ] `supabase/migrations/007_default_lang.sql` (`businesses.default_lang` + `public_business` returns it; **not run yet**. `schema.sql` carries the same definitions)
+- [x] `supabase/migrations/007_default_lang.sql` (`businesses.default_lang` + `public_business` returns it; run 2026-12-17. `schema.sql` carries the same definitions)
 
 ## Workflow
 - Plans for Phase 2 (AI replies, email alerts) and Phase 3 (QR tags, CRM, rate limiting, GBP API): `ROADMAP.md`.
