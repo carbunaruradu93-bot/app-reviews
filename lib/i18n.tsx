@@ -7,6 +7,8 @@ export const DEFAULT_LANG: Lang = "en";
 
 const en = {
   langToggle: "Switch language",
+  themeToDark: "Switch to dark mode",
+  themeToLight: "Switch to light mode",
   // login
   loginTitle: "Sign in",
   email: "Email",
@@ -335,6 +337,8 @@ const roCount = (n: number, one: string, many: string) => {
 
 const ro: Dict = {
   langToggle: "Schimbă limba",
+  themeToDark: "Treceți la modul întunecat",
+  themeToLight: "Treceți la modul luminos",
   loginTitle: "Autentificare",
   email: "Email",
   password: "Parolă",

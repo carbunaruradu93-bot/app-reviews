@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useI18n, LangToggle } from "@/lib/i18n";
+import ThemeToggle from "./ThemeToggle";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { APP_NAME, CONTACT_EMAIL, COMPANY_LEGAL_NAME } from "@/lib/site-config";
 
@@ -44,6 +45,7 @@ export default function SiteNav({ home = false }: { home?: boolean }) {
           <a href={`${base}#roadmap`}>{t.site.navRoadmap}</a>
         </nav>
         <div className="site-nav-end">
+          <ThemeToggle />
           <LangToggle />
           {signedIn
             ? <Link className="btn btn-sm" href="/dashboard">{t.site.dashboard}</Link>

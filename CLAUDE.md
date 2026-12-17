@@ -23,6 +23,7 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 | `app/api/dev-login/` | Auto sign-in, **dev only** (`DEV_EMAIL` / `DEV_PASSWORD` in `.env.local`) |
 | `middleware.ts` | Protects `/dashboard/:path*` |
 | `components/BusinessLogo.tsx` | The only way to render a business logo (+ initials fallback) |
+| `components/ThemeToggle.tsx` | Light/dark toggle (next to EN/RO in `.top` and `SiteNav`; hidden on `/r/*`). Saved in `localStorage.theme`, applied pre-paint by the inline script in `layout.tsx` |
 | `components/icons.tsx` | Inline SVG icons (stars, check, etc.) |
 | `lib/i18n.tsx` | EN/RO dictionaries, `I18nProvider`, `useI18n()`, `LangToggle` |
 | `lib/supabase/{client,server}.ts` | Browser / server Supabase clients |
@@ -38,7 +39,7 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 
 ## Hard conventions
 - **Bilingual UI**: English default, Romanian second. Every visible string lives in `lib/i18n.tsx` (both `en` and `ro`; `ro` is typed against `en`, so missing keys fail the build). First render (SSR + hydration) is always EN; the saved choice from `localStorage` is applied after mount. Never branch on `window` during render, never format dates without a fixed `timeZone` (`Europe/Bucharest`).
-- **Look**: clean neutral layout, existing teal palette and CSS variables. No color pickers, color extraction or per-business theming. Respect `prefers-reduced-motion`; no animation libraries.
+- **Look**: clean neutral layout, existing teal palette and CSS variables. Dark tokens live in `html[data-theme=dark]` and in `@media (prefers-color-scheme:dark){html:not([data-theme=light])}`: change both together. No color pickers, color extraction or per-business theming. Respect `prefers-reduced-motion`; no animation libraries.
 - **Logos** (`<BusinessLogo />`): plain `<img>`, `object-fit: contain`, natural aspect ratio, max-width/max-height only; no circular crop, box, background, border or shadow on the image. PNG/JPG/WebP only (file signature checked; SVG rejected), max 2 MB, path `business-logos/<business_id>/logo.<ext>`, stale files deleted, `?v=<timestamp>` cache-busting.
 - **QR codes**: strictly black on white, generous quiet zone (`marginSize={4}`).
 - **Google review access (no review gating)**: `/r/[slug]` shows the *same* "Leave a Google review" button (same style, wording and position, outside the rating panel) for every rating 1–5★. Never make it smaller, greyer, later or conditional on the rating. Copy says "Google review clicks", never claims a review was posted.
@@ -55,6 +56,7 @@ Implemented (see `ROADMAP.md`, Phase 1):
 - Link & QR: copy link, copy invite message, QR PNG download, printable card (A5 / A4 / 2× A5 with cut guide; 3 styles; neutral headline presets; QR viewfinder corners outside the quiet zone)
 - WhatsApp reply drawer with rating-aware EN/RO templates
 - Logo upload/replace/remove; EN/RO toggle everywhere
+- Light/dark toggle (follows OS until the user picks; not shown on `/r/[slug]`; print card stays paper-white)
 - Public site: landing `/` (hero + illustrative CSS preview, how it works, features, roadmap badged "Coming soon", trust strip, footer) and starter `/privacy` + `/terms`, all EN/RO and public (middleware only guards `/dashboard`). Pages with a `.site` root hide the app's `.top` bar and use full width (CSS `:has`). Brand/contact placeholders in `lib/site-config.ts` still to be replaced; legal text still to be reviewed
 
 SQL to confirm as run in Supabase (user ticks these; all four confirmed 2026-12-17; 005 verified working on `/dashboard` with the SECURITY DEFINER version):
