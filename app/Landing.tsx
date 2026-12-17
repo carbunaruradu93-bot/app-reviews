@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
-import SiteNav, { SiteFooter, useSignedIn } from "@/components/SiteNav";
+import SiteNav, { SiteFooter, pending, useSignedIn } from "@/components/SiteNav";
 import {
   BellIcon, ChartIcon, ChatIcon, ExternalIcon, GlobeIcon, InboxIcon, LinkIcon, MessageIcon, QrIcon,
   ShieldIcon, SparkIcon, StarIcon, UserCheckIcon,
@@ -25,7 +25,9 @@ export default function Landing({ year }: { year: number }) {
           <h1>{s.heroTitle}</h1>
           <p className="hero-text">{s.heroText}</p>
           <div className="hero-ctas">
-            <Link className="btn" href={signedIn ? "/dashboard" : "/login?mode=signup"}>{signedIn ? s.dashboard : s.getStarted}</Link>
+            <Link className={`btn${pending(signedIn)}`} href={signedIn ? "/dashboard" : "/login?mode=signup"}>
+              {signedIn ? s.dashboard : s.getStarted}
+            </Link>
             <a className="btn alt" href="#how-it-works">{s.seeHow}</a>
           </div>
         </div>
