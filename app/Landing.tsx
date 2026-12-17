@@ -9,8 +9,9 @@ import {
   ShieldIcon, SparkIcon, StarIcon, UserCheckIcon,
 } from "@/components/icons";
 
-const featureIcons = [QrIcon, InboxIcon, ChartIcon, ChatIcon, GlobeIcon];
-const roadmapIcons = [SparkIcon, BellIcon, LinkIcon];
+// Aceeași ordine ca t.site.features / t.site.roadmap în lib/i18n.tsx
+const featureIcons = [QrIcon, InboxIcon, ChartIcon, ChatIcon, BellIcon, GlobeIcon];
+const roadmapIcons = [SparkIcon, LinkIcon];
 const trustIcons = [ExternalIcon, UserCheckIcon, ShieldIcon];
 
 export default function Landing({ year }: { year: number }) {

@@ -79,6 +79,10 @@ create policy "owner update" on public.feedback
 revoke update on public.feedback from anon, authenticated;
 grant update (status) on public.feedback to authenticated;
 
+-- Alertele e-mail (app/api/notify) citesc afacerea cu service role: doar citire (migrarea 008)
+grant usage on schema public to service_role;
+grant select on public.businesses to service_role;
+
 -- Link Google doar https://, nume max 80 caractere (migrarea 006). Întâi reparăm rândurile vechi
 -- (http:// → https://, alte valori → null, nume tăiat la 80), apoi constrângerea se validează complet:
 -- un CHECK „not valid” ar bloca altfel orice UPDATE ulterior pe un rând vechi (ex. schimbarea logoului).
