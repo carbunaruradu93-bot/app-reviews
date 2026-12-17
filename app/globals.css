@@ -435,36 +435,125 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .notice{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--warn-50);color:var(--warn);font-size:.9rem;font-weight:500}
 
 /* ---------- Card QR printabil ---------- */
-.print-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
-.print-toolbar .spacer{flex:1}
+/* Bara de unelte (doar pe ecran) */
+.print-toolbar{
+  position:sticky;top:0;z-index:10;margin:8px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;
+  background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:var(--shadow-sm);
+}
+.pt-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pt-row .spacer{flex:1}
+.pt-controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.pt-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.pt-label{margin:0;font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.print-toolbar .tabs{flex-wrap:wrap}
+.print-toolbar .tabs button{padding:7px 10px}
+.pt-select{
+  font:600 .88rem/1.2 var(--font);color:var(--ink);background:var(--field);border:1px solid var(--line-strong);
+  border-radius:9px;padding:8px 10px;max-width:100%;cursor:pointer;
+}
+.pt-select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.pt-checks{display:flex;gap:6px 14px;flex-wrap:wrap;padding-bottom:6px}
+.pt-checks label{display:inline-flex;align-items:center;gap:7px;margin:0;font-size:.88rem;font-weight:600;cursor:pointer}
+.pt-checks input{width:18px;height:18px;margin:0;padding:0;box-shadow:none;accent-color:var(--green);cursor:pointer}
+.print-toolbar .hint{margin:10px 0 0}
+
+/* Foaia: pe ecran e o previzualizare la scară; la print are dimensiunile fizice exacte.
+   Culorile cardului sunt fixe (hârtie), nu variabile de temă: modul întunecat nu le inversează. */
 .print-sheet{
-  container-type:inline-size;margin:14px auto 0;width:100%;max-width:560px;aspect-ratio:148/210;
-  background:#fff;color:#111;border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);overflow:hidden;
+  position:relative;display:grid;margin:16px auto 0;width:100%;max-width:440px;aspect-ratio:148/210;
+  background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);overflow:hidden;color-scheme:light;
 }
-.print-sheet[data-paper=A4]{aspect-ratio:210/297}
-.print-inner{
-  height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
-  padding:9cqw 9cqw 7cqw;gap:1.6cqw;
+.print-sheet[data-paper=A4]{aspect-ratio:210/297;max-width:480px}
+.print-sheet[data-paper="2A5"]{aspect-ratio:297/210;max-width:680px;grid-template-columns:1fr 1fr}
+.cut-guide{position:absolute;top:0;bottom:0;left:50%;border-left:1px dashed #9aa5a1;pointer-events:none}
+
+.qc{
+  --pc-accent:#1f6f5c;--pc-accent-soft:#e7f2ee;--pc-ink:#12211f;--pc-text:#2c3b40;--pc-line:#cfd9d5;
+  position:relative;container-type:size;min-width:0;min-height:0;background:#fff;color:var(--pc-ink);
+  font-family:var(--font);-webkit-print-color-adjust:exact;print-color-adjust:exact;
 }
-.print-logo{min-height:0}
-.print-logo .biz-logo img{max-width:min(300px,62cqw) !important;max-height:min(110px,20cqw) !important}
-.print-name{margin:0;font-size:4.2cqw;font-weight:600;color:#444;letter-spacing:.02em;overflow-wrap:anywhere}
-.print-cta{margin:2cqw 0 0;font-size:7.8cqw;line-height:1.1;color:#111;letter-spacing:-.015em;text-wrap:balance}
-.print-cta2{margin:0;font-size:4.6cqw;color:#333}
-.print-qr{width:56cqw;margin:3cqw 0 1cqw;line-height:0}
-.print-qr svg{width:100%;height:auto;display:block}
-.print-url{margin:0;font:500 3.2cqw/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#222;overflow-wrap:anywhere}
-.print-foot{margin:auto 0 0;padding-top:3cqw;font-size:2.8cqw;color:#777;border-top:1px solid #e5e5e5;width:70%}
+.qc[data-look=dark]{--pc-accent:#173a34}
+.qc[data-look=mono]{--pc-accent:#111;--pc-accent-soft:#fff;--pc-ink:#000;--pc-text:#1a1a1a;--pc-line:#111}
+/* Ramă: inset sigur față de marginea de print (~6 mm pe A5) */
+.qc-frame{
+  position:absolute;inset:4.2cqw;display:flex;flex-direction:column;overflow:hidden;
+  border:max(1px,.22cqw) solid var(--pc-line);border-radius:3.2cqw;background:#fff;
+}
+.qc[data-look=mono] .qc-frame{border-width:max(1px,.3cqw)}
+
+/* Antet: logo, separator, nume, titlu */
+.qc-top{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:5.6cqw 7cqw 3cqw;gap:1.8cqw}
+.qc[data-look=classic] .qc-top::before{content:"";position:absolute;left:0;right:0;top:0;height:1.5cqw;background:var(--pc-accent)}
+.qc[data-look=mono] .qc-top::before{content:"";position:absolute;left:7cqw;right:7cqw;top:3.2cqw;height:max(1px,.3cqw);background:#111}
+.qc[data-look=dark] .qc-top{background:var(--pc-accent);color:#fff;padding-bottom:4.4cqw}
+.qc-logo{display:flex;justify-content:center;max-width:100%;line-height:0}
+.qc-logo:empty{display:none}
+.qc-logo .biz-logo{height:auto !important;max-width:100% !important}
+.qc-logo .biz-logo img{max-width:56cqw !important;max-height:11cqw !important}
+/* Antet închis: fundal alb discret în spatele logoului, ca logourile închise/transparente să rămână vizibile.
+   Fundalul e pe ramă, nu pe imagine (imaginea rămâne naturală, fără decupare). */
+.qc[data-look=dark] .qc-logo{background:#fff;padding:1.6cqw 3cqw;border-radius:2.4cqw}
+.qc-divider{display:block;width:12cqw;height:max(1px,.25cqw);background:var(--pc-line)}
+.qc[data-look=classic] .qc-divider{background:var(--pc-accent)}
+.qc[data-look=dark] .qc-divider{background:rgba(255,255,255,.45)}
+.qc-name{
+  margin:0;max-width:100%;font-weight:650;letter-spacing:.015em;line-height:1.22;color:var(--pc-text);overflow-wrap:anywhere;text-wrap:balance;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.qc-name[data-size=md]{font-size:4.3cqw}
+.qc-name[data-size=sm]{font-size:3.6cqw}
+.qc-name[data-size=xs]{font-size:3.1cqw}
+.qc[data-look=dark] .qc-name{color:#d6ebe4}
+.qc-headline{margin:.4cqw 0 0;font-size:6.5cqw;font-weight:780;line-height:1.1;letter-spacing:-.02em;color:var(--pc-ink);text-wrap:balance}
+.qc[data-look=dark] .qc-headline{color:#fff}
+
+/* Corp: subtitlu, QR, pași, link, subsol */
+.qc-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:1cqw;text-align:center;padding:3cqw 7cqw 3.6cqw}
+.qc-sub{margin:0;font-size:3.8cqw;font-weight:550;line-height:1.3;color:var(--pc-text);text-wrap:balance}
+.qc-qrbox{
+  position:relative;margin:.8cqw 0 2.6cqw;padding:4.8cqw;line-height:0;background:#fff;
+  border:max(1px,.22cqw) solid var(--pc-line);border-radius:3.4cqw;
+}
+.qc-qrbox > svg:not(.qc-corner){display:block;width:min(40cqw,26cqh);height:auto}
+/* Colțurile de vizor stau în marginea cutiei (în afara SVG-ului QR și a zonei lui liniștite) */
+.qc-corner{position:absolute;width:3.6cqw;height:3.6cqw;color:var(--pc-accent)}
+.qc-corner.tl{top:.8cqw;left:.8cqw}
+.qc-corner.tr{top:.8cqw;right:.8cqw;transform:scaleX(-1)}
+.qc-corner.bl{bottom:.8cqw;left:.8cqw;transform:scaleY(-1)}
+.qc-corner.br{bottom:.8cqw;right:.8cqw;transform:scale(-1)}
+.qc-pill{
+  position:absolute;left:50%;bottom:0;transform:translate(-50%,50%);display:inline-flex;align-items:center;gap:1.2cqw;white-space:nowrap;
+  padding:1.1cqw 2.8cqw;border-radius:999px;background:var(--pc-accent);color:#fff;
+  font-size:2.9cqw;font-weight:650;line-height:1.2;letter-spacing:.01em;
+}
+.qc[data-look=mono] .qc-pill{background:#fff;color:#000;border:max(1px,.25cqw) solid #000}
+.qc-pill svg{width:3.4cqw;height:3.4cqw}
+.qc-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2cqw;width:100%}
+.qc-steps li{display:flex;flex-direction:column;align-items:center;gap:.8cqw;min-width:0;font-size:3cqw;font-weight:650;color:var(--pc-ink)}
+.qc-steps li span{overflow-wrap:anywhere}
+.qc-steps svg{width:4.4cqw;height:4.4cqw;color:var(--pc-accent);padding:.9cqw;box-sizing:content-box;border-radius:50%;background:var(--pc-accent-soft)}
+.qc[data-look=dark] .qc-steps svg{background:#e8f0ee}
+.qc[data-look=mono] .qc-steps svg{border:max(1px,.22cqw) solid #000;padding:.9cqw}
+.qc-url{
+  margin:0;max-width:100%;padding:.6cqw 2.6cqw;border:max(1px,.2cqw) solid var(--pc-line);border-radius:999px;
+  font-size:2.9cqw;font-weight:600;letter-spacing:.01em;color:var(--pc-text);overflow-wrap:anywhere;line-height:1.3;
+}
+.qc-foot{margin:0;font-size:3.2cqw;font-weight:550;color:var(--pc-text);line-height:1.3}
+.qc-badge{margin:-1cqw 0 0;font-size:2.5cqw;font-weight:500;color:#5a676c;letter-spacing:.02em}
+.qc[data-look=mono] .qc-badge{color:#333}
 
 @media print{
   .no-print,.top{display:none !important}
   html,body{background:#fff !important;min-height:0 !important}
   main{max-width:none;margin:0;padding:0}
-  /* Dimensiuni fizice exacte (vh nu e fiabil la print); -0.5mm evită o a doua pagină din rotunjiri */
+  /* Dimensiuni fizice exacte; -0.5 mm evită o a doua pagină din rotunjiri */
   .print-sheet{margin:0;max-width:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;break-inside:avoid;
     width:148mm;height:calc(210mm - .5mm)}
+  /* [data-paper] bate max-width-ul previzualizării de pe ecran (aceeași specificitate) */
+  .print-sheet[data-paper]{max-width:none}
   .print-sheet[data-paper=A4]{width:210mm;height:calc(297mm - .5mm)}
-  .print-qr svg{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-sheet[data-paper="2A5"]{width:297mm;height:calc(210mm - .5mm)}
+  .qc,.qc *{box-shadow:none !important}
 }
 
 /* ---------- Site public: /, /privacy, /terms ---------- */

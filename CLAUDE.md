@@ -14,7 +14,7 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 |---|---|
 | `app/r/[slug]/` | Public review page. `page.tsx` calls RPC `public_business`; `RatingFlow.tsx` = stars, feedback form, Google CTA, thank-you state, funnel tracking, honeypot, cooldown |
 | `app/dashboard/` | Owner dashboard (first business of the user). `DashboardClient.tsx` = KPIs, link/QR/invite, feedback list + tabs; `ImpactStats.tsx` = collapsible Impact & statistics section (funnel bars, star distribution, 14-day trend, rule-based insight); `stats.ts` = its shared types/helpers (server-safe); `LogoEditor.tsx` = logo dialog; `WhatsAppReply.tsx` = reply drawer (has `actions` slot for Phase 2 AI) |
-| `app/dashboard/print/` | Owner-only printable A5/A4 QR card (`@media print`) |
+| `app/dashboard/print/` | Owner-only printable QR card: A5 / A4 / 2× A5 on landscape A4, styles Classic / Dark header / Minimal B&W, headline presets, link + app-badge toggles; card always paper-white, `@page` set per format (1 page each) |
 | `app/page.tsx` + `app/Landing.tsx` | Public landing page (static; nav CTA switches to Dashboard after mount if a session exists) |
 | `app/privacy/`, `app/terms/`, `components/LegalPage.tsx` | Starter legal pages (texts in `lib/i18n.tsx` → `privacy` / `terms`; **review before launch**) |
 | `components/SiteNav.tsx` | Public site nav, wordmark, footer, `useSignedIn()` |
@@ -51,7 +51,7 @@ Implemented (see `ROADMAP.md`, Phase 1):
 - Public review flow: SVG stars, equal Google review button for all ratings, "Rating saved ✓", separate 1–2★ / 3★ / 4–5★ copy, phone privacy hint, busy Send button, localized errors only (codes go to the console), honeypot, 45 s cooldown, thank-you state
 - Dashboard: KPIs (total + average from `business_stats`, fallback to loaded rows), missing-Google-link warning, guarded "Create business" form, Unread/Resolved/All tabs, resolve animation
 - Impact & statistics (collapsed by default, below KPIs): 7d/30d/all-time switcher, funnel bars (scans → ratings → Google clicks + private feedback), 5★→1★ distribution, 14-day scans/ratings trend, rule-based EN/RO insight. Data from RPC `business_stats` (migration 005, SECURITY DEFINER with explicit owner check, `authenticated` only); without 005 it falls back to all-time counts + loaded feedback
-- Link & QR: copy link, copy invite message, QR PNG download, printable A5/A4 card
+- Link & QR: copy link, copy invite message, QR PNG download, printable card (A5 / A4 / 2× A5 with cut guide; 3 styles; neutral headline presets; QR viewfinder corners outside the quiet zone)
 - WhatsApp reply drawer with rating-aware EN/RO templates
 - Logo upload/replace/remove; EN/RO toggle everywhere
 - Public site: landing `/` (hero + illustrative CSS preview, how it works, features, roadmap badged "Coming soon", trust strip, footer) and starter `/privacy` + `/terms`, all EN/RO and public (middleware only guards `/dashboard`). Pages with a `.site` root hide the app's `.top` bar and use full width (CSS `:has`). Brand/contact placeholders in `lib/site-config.ts` still to be replaced; legal text still to be reviewed
