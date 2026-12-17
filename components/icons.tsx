@@ -1,0 +1,66 @@
+// SVG-uri mici, fără dependențe. Toate moștenesc culoarea prin currentColor.
+type P = { size?: number; className?: string };
+
+export const STAR_PATH =
+  "M12 2.6l2.9 5.88 6.5.95-4.7 4.58 1.11 6.47L12 17.43l-5.81 3.05 1.11-6.47-4.7-4.58 6.5-.95z";
+
+export function StarIcon({ size = 24, className }: P) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d={STAR_PATH} strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function StarsRow({ value, size = 16 }: { value: number; size?: number }) {
+  return (
+    <span className="stars-row" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((n) => <StarIcon key={n} size={size} className={n <= value ? "on" : ""} />)}
+    </span>
+  );
+}
+
+// Bifă cu animație de „desenare” a conturului (vezi .check-anim în globals.css)
+export function AnimatedCheck({ size = 72 }: P) {
+  return (
+    <svg className="check-anim" width={size} height={size} viewBox="0 0 52 52" aria-hidden="true">
+      <circle className="check-circle" cx="26" cy="26" r="24" fill="none" strokeWidth="3" />
+      <path className="check-mark" fill="none" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" d="M15 27l7 7 15-16" />
+    </svg>
+  );
+}
+
+export function CheckIcon({ size = 16 }: P) {
+  return (
+    <svg className="tick" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+const line = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+export const PhoneIcon = ({ size = 14 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+    <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+  </svg>
+);
+
+export const CopyIcon = ({ size = 16 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+    <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </svg>
+);
+
+export const DownloadIcon = ({ size = 16 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+    <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />
+  </svg>
+);
+
+export const ExternalIcon = ({ size = 16 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </svg>
+);

@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { AnimatedCheck, ExternalIcon, StarIcon } from "@/components/icons";
 
 // Limite comune cu supabase/schema.sql
 const MSG_MAX = 1000;
@@ -11,6 +12,16 @@ const COUNTER_WARN = 100;
 
 const digitsOnly = (v: string) => v.replace(/\D/g, "").slice(0, PHONE_MAX);
 const phoneValid = (v: string) => v === "" || (v.length >= PHONE_MIN && v.length <= PHONE_MAX);
+
+const initials = (name: string) =>
+  name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("").toUpperCase() || "★";
+
+// Bara de sub textarea: teal până la 60% folosit, apoi trece lin spre chihlimbar și roșu
+const meterColor = (used: number) => {
+  const r = used / MSG_MAX;
+  const hue = r < 0.6 ? 165 : Math.max(0, 165 - ((r - 0.6) / 0.4) * 165);
+  return `hsl(${hue.toFixed(0)} 65% 40%)`;
+};
 
 type Props = { slug: string; name: string; googleUrl: string | null };
 
@@ -22,6 +33,9 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState("");
   const [phoneTouched, setPhoneTouched] = useState(false);
+  const [hover, setHover] = useState(0);
+  // Cheia repornește animația „pop” chiar și la click repetat pe aceeași stea
+  const [pop, setPop] = useState({ n: 0, k: 0 });
   // O singură înregistrare pe vizită: prima notă o creează, restul o actualizează
   const fid = useRef<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -65,43 +79,67 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
 
   function pick(n: number) {
     setRating(n);
+    setPop((p) => ({ n, k: p.k + 1 }));
     setSent(false);
     save(n, null, null).catch(() => {});
   }
 
+  const shown = hover || rating;
+  const group = rating === 0 ? "none" : rating >= 4 ? "high" : sent ? "sent" : "low";
+
   // Aceeași vizibilitate pentru toate notele, conform politicii Google
-  const google = googleUrl && (
-    <a className="btn" href={googleUrl} target="_blank" rel="noopener">
-      {t.leaveGoogle}
+  const googleLink = googleUrl && (
+    <a className="link-subtle" href={googleUrl} target="_blank" rel="noopener">
+      {t.orGoogle} <ExternalIcon size={14} />
     </a>
   );
 
   return (
-    <div>
+    <div className="card review-card">
+      <div className="badge" aria-hidden="true">{initials(name)}</div>
       <h1>{t.howWasVisit(name)}</h1>
       <p className="muted">{t.tenSeconds}</p>
-      <div className="stars" role="radiogroup" aria-label={t.ratingGroup}>
+
+      <div className={`stars${rating ? " picked" : ""}`} role="radiogroup" aria-label={t.ratingGroup}
+        onMouseLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} role="radio" aria-checked={n === rating} aria-label={t.stars(n)}
-            className={n <= rating ? "on" : ""} onClick={() => pick(n)}>★</button>
+          <button key={n} type="button" role="radio" aria-checked={n === rating} aria-label={t.stars(n)}
+            className={`star${n <= shown ? " on" : ""}`} style={{ "--i": n - 1 } as React.CSSProperties}
+            onMouseEnter={() => setHover(n)} onClick={() => pick(n)}>
+            <span key={pop.n === n ? pop.k : 0} className={pop.n === n ? "pop" : undefined}>
+              <StarIcon size={44} />
+            </span>
+          </button>
         ))}
       </div>
+      <p className={`star-label${shown ? " has" : ""}`} aria-live="polite">
+        {shown ? t.ratingLabels[shown - 1] : t.tapToRate}
+      </p>
 
-      {rating >= 4 && (
-        <div className="card">
+      {group === "high" && (
+        <div key="high" className="panel reveal">
           <h2>{t.thanks}</h2>
-          <p>{t.gladYouLiked}</p>
-          <div className="row">{google}</div>
+          <p className="muted">{t.gladYouLiked}</p>
+          {googleUrl && (
+            <a className="btn btn-block" href={googleUrl} target="_blank" rel="noopener">
+              {t.leaveGoogle} <ExternalIcon />
+            </a>
+          )}
         </div>
       )}
 
-      {rating > 0 && rating <= 3 && (
-        <div className="card">
+      {group === "low" && (
+        <div key="low" className="panel reveal">
           <h2>{t.sorry}</h2>
-          <p>{t.tellUs}</p>
+          <p className="muted">{t.tellUs}</p>
           <label htmlFor="m">{t.whatBetter}</label>
-          <textarea id="m" rows={4} maxLength={MSG_MAX} aria-describedby="m-count" value={msg}
-            onChange={(e) => setMsg(e.target.value.slice(0, MSG_MAX))} />
+          <div className="textarea-wrap">
+            <textarea id="m" rows={4} maxLength={MSG_MAX} aria-describedby="m-count" value={msg}
+              onChange={(e) => setMsg(e.target.value.slice(0, MSG_MAX))} />
+            <span className="meter" aria-hidden="true">
+              <span style={{ width: `${(msg.length / MSG_MAX) * 100}%`, background: meterColor(msg.length) }} />
+            </span>
+          </div>
           <p id="m-count" className={`counter${left < COUNTER_WARN ? " low" : ""}`} aria-live="polite">
             {t.charsLeft(left)}
           </p>
@@ -113,17 +151,19 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
             onPaste={onPhonePaste}
             onBlur={() => setPhoneTouched(true)} />
           {showPhoneErr && <p id="c-err" role="alert" className="err field-err">{t.phoneInvalid}</p>}
-          <div className="row">
-            <button className="btn" disabled={sent || !msg.trim()} onClick={submit}>
-              {t.sendFeedback}
-            </button>
-            {googleUrl && (
-              <a className="btn alt" href={googleUrl} target="_blank" rel="noopener">
-                {t.leaveGoogle}
-              </a>
-            )}
-          </div>
-          {sent && <p role="status">{t.feedbackSent}</p>}
+          <button className="btn btn-block" disabled={!msg.trim()} onClick={submit}>
+            {t.sendFeedback}
+          </button>
+          {googleLink}
+        </div>
+      )}
+
+      {group === "sent" && (
+        <div key="sent" className="panel reveal success" role="status">
+          <AnimatedCheck />
+          <h2>{t.sentTitle}</h2>
+          <p className="muted">{t.sentText}</p>
+          {googleLink}
         </div>
       )}
 
