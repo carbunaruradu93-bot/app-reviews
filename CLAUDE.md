@@ -46,7 +46,7 @@
 - **Changing a function's return type** (or arguments): `DROP FUNCTION IF EXISTS name(argtypes);` before `CREATE FUNCTION`, otherwise Postgres error `42P13`.
 - In storage policies, qualify `objects.name` (unqualified `name` can resolve to `businesses.name` inside subqueries).
 - End migrations with `notify pgrst, 'reload schema';`.
-- Anonymous visitors never touch tables directly: only `SECURITY DEFINER` RPCs (`public_business`, `submit_feedback`, `track_event`; owner-only `business_stats` is `authenticated` only) that validate input (slug exists, allowed values, lengths) and `grant execute` to `anon, authenticated` only.
+- Anonymous visitors never touch tables directly: only `SECURITY DEFINER` RPCs (`public_business`, `track_event`; `submit_feedback` only through `/api/feedback` with service_role since 009; owner-only `business_stats` is `authenticated` only) that validate input (slug exists, allowed values, lengths) and `grant execute` to `anon, authenticated` only.
 
 ## Hard conventions
 - **Bilingual UI**: English default, Romanian second. Every visible string lives in `lib/i18n.tsx` (both `en` and `ro`; `ro` is typed against `en`, so missing keys fail the build). First render (SSR + hydration) is EN everywhere except `/r/*`, where the server picks the language (business `default_lang`, else the visitor's `Accept-Language`, else EN) and the page has its own provider; the saved choice from `localStorage` is applied after mount on both. Never branch on `window` during render, never format dates without a fixed `timeZone` (`Europe/Bucharest`).
@@ -64,7 +64,7 @@
 Trust this section; don't re-verify done items or re-scan docs. Repo is **public**: never commit secrets, case IDs or pilot-client names.
 - **Live**: `https://e-kudos.com` (Cloudflare DNS → Vercel, `www` → apex; legacy `app-reviews-zeta.vercel.app`). Phase 1 is shipped (feature detail: `ROADMAP.md`).
 - **Verified on production (don't rebuild)**: password reset flow; 1–3★ email alerts (`/api/notify` + Supabase webhook + Resend, `mail.e-kudos.com`); `/privacy` + `/terms` rewritten 2026-12-18 for Google review (Limited Use disclosure; GBP and AI drafts described as *planned*).
-- **SQL**: `schema.sql` + migrations 003–008 all run in Supabase (2026-12-17). Migration 009 run (user-confirmed 2026-12-17); Turnstile keys live in Vercel (`/api/feedback` refuses requests without a token). Pending: 009's commented FINAL STEP (revoke anon/authenticated execute on `submit_feedback`), after a real-phone test rating works. Next DB change = migration 010.
+- **SQL**: `schema.sql` + migrations 003–008 all run in Supabase (2026-12-17). Migration 009 run, including its FINAL STEP (anon/authenticated can no longer execute `submit_feedback`; only `/api/feedback` via service_role), user-confirmed 2026-12-17. Turnstile live in Vercel; real-phone rating + single alert email verified. Re-running `schema.sql` or 006 re-grants anon: run the revoke again afterwards. Next DB change = migration 010.
 - **Google identity**: `contact@e-kudos.com` (account name e-Kudos) owns everything Google-side.
 - **Google Cloud project**: name/ID `e-kudos`, number `648376524961`, no organization.
 - **GBP access**: `contact@e-kudos.com` is Manager on a verified pilot Business Profile (RO barbershop, verified >60 days).
