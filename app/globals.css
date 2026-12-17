@@ -96,6 +96,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .signout-btn{white-space:nowrap}
 .signout-err{font-size:.8rem;margin:0}
 .top .wordmark{font-size:1rem}
+/* Bara randată de pagina /r/[slug] stă în <main> (care are deja marginile): aceeași poziție ca bara globală */
+main > .top{padding:0;margin:0 auto 16px}
 @media (max-width:374px){.top{padding:12px 12px 0;gap:6px}.top-end{gap:5px}.top .brand-name{display:none}.top .lang button{padding:7px 9px}.top .signout-btn{padding:7px 10px;font-size:.84rem}}
 .lang{
   position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:3px;
@@ -166,7 +168,11 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .stars.locked .star:not(.on){opacity:.6}
 .link-btn{margin-top:10px;background:none;border:0;padding:8px 10px;font:inherit;font-size:.92rem;font-weight:600;color:var(--green-600);text-decoration:underline;text-underline-offset:3px;cursor:pointer;border-radius:8px;min-height:40px}
 .link-btn:hover{color:var(--ink)}
-.google-cta{margin-top:14px}
+/* Google: invitație neutră + buton plin cu „G” în culori, identic pentru orice notă */
+.google-box{margin-top:14px;min-width:0}
+.google-invite{margin:0 0 10px;font-size:.92rem;color:var(--muted);text-align:center;overflow-wrap:anywhere}
+.btn.google-cta{margin-top:0;gap:10px;min-height:52px;font-size:1.05rem}
+.g-badge{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
 .review-card .panel .hint{margin-top:6px}
 .reveal{animation:rise .38s var(--ease) both}
 .textarea-wrap{position:relative;border-radius:10px}
@@ -182,7 +188,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .check-mark{stroke:var(--green);stroke-dasharray:36;stroke-dashoffset:36;animation:draw .35s .45s var(--ease) forwards}
 
 /* ---------- Dashboard: KPI ---------- */
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 4px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 4px}
 .kpi{
   background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
   padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0;
@@ -224,7 +230,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 @media (max-width:520px){
   .share{flex-direction:column;align-items:center}
   .share-body{width:100%;align-items:stretch}
-  .kpis{gap:8px}
+  .kpis{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
   .kpi{padding:12px}
   .kpi-value{font-size:1.4rem}
   .kpi-label{font-size:.7rem}
@@ -486,6 +492,10 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 
 /* ---------- Link recenzie Google (vizualizare blocată / editare) ---------- */
 .gl{border-top:1px solid var(--line);margin-top:20px;padding-top:16px;min-width:0}
+/* Limba paginii pentru clienți (sub linkul Google, în același card) */
+.page-lang{border-top:1px solid var(--line);margin-top:20px;padding-top:16px;min-width:0}
+.page-lang label{margin-top:0}
+.page-lang-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .gl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-height:26px}
 .gl-title{margin:0;font-size:.95rem;font-weight:650}
 .gl-title label{margin:0;font:inherit;cursor:pointer}
@@ -528,7 +538,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .print-toolbar .tabs{flex-wrap:wrap}
 .print-toolbar .tabs button{padding:7px 10px}
 .pt-select{
-  font:600 .88rem/1.2 var(--font);color:var(--ink);background:var(--field);border:1px solid var(--line-strong);
+  font:600 .88rem/1.2 var(--font);color:var(--ink);background:var(--field);border:1px solid var(--field-border);
   border-radius:9px;padding:8px 10px;max-width:100%;cursor:pointer;
 }
 .pt-select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
@@ -762,6 +772,10 @@ html:has(.site){scroll-behavior:smooth;scroll-padding-top:76px}
 /* Texte lungi fără spații (mesaje, linkuri) se rup pe rânduri, nu ies din card */
 .wrap,.msg{overflow-wrap:anywhere;word-break:break-word;min-width:0}
 .msg{white-space:pre-wrap;margin:8px 0 0}
+/* Mesaje lungi: ~4 rânduri, apoi „Arată mai mult” (ClampedMessage.tsx) */
+.msg.clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden}
+.msg-more{margin:4px 0 0;padding:4px 0;background:none;border:0;font:inherit;font-size:.88rem;font-weight:600;color:var(--green-600);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.msg-more:hover{color:var(--ink)}
 
 /* ---------- Animații ---------- */
 @keyframes note-in{from{opacity:.25;transform:translateY(3px)}to{opacity:1;transform:none}}

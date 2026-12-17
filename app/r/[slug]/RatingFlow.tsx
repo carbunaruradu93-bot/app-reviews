@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
-import { AnimatedCheck, ExternalIcon, StarIcon } from "@/components/icons";
+import { AnimatedCheck, ExternalIcon, GoogleG, StarIcon } from "@/components/icons";
 import BusinessLogo from "@/components/BusinessLogo";
 import { trackOnce } from "@/lib/track";
 
@@ -205,18 +205,24 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
         <span key={saving ? "s" : note?.k ?? 0} className={noteText && !saving ? "flash" : undefined}>{noteText}</span>
       </p>
 
-      {/* Politica Google: același buton, același loc, aceeași formulare pentru orice notă (1–5★).
-          Stă în afara panoului de mai jos, deci nu se mută și nu dispare când clientul schimbă nota. */}
+      {/* Politica Google (fără filtrare de recenzii): aceeași invitație neutră și același buton plin,
+          în același loc și cu aceeași formulare pentru orice notă (1–5★). Stă în afara panoului de mai jos,
+          deci nu se mută și nu dispare când clientul schimbă nota. */}
       {rating > 0 && googleUrl && (
-        <a className="btn alt btn-block google-cta" href={googleUrl} target="_blank" rel="noopener" onClick={onGoogleClick}>
-          {t.leaveGoogle} <ExternalIcon />
-        </a>
+        <div className="google-box">
+          <p className="google-invite">{t.googleInvite}</p>
+          <a className="btn btn-block google-cta" href={googleUrl} target="_blank" rel="noopener" onClick={onGoogleClick}>
+            <span className="g-badge" aria-hidden="true"><GoogleG size={18} /></span>
+            <span>{t.leaveGoogle}</span>
+            <ExternalIcon />
+          </a>
+        </div>
       )}
 
       {group === "high" && (
         <div key="high" className="panel reveal">
           <h2>{t.thanks}</h2>
-          <p className="muted">{t.gladYouLiked(!!googleUrl)}</p>
+          <p className="muted">{t.gladYouLiked}</p>
           {msgSent.current && <p className="muted hint">{t.msgKept}</p>}
         </div>
       )}

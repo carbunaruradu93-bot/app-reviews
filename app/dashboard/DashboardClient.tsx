@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type Lang } from "@/lib/i18n";
 import { useDocTitle } from "@/components/useDocTitle";
 import Link from "next/link";
 import { CheckIcon, CopyIcon, DownloadIcon, MessageIcon, PhoneIcon, PrinterIcon, StarIcon, StarsRow } from "@/components/icons";
@@ -10,11 +10,13 @@ import LogoEditor from "./LogoEditor";
 import WhatsAppReply from "./WhatsAppReply";
 import ImpactStats from "./ImpactStats";
 import GoogleLinkEditor from "./GoogleLinkEditor";
+import PageLangSetting from "./PageLangSetting";
+import ClampedMessage from "./ClampedMessage";
 import type { Stats } from "./stats";
 import { isAuthExpiredError } from "@/lib/auth";
 import ErrorLine, { type ErrKey } from "./ErrorLine";
 
-type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null };
+type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null; default_lang?: Lang | null };
 type Item = { id: string; rating: number; message: string | null; contact: string | null; status: string; created_at: string };
 type Tab = "unread" | "resolved" | "all";
 
@@ -29,9 +31,15 @@ const slugify = (s: string) =>
 const makeSlug = (name: string) =>
   `${slugify(name).slice(0, 40).replace(/-+$/, "") || "business"}-${Math.random().toString(36).slice(2, 6)}`;
 
-// Fus orar fix, ca serverul și browserul să afișeze aceeași dată
-const fmtDate = (d: string, locale: string) =>
-  new Date(d).toLocaleDateString(locale, { timeZone: "Europe/Bucharest" });
+// Data și ora (ex. „16 Dec 2026 · 14:32”), în fus orar fix, ca serverul și browserul să afișeze la fel.
+// Ora ajută proprietarul să-și amintească ce client a fost.
+const TZ = "Europe/Bucharest";
+const fmtDateTime = (d: string, locale: string) => {
+  const x = new Date(d);
+  const date = x.toLocaleDateString(locale, { timeZone: TZ, day: "numeric", month: "short", year: "numeric" });
+  const time = x.toLocaleTimeString(locale, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${date} · ${time}`;
+};
 
 // Categorii disjuncte, ca numerele din file să se adune: necitite + rezolvate + fără mesaj = toate
 const isSilent = (i: Item) => !i.message?.trim();
@@ -163,6 +171,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const dist = stats?.ranges.all?.dist;
   const distTotal = dist ? dist.reduce((a, b) => a + b, 0) : 0;
   const totalRatings = stats?.ranges.all?.ratings ?? items.length;
+  const googleClicks30 = stats?.ranges["30"]?.google ?? null;
   const avgNum = dist && distTotal
     ? dist.reduce((s, n, i) => s + n * (i + 1), 0) / distTotal
     : items.length ? items.reduce((s, i) => s + i.rating, 0) / items.length : null;
@@ -208,6 +217,11 @@ export default function DashboardClient({ business, initialItems, origin, stats 
             {avgNum !== null && <StarIcon size={20} className="on" />}
           </span>
         </div>
+        {/* Dovada de valoare: câți clienți au deschis pagina de recenzii Google (30 de zile, business_stats) */}
+        <div className="kpi">
+          <span className="kpi-label">{t.kpiGoogle30}</span>
+          <span className="kpi-value">{googleClicks30 ?? "–"}</span>
+        </div>
         <div className={`kpi${counts.unread ? " attention" : ""}`}>
           <span className="kpi-label">{t.kpiUnread}</span>
           <span className="kpi-value">{counts.unread}</span>
@@ -246,6 +260,8 @@ export default function DashboardClient({ business, initialItems, origin, stats 
 
         <GoogleLinkEditor bizId={biz.id} saved={biz.google_review_url}
           onSaved={(url) => setBiz((b) => (b ? { ...b, google_review_url: url } : b))} />
+        <PageLangSetting bizId={biz.id} value={biz.default_lang ?? null}
+          onSaved={(v) => setBiz((b) => (b ? { ...b, default_lang: v } : b))} />
       </div>
 
       <div className="card">
@@ -277,11 +293,11 @@ export default function DashboardClient({ business, initialItems, origin, stats 
                 <article className={`fb ${tone(i.rating)}${isResolved(i) ? " resolved" : ""}${isSilent(i) ? " silent" : ""}`}>
                   <div className="fb-head">
                     <StarsRow value={i.rating} />
-                    <span className="muted fb-date">{fmtDate(i.created_at, t.dateLocale)}</span>
+                    <time className="muted fb-date" dateTime={i.created_at}>{fmtDateTime(i.created_at, t.dateLocale)}</time>
                     {isResolved(i) && <span className="tag"><CheckIcon size={12} /> {t.resolvedBadge}</span>}
                     {isSilent(i) && <span className="muted fb-nomsg">{t.noMessage}</span>}
                   </div>
-                  {!isSilent(i) && <p className="msg">{i.message}</p>}
+                  {!isSilent(i) && <ClampedMessage text={i.message ?? ""} />}
                   {(i.contact || isUnread(i)) && (
                     <div className="fb-foot">
                       {i.contact && (
