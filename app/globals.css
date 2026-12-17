@@ -301,6 +301,77 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .btn-text:disabled{opacity:.5;cursor:not-allowed}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
+/* ---------- Funnel ---------- */
+.funnel-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.funnel-head h2{margin:0}
+.funnel-conv{font-size:.9rem}
+.funnel-conv strong{color:var(--green);font-size:1.05rem;margin-left:4px;font-variant-numeric:tabular-nums}
+.funnel-steps{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.funnel-steps li{
+  position:relative;display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px 14px;
+  background:var(--bg);border:1px solid var(--line);border-radius:12px;
+}
+/* Săgeată discretă între pași */
+.funnel-steps li+li::before{
+  content:"";position:absolute;left:-9px;top:50%;width:8px;height:8px;margin-top:-4px;
+  border-top:2px solid var(--line-strong);border-right:2px solid var(--line-strong);transform:rotate(45deg);
+}
+.funnel-value{font-size:1.5rem;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums}
+.funnel-rate{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+.funnel .hint{margin-top:10px}
+@media (max-width:520px){.funnel-steps li{padding:10px}.funnel-value{font-size:1.25rem}}
+
+/* ---------- Distribuire: acțiuni ---------- */
+.share-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:520px){.share-actions{flex-direction:column}.share-actions .btn{width:100%}}
+
+/* ---------- Răspuns WhatsApp ---------- */
+.wa-trigger{margin-top:10px}
+.wa-drawer{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.wa-drawer label{margin-top:0}
+.wa-drawer textarea{min-height:96px}
+.wa-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.wa-actions .spacer{flex:1}
+.btn.is-disabled{opacity:.5;pointer-events:none}
+
+/* ---------- Anti-spam ---------- */
+/* Honeypot: în afara ecranului (nu display:none, pe care unii boți îl sar) */
+.hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+.notice{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--warn-50);color:var(--warn);font-size:.9rem;font-weight:500}
+
+/* ---------- Card QR printabil ---------- */
+.print-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+.print-toolbar .spacer{flex:1}
+.print-sheet{
+  container-type:inline-size;margin:14px auto 0;width:100%;max-width:560px;aspect-ratio:148/210;
+  background:#fff;color:#111;border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);overflow:hidden;
+}
+.print-sheet[data-paper=A4]{aspect-ratio:210/297}
+.print-inner{
+  height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  padding:9cqw 9cqw 7cqw;gap:1.6cqw;
+}
+.print-logo{min-height:0}
+.print-logo .biz-logo img{max-width:min(300px,62cqw) !important;max-height:min(110px,20cqw) !important}
+.print-name{margin:0;font-size:4.2cqw;font-weight:600;color:#444;letter-spacing:.02em;overflow-wrap:anywhere}
+.print-cta{margin:2cqw 0 0;font-size:7.8cqw;line-height:1.1;color:#111;letter-spacing:-.015em;text-wrap:balance}
+.print-cta2{margin:0;font-size:4.6cqw;color:#333}
+.print-qr{width:56cqw;margin:3cqw 0 1cqw;line-height:0}
+.print-qr svg{width:100%;height:auto;display:block}
+.print-url{margin:0;font:500 3.2cqw/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#222;overflow-wrap:anywhere}
+.print-foot{margin:auto 0 0;padding-top:3cqw;font-size:2.8cqw;color:#777;border-top:1px solid #e5e5e5;width:70%}
+
+@media print{
+  .no-print,.top{display:none !important}
+  html,body{background:#fff !important;min-height:0 !important}
+  main{max-width:none;margin:0;padding:0}
+  /* Dimensiuni fizice exacte (vh nu e fiabil la print); -0.5mm evită o a doua pagină din rotunjiri */
+  .print-sheet{margin:0;max-width:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;break-inside:avoid;
+    width:148mm;height:calc(210mm - .5mm)}
+  .print-sheet[data-paper=A4]{width:210mm;height:calc(297mm - .5mm)}
+  .print-qr svg{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
 /* Texte lungi fără spații (mesaje, linkuri) se rup pe rânduri, nu ies din card */
 .wrap,.msg{overflow-wrap:anywhere;word-break:break-word;min-width:0}
 .msg{white-space:pre-wrap;margin:8px 0 0}

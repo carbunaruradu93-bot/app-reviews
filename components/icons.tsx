@@ -82,3 +82,22 @@ export const UploadIcon = ({ size = 20 }: P) => (
     <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
   </svg>
 );
+
+// Bulă de chat generică (nu logo de brand)
+export const ChatIcon = ({ size = 14 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+    <path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.4A8.4 8.4 0 1 1 21 11.5z" />
+  </svg>
+);
+
+export const PrinterIcon = ({ size = 16 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+    <path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2" /><rect x="6" y="14" width="12" height="7" rx="1" />
+  </svg>
+);
+
+export const MessageIcon = ({ size = 16 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+    <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z" /><path d="M8 10h8M8 13h5" />
+  </svg>
+);

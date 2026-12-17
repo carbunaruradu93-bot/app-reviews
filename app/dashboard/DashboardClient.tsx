@@ -3,12 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
-import { CheckIcon, CopyIcon, DownloadIcon, PhoneIcon, StarIcon, StarsRow } from "@/components/icons";
+import Link from "next/link";
+import { CheckIcon, CopyIcon, DownloadIcon, MessageIcon, PhoneIcon, PrinterIcon, StarIcon, StarsRow } from "@/components/icons";
 import LogoEditor from "./LogoEditor";
+import WhatsAppReply from "./WhatsAppReply";
 
 type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null };
 type Item = { id: string; rating: number; message: string | null; contact: string | null; status: string; created_at: string };
 type Tab = "unread" | "resolved" | "all";
+export type Funnel = { scans: number; ratings: number; googleClicks: number };
 
 const LEAVE_MS = 320; // durata animației de colaps (aceeași ca în globals.css)
 const FLASH_MS = 1800; // cât stă afișat „Copiat ✓” / „Salvat ✓”
@@ -23,6 +26,9 @@ const fmtDate = (d: string, locale: string) =>
 const isUnread = (i: Item) => !!i.message && i.status === "new";
 const tone = (r: number) => (r >= 4 ? "good" : r === 3 ? "mid" : "bad");
 const avgTone = (a: number) => (a >= 4 ? "good" : a >= 3 ? "mid" : "bad");
+// Procent sigur: „–” fără scanări; plafonat la 100% (feedback mai vechi decât urmărirea
+// scanărilor, sau note date fără scanare înregistrată, ar da altfel peste 100%)
+const pct = (part: number, whole: number) => (whole > 0 ? `${Math.min(100, Math.round((part / whole) * 100))}%` : "–");
 
 // Stare temporară (ex. „Copiat ✓”) care revine singură după FLASH_MS
 function useFlash() {
@@ -37,7 +43,7 @@ function useFlash() {
   return [on, flash] as const;
 }
 
-export default function DashboardClient({ business, initialItems, origin }: { business: Biz | null; initialItems: Item[]; origin: string }) {
+export default function DashboardClient({ business, initialItems, origin, funnel }: { business: Biz | null; initialItems: Item[]; origin: string; funnel: Funnel | null }) {
   const { t } = useI18n();
   const sb = supabaseBrowser();
   const [biz, setBiz] = useState(business);
@@ -49,6 +55,7 @@ export default function DashboardClient({ business, initialItems, origin }: { bu
   const [saving, setSaving] = useState(false);
   const [saved, flashSaved] = useFlash();
   const [copied, flashCopied] = useFlash();
+  const [invited, flashInvited] = useFlash();
   const [tab, setTab] = useState<Tab>("unread");
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const urlRef = useRef<HTMLInputElement>(null);
@@ -73,17 +80,18 @@ export default function DashboardClient({ business, initialItems, origin }: { bu
     if (!error) flashSaved();
   }
 
-  async function copyLink() {
-    const url = urlRef.current?.value ?? "";
+  async function copyText(text: string) {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(text);
     } catch {
       // Fallback pentru browsere fără Clipboard API (ex. HTTP pe rețeaua locală)
-      urlRef.current?.select();
-      document.execCommand("copy");
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
     }
-    flashCopied();
   }
+  async function copyLink() { await copyText(urlRef.current?.value ?? ""); flashCopied(); }
+  async function copyInvite() { if (biz) { await copyText(t.inviteMsg(biz.name, `${origin}/r/${biz.slug}`)); flashInvited(); } }
 
   function downloadQr() {
     const canvas = qrRef.current;
@@ -158,6 +166,25 @@ export default function DashboardClient({ business, initialItems, origin }: { bu
         </div>
       </div>
 
+      {funnel && (
+        <div className="card funnel">
+          <div className="funnel-head">
+            <h2>{t.funnelTitle}</h2>
+            <span className="funnel-conv">
+              <span className="muted">{t.funnelConv}</span> <strong>{pct(funnel.googleClicks, funnel.scans)}</strong>
+            </span>
+          </div>
+          <ol className="funnel-steps">
+            <li><span className="kpi-label">{t.funnelScans}</span><span className="funnel-value">{funnel.scans}</span></li>
+            <li><span className="kpi-label">{t.funnelRatings}</span><span className="funnel-value">{funnel.ratings}</span>
+              <span className="funnel-rate">{t.funnelOfScans(pct(funnel.ratings, funnel.scans))}</span></li>
+            <li><span className="kpi-label">{t.funnelGoogle}</span><span className="funnel-value">{funnel.googleClicks}</span>
+              <span className="funnel-rate">{t.funnelOfScans(pct(funnel.googleClicks, funnel.scans))}</span></li>
+          </ol>
+          <p className="muted hint">{t.funnelHint}</p>
+        </div>
+      )}
+
       <div className="card">
         <h2>{t.linkAndQr}</h2>
         <div className="share">
@@ -174,9 +201,15 @@ export default function DashboardClient({ business, initialItems, origin }: { bu
                 {copied ? <><CheckIcon /> {t.copied}</> : <><CopyIcon /> {t.copyLink}</>}
               </button>
             </div>
-            <button type="button" className="btn alt btn-sm" onClick={downloadQr}>
-              <DownloadIcon /> {t.downloadQr}
-            </button>
+            <div className="share-actions">
+              <button type="button" className={`btn alt btn-sm${invited ? " is-done" : ""}`} onClick={copyInvite} aria-live="polite">
+                {invited ? <><CheckIcon /> {t.copied}</> : <><MessageIcon /> {t.copyInvite}</>}
+              </button>
+              <Link className="btn alt btn-sm" href="/dashboard/print"><PrinterIcon /> {t.printCard}</Link>
+              <button type="button" className="btn alt btn-sm" onClick={downloadQr}>
+                <DownloadIcon /> {t.downloadQr}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -231,6 +264,8 @@ export default function DashboardClient({ business, initialItems, origin }: { bu
                       )}
                     </div>
                   )}
+                  {/* Faza 2: aici se poate pasa actions={...} cu butonul „Generează cu AI” */}
+                  {i.contact && <WhatsAppReply rating={i.rating} phone={i.contact} businessName={biz.name} />}
                 </article>
               </div>
             </div>

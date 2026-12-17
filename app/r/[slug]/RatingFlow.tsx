@@ -1,15 +1,17 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { AnimatedCheck, ExternalIcon, StarIcon } from "@/components/icons";
 import BusinessLogo from "@/components/BusinessLogo";
+import { trackOnce } from "@/lib/track";
 
 // Limite comune cu supabase/schema.sql
 const MSG_MAX = 1000;
 const PHONE_MIN = 9;   // E.164: număr național fără prefix, minim uzual
 const PHONE_MAX = 15;  // E.164: maxim 15 cifre
 const COUNTER_WARN = 100;
+const COOLDOWN_MS = 45_000; // pauză între două trimiteri de feedback pe același link
 
 const digitsOnly = (v: string) => v.replace(/\D/g, "").slice(0, PHONE_MAX);
 const phoneValid = (v: string) => v === "" || (v.length >= PHONE_MIN && v.length <= PHONE_MAX);
@@ -34,6 +36,13 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   const [hover, setHover] = useState(0);
   // Cheia repornește animația „pop” chiar și la click repetat pe aceeași stea
   const [pop, setPop] = useState({ n: 0, k: 0 });
+  const [cooldownLeft, setCooldownLeft] = useState(0);
+  const honeypot = useRef<HTMLInputElement>(null);
+  const cooldownKey = `feedback-sent:${slug}`;
+
+  // O scanare/vizualizare per tab (sessionStorage), după montare: fără efecte în SSR
+  useEffect(() => { trackOnce(slug, "view"); }, [slug]);
+  const onGoogleClick = () => trackOnce(slug, "google_click");
   // O singură înregistrare pe vizită: prima notă o creează, restul o actualizează
   const fid = useRef<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -72,8 +81,27 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
 
   async function submit() {
     if (!phoneOk) { setPhoneTouched(true); document.getElementById("c")?.focus(); return; }
-    try { await save(rating, msg.trim(), contact || null); setSent(true); } catch {}
+    // Honeypot: câmpul e invizibil pentru oameni; dacă e completat, e un bot.
+    // Afișăm succesul ca de obicei, dar nu trimitem nimic.
+    if (honeypot.current?.value) { setSent(true); return; }
+    let last = 0;
+    try { last = Number(localStorage.getItem(cooldownKey)) || 0; } catch {}
+    const wait = COOLDOWN_MS - (Date.now() - last);
+    if (wait > 0) { setCooldownLeft(Math.ceil(wait / 1000)); return; }
+    try {
+      await save(rating, msg.trim(), contact || null);
+      try { localStorage.setItem(cooldownKey, String(Date.now())); } catch {}
+      setCooldownLeft(0);
+      setSent(true);
+    } catch {}
   }
+
+  // Numărătoare inversă pentru mesajul de pauză
+  useEffect(() => {
+    if (cooldownLeft <= 0) return;
+    const id = setTimeout(() => setCooldownLeft((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldownLeft]);
 
   function pick(n: number) {
     setRating(n);
@@ -87,7 +115,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
 
   // Aceeași vizibilitate pentru toate notele, conform politicii Google
   const googleLink = googleUrl && (
-    <a className="link-subtle" href={googleUrl} target="_blank" rel="noopener">
+    <a className="link-subtle" href={googleUrl} target="_blank" rel="noopener" onClick={onGoogleClick}>
       {t.orGoogle} <ExternalIcon size={14} />
     </a>
   );
@@ -122,7 +150,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
           <h2>{t.thanks}</h2>
           <p className="muted">{t.gladYouLiked}</p>
           {googleUrl && (
-            <a className="btn btn-block" href={googleUrl} target="_blank" rel="noopener">
+            <a className="btn btn-block" href={googleUrl} target="_blank" rel="noopener" onClick={onGoogleClick}>
               {t.leaveGoogle} <ExternalIcon />
             </a>
           )}
@@ -152,9 +180,15 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
             onPaste={onPhonePaste}
             onBlur={() => setPhoneTouched(true)} />
           {showPhoneErr && <p id="c-err" role="alert" className="err field-err">{t.phoneInvalid}</p>}
+          {/* Honeypot anti-spam: ascuns vizual și pentru cititoarele de ecran, sărit de Tab */}
+          <div className="hp" aria-hidden="true">
+            <label htmlFor="website">{t.honeypot}</label>
+            <input id="website" name="website" ref={honeypot} type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
+          </div>
           <button className="btn btn-block" disabled={!msg.trim()} onClick={submit}>
             {t.sendFeedback}
           </button>
+          {cooldownLeft > 0 && <p role="status" className="notice">{t.cooldown(cooldownLeft)}</p>}
           {googleLink}
         </div>
       )}

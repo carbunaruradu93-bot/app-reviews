@@ -67,6 +67,41 @@ const en = {
   phoneInvalid: "Please enter a valid phone number (9–15 digits).",
   charsLeft: (n: number) =>
     `${new Intl.NumberFormat("en-GB").format(n)} ${n === 1 ? "character" : "characters"} remaining`,
+  // funnel
+  funnelTitle: "Review funnel",
+  funnelScans: "Scans",
+  funnelRatings: "Ratings",
+  funnelGoogle: "Google clicks",
+  funnelOfScans: (pct: string) => `${pct} of scans`,
+  funnelConv: "Scans → Google",
+  funnelHint: "A scan is counted once per visit. Ratings include all feedback received.",
+  // share
+  copyInvite: "Copy invite message",
+  inviteMsg: (name: string, url: string) =>
+    `Hi! Thanks for visiting ${name}. We'd love to hear how it went, it only takes 10 seconds: ${url}`,
+  printCard: "Print QR card",
+  // print view
+  printTitle: "Printable QR card",
+  printCta: "How was your visit?",
+  printCta2: "Scan to share your feedback",
+  printFoot: "Takes 10 seconds · no app needed",
+  printBtn: "Print / Save PDF",
+  printBack: "Back to dashboard",
+  paperSize: "Paper size",
+  printTip: "Tip: in the print dialog choose “Save as PDF” to get a file, and turn off headers and footers.",
+  // WhatsApp reply
+  replyWhatsApp: "Reply on WhatsApp",
+  replyHint: "Edit the message, then open it in WhatsApp.",
+  replyLabel: "Message",
+  openWhatsApp: "Open in WhatsApp",
+  resetTemplate: "Reset text",
+  closeReply: "Close",
+  replyTemplate: (rating: number, biz: string) => rating >= 4
+    ? `Hi! Thank you so much for the ${rating} stars, it means a lot to the whole team at ${biz}. We hope to see you again soon!`
+    : `Hi, this is the team at ${biz}. Thank you for taking the time to share your feedback, and we're sorry your visit didn't meet your expectations. We'd like to understand what happened and make it right. Would you be open to a quick chat here?`,
+  // anti-spam
+  cooldown: (s: number) => `You just sent feedback. Please wait ${s} s before sending again.`,
+  honeypot: "Leave this field empty",
   // logo
   logoAlt: (name: string) => `${name} logo`,
   logoTitle: "Business logo",
@@ -156,6 +191,36 @@ const ro: Dict = {
     const noun = n === 1 ? "caracter rămas" : `${n !== 0 && (r === 0 || r >= 20) ? "de " : ""}caractere rămase`;
     return `${new Intl.NumberFormat("ro-RO").format(n)} ${noun}`;
   },
+  funnelTitle: "Pâlnia recenziilor",
+  funnelScans: "Scanări",
+  funnelRatings: "Note",
+  funnelGoogle: "Click-uri Google",
+  funnelOfScans: (pct) => `${pct} din scanări`,
+  funnelConv: "Scanări → Google",
+  funnelHint: "O scanare se numără o singură dată pe vizită. Notele includ tot feedbackul primit.",
+  copyInvite: "Copiază mesajul de invitație",
+  inviteMsg: (name, url) =>
+    `Bună! Mulțumim că ne-ai vizitat la ${name}. Ne-ar plăcea să aflăm cum a fost, durează doar 10 secunde: ${url}`,
+  printCard: "Printează cardul QR",
+  printTitle: "Card QR de printat",
+  printCta: "Cum a fost vizita ta?",
+  printCta2: "Scanează și lasă-ne o părere",
+  printFoot: "Durează 10 secunde · fără aplicație",
+  printBtn: "Printează / Salvează PDF",
+  printBack: "Înapoi la panou",
+  paperSize: "Format hârtie",
+  printTip: "Sfat: în fereastra de printare alege „Salvează ca PDF” pentru un fișier și dezactivează antetul și subsolul.",
+  replyWhatsApp: "Răspunde pe WhatsApp",
+  replyHint: "Editează mesajul, apoi deschide-l în WhatsApp.",
+  replyLabel: "Mesaj",
+  openWhatsApp: "Deschide în WhatsApp",
+  resetTemplate: "Resetează textul",
+  closeReply: "Închide",
+  replyTemplate: (rating, biz) => rating >= 4
+    ? `Bună! Îți mulțumim mult pentru cele ${rating} stele, înseamnă enorm pentru toată echipa ${biz}. Sperăm să te revedem curând!`
+    : `Bună ziua, vă scriem din partea echipei ${biz}. Vă mulțumim că v-ați făcut timp să ne lăsați feedback și ne pare rău că vizita nu a fost pe măsura așteptărilor. Am vrea să înțelegem ce s-a întâmplat și să îndreptăm lucrurile. Ați fi de acord să vorbim puțin aici?`,
+  cooldown: (s) => `Tocmai ai trimis un feedback. Te rugăm să aștepți ${s} s înainte să trimiți din nou.`,
+  honeypot: "Lasă acest câmp gol",
   logoAlt: (name) => `Logo ${name}`,
   logoTitle: "Logoul afacerii",
   addLogo: "Adaugă logo",
