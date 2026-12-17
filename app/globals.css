@@ -151,6 +151,14 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 /* „Notă salvată ✓”: rând cu înălțime fixă, ca butonul Google de dedesubt să nu sară */
 .saved-note{min-height:1.4em;margin:2px 0 0;display:flex;align-items:center;justify-content:center;gap:5px;font-size:.85rem;font-weight:600;color:var(--green-600);opacity:0;transition:opacity .25s}
 .saved-note.on{opacity:1}
+.saved-note.busy{color:var(--muted);font-weight:500}
+.saved-note .flash{animation:note-in .35s var(--ease)}
+/* După trimitere: stelele rămân vizibile (butonul Google nu se mută), dar nu mai pot fi atinse */
+.stars.locked .star{cursor:default}
+.stars.locked .star:hover > span{transform:none}
+.stars.locked .star:not(.on){opacity:.6}
+.link-btn{margin-top:10px;background:none;border:0;padding:8px 10px;font:inherit;font-size:.92rem;font-weight:600;color:var(--green-600);text-decoration:underline;text-underline-offset:3px;cursor:pointer;border-radius:8px;min-height:40px}
+.link-btn:hover{color:var(--ink)}
 .google-cta{margin-top:14px}
 .review-card .panel .hint{margin-top:6px}
 .reveal{animation:rise .38s var(--ease) both}
@@ -735,6 +743,7 @@ html:has(.site){scroll-behavior:smooth;scroll-padding-top:76px}
 .msg{white-space:pre-wrap;margin:8px 0 0}
 
 /* ---------- Animații ---------- */
+@keyframes note-in{from{opacity:.25;transform:translateY(3px)}to{opacity:1;transform:none}}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.32)}65%{transform:scale(.92)}100%{transform:scale(1)}}
 @keyframes draw{from{stroke-dashoffset:var(--len,151)}to{stroke-dashoffset:0}}

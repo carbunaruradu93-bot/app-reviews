@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
-import { AnimatedCheck, CheckIcon, ExternalIcon, StarIcon } from "@/components/icons";
+import { AnimatedCheck, ExternalIcon, StarIcon } from "@/components/icons";
 import BusinessLogo from "@/components/BusinessLogo";
 import { trackOnce } from "@/lib/track";
 
@@ -33,7 +33,9 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState(false); // doar mesajul localizat ajunge la client; codul merge în consolă
   const [sending, setSending] = useState(false);
-  const [savedFor, setSavedFor] = useState(0); // nota confirmată de server („Notă salvată ✓”)
+  // Confirmarea de sub stele: „Se salvează…” cât timp ultima atingere e în curs, apoi salvat / actualizat
+  const [note, setNote] = useState<{ r: number; kind: "saved" | "updated"; k: number } | null>(null);
+  const [pendingFor, setPendingFor] = useState(0);
   const [phoneTouched, setPhoneTouched] = useState(false);
   const [hover, setHover] = useState(0);
   // Cheia repornește animația „pop” chiar și la click repetat pe aceeași stea
@@ -45,23 +47,43 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   // O scanare/vizualizare per tab (sessionStorage), după montare: fără efecte în SSR
   useEffect(() => { trackOnce(slug, "view"); }, [slug]);
   const onGoogleClick = () => trackOnce(slug, "google_click");
-  // O singură înregistrare pe vizită: prima notă o creează, restul o actualizează
+  // O singură înregistrare pe vizită: prima notă o creează, restul o actualizează (același p_id).
+  // Cererile merg pe rând (coadă), deci o atingere rapidă 4★ → 5★ nu poate crea două rânduri
+  // și nici nu poate ajunge pe server în ordine inversă. Id-ul stă în sessionStorage (per tab,
+  // per link): un refresh continuă același rând; un tab nou / Incognito pornește o vizită nouă.
+  // Serverul acceptă actualizarea doar 1 oră; după aceea creează alt rând și întoarce noul id.
   const fid = useRef<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const seq = useRef(0);           // numărul ultimei atingeri pe stele
+  const savedOnce = useRef(false); // prima confirmare spune „salvată”, următoarele „actualizată”
+  const msgSent = useRef(false);   // un mesaj a fost deja trimis în această vizită
+  const fidKey = `feedback-id:${slug}`;
+  useEffect(() => {
+    try { fid.current = sessionStorage.getItem(fidKey); } catch {}
+  }, [fidKey]);
 
-  function save(r: number, message: string | null, ct: string | null) {
+  function save(r: number, message: string | null, ct: string | null, tap = 0) {
     const run = queue.current.then(async () => {
       const { data, error } = await supabaseBrowser().rpc("submit_feedback", {
         p_slug: slug, p_rating: r, p_message: message, p_contact: ct, p_id: fid.current,
       });
+      const latest = tap > 0 && tap === seq.current;
       if (error) {
         console.error("submit_feedback", { code: error.code, message: error.message, details: error.details, hint: error.hint });
         setErr(true);
+        if (latest) setPendingFor(0);
         throw error;
       }
       setErr(false);
       fid.current = data as string;
-      setSavedFor(r);
+      try { sessionStorage.setItem(fidKey, data as string); } catch {}
+      // Doar ultima atingere actualizează confirmarea: fără text vechi pentru o stea anterioară
+      const kind = savedOnce.current ? "updated" : "saved"; // calculat acum, nu în updater (rulează mai târziu)
+      savedOnce.current = true;
+      if (latest) {
+        setNote((n) => ({ r, kind, k: (n?.k ?? 0) + 1 }));
+        setPendingFor(0);
+      }
     });
     queue.current = run.catch(() => {});
     return run;
@@ -90,12 +112,14 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
     if (honeypot.current?.value) { setSent(true); return; }
     let last = 0;
     try { last = Number(localStorage.getItem(cooldownKey)) || 0; } catch {}
-    const wait = COOLDOWN_MS - (Date.now() - last);
+    // Pauza e pentru trimiteri noi; corectarea mesajului din aceeași vizită (același rând) nu e blocată
+    const wait = msgSent.current ? 0 : COOLDOWN_MS - (Date.now() - last);
     if (wait > 0) { setCooldownLeft(Math.ceil(wait / 1000)); return; }
     setSending(true);
     try {
       await save(rating, msg.trim(), contact || null);
       try { localStorage.setItem(cooldownKey, String(Date.now())); } catch {}
+      msgSent.current = true;
       setCooldownLeft(0);
       setSent(true);
     } catch {} finally { setSending(false); }
@@ -109,13 +133,33 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   }, [cooldownLeft]);
 
   function pick(n: number) {
+    if (sent) return; // după trimitere stelele sunt blocate până la „Modifică nota”
     setRating(n);
     setPop((p) => ({ n, k: p.k + 1 }));
-    setSent(false);
-    save(n, null, null).catch(() => {});
+    const tap = ++seq.current;
+    setPendingFor(n);
+    // p_message / p_contact = null: serverul le păstrează pe cele deja trimise (coalesce)
+    save(n, null, null, tap).catch(() => {});
   }
 
-  const shown = hover || rating;
+  const starsRef = useRef<HTMLDivElement>(null);
+  const focusStar = useRef(false);
+  function changeRating() {
+    focusStar.current = true;
+    setSent(false);
+    setNote(null);
+  }
+  // După „Modifică nota”: focus pe steaua aleasă (după ce stelele sunt din nou active)
+  useEffect(() => {
+    if (sent || !focusStar.current) return;
+    focusStar.current = false;
+    starsRef.current?.querySelector<HTMLButtonElement>("[aria-checked=true]")?.focus();
+  }, [sent]);
+
+  const shown = sent ? rating : hover || rating;
+  const saving = !sent && pendingFor > 0 && pendingFor === rating;
+  const noteText = sent ? "" : saving ? t.ratingSaving
+    : note && note.r === rating ? (note.kind === "saved" ? t.ratingSaved : t.ratingUpdated(rating)) : "";
   // 4–5★: mulțumire; 3★: întrebare neutră; 1–2★: scuze; după trimitere: confirmare
   const group = rating === 0 ? "none" : rating >= 4 ? "high" : sent ? "sent" : rating === 3 ? "mid" : "low";
 
@@ -128,12 +172,12 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
       <h1>{t.howWasVisit(name)}</h1>
       <p className="muted">{t.tenSeconds}</p>
 
-      <div className={`stars${rating ? " picked" : ""}`} role="radiogroup" aria-label={t.ratingGroup}
-        onMouseLeave={() => setHover(0)}>
+      <div ref={starsRef} className={`stars${rating ? " picked" : ""}${sent ? " locked" : ""}`} role="radiogroup"
+        aria-label={t.ratingGroup} aria-disabled={sent || undefined} onMouseLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={n === rating} aria-label={t.stars(n)}
             className={`star${n <= shown ? " on" : ""}`} style={{ "--i": n - 1 } as React.CSSProperties}
-            onMouseEnter={() => setHover(n)} onClick={() => pick(n)}>
+            disabled={sent} onMouseEnter={() => !sent && setHover(n)} onClick={() => pick(n)}>
             <span key={pop.n === n ? pop.k : 0} className={pop.n === n ? "pop" : undefined}>
               <StarIcon size={44} />
             </span>
@@ -143,8 +187,8 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
       <p className={`star-label${shown ? " has" : ""}`} aria-live="polite">
         {shown ? t.ratingLabels[shown - 1] : t.tapToRate}
       </p>
-      <p className={`saved-note${rating && savedFor === rating ? " on" : ""}`} role="status">
-        {rating > 0 && savedFor === rating && <><CheckIcon size={14} /> {t.ratingSaved}</>}
+      <p className={`saved-note${noteText ? " on" : ""}${saving ? " busy" : ""}`} role="status" aria-live="polite">
+        <span key={saving ? "s" : note?.k ?? 0} className={noteText && !saving ? "flash" : undefined}>{noteText}</span>
       </p>
 
       {/* Politica Google: același buton, același loc, aceeași formulare pentru orice notă (1–5★).
@@ -159,6 +203,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
         <div key="high" className="panel reveal">
           <h2>{t.thanks}</h2>
           <p className="muted">{t.gladYouLiked(!!googleUrl)}</p>
+          {msgSent.current && <p className="muted hint">{t.msgKept}</p>}
         </div>
       )}
 
@@ -203,6 +248,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
           <AnimatedCheck />
           <h2>{t.sentTitle}</h2>
           <p className="muted">{t.sentText}</p>
+          <button type="button" className="link-btn" onClick={changeRating}>{t.changeRating}</button>
         </div>
       )}
 

@@ -23,7 +23,7 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 | `app/api/dev-login/` | Auto sign-in, **dev only** (`DEV_EMAIL` / `DEV_PASSWORD` in `.env.local`) |
 | `middleware.ts` | Protects `/dashboard/:path*` |
 | `components/BusinessLogo.tsx` | The only way to render a business logo (+ initials fallback) |
-| `components/ThemeToggle.tsx` | Light/dark toggle (next to EN/RO in `.top` and `SiteNav`; hidden on `/r/*`). Saved in `localStorage.theme`, applied pre-paint by the inline script in `layout.tsx` |
+| `components/ThemeToggle.tsx` | Light/dark toggle (next to EN/RO in `.top` and `SiteNav`, on every page including `/r/[slug]`). Saved in `localStorage.theme`, applied pre-paint by the inline script in `layout.tsx` |
 | `components/icons.tsx` | Inline SVG icons (stars, check, etc.) |
 | `lib/i18n.tsx` | EN/RO dictionaries, `I18nProvider`, `useI18n()`, `LangToggle` |
 | `lib/supabase/{client,server}.ts` | Browser / server Supabase clients |
@@ -49,14 +49,14 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 
 ## Current status
 Implemented (see `ROADMAP.md`, Phase 1):
-- Public review flow: SVG stars, equal Google review button for all ratings, "Rating saved ✓", separate 1–2★ / 3★ / 4–5★ copy, phone privacy hint, busy Send button, localized errors only (codes go to the console), honeypot, 45 s cooldown, thank-you state
+- Public review flow: SVG stars, equal Google review button for all ratings, "Rating saved ✓" / "Rating updated to n★ ✓" (stars stay editable; one row per visit via `p_id`, kept in `sessionStorage` per slug; taps queued), locked stars + "Change rating" after sending 1–3★ feedback, separate 1–2★ / 3★ / 4–5★ copy, phone privacy hint, busy Send button, localized errors only (codes go to the console), honeypot, 45 s cooldown, thank-you state
 - Google review link: locked read-only view by default, explicit edit mode, hard `https://` validation + soft warning for non-Google or generic Maps links
 - Dashboard: KPIs (total + average from `business_stats`, fallback to loaded rows), missing-Google-link warning, guarded "Create business" form, Unread/Resolved/All tabs (disjoint: unread + resolved + no-message = all; silent ratings render as compact one-line rows under All; breakdown line and "showing latest 200 of N" note), resolve animation
 - Impact & statistics (collapsed by default, below KPIs): 7d/30d/all-time switcher, funnel bars (scans → ratings → Google clicks + private feedback), 5★→1★ distribution, 14-day scans/ratings trend, rule-based EN/RO insight. Data from RPC `business_stats` (migration 005, SECURITY DEFINER with explicit owner check, `authenticated` only); without 005 it falls back to all-time counts + loaded feedback
 - Link & QR: copy link, copy invite message, QR PNG download, printable card (A5 / A4 / 2× A5 with cut guide; 3 styles; neutral headline presets; QR viewfinder corners outside the quiet zone)
 - WhatsApp reply drawer with rating-aware EN/RO templates
 - Logo upload/replace/remove; EN/RO toggle everywhere
-- Light/dark toggle (follows OS until the user picks; not shown on `/r/[slug]`; print card stays paper-white)
+- Light/dark toggle on every page (follows OS until the user picks; print card stays paper-white)
 - Public site: landing `/` (hero + illustrative CSS preview, how it works, features, roadmap badged "Coming soon", trust strip, footer) and starter `/privacy` + `/terms`, all EN/RO and public (middleware only guards `/dashboard`). Pages with a `.site` root hide the app's `.top` bar and use full width (CSS `:has`). Brand/contact placeholders in `lib/site-config.ts` still to be replaced; legal text still to be reviewed
 
 SQL to confirm as run in Supabase (user ticks these; all four confirmed 2026-12-17; 005 verified working on `/dashboard` with the SECURITY DEFINER version):

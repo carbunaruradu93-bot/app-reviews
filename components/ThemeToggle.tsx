@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 
 type Theme = "light" | "dark";
@@ -28,7 +27,6 @@ const SunIcon = () => (
 // deci primul render e identic pe server și client, fără „flash” de iconiță greșită.
 export default function ThemeToggle() {
   const { t } = useI18n();
-  const pathname = usePathname();
   const [theme, setTheme] = useState<Theme | null>(null); // doar pentru `title`, după montare
 
   useEffect(() => {
@@ -38,9 +36,6 @@ export default function ThemeToggle() {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-
-  // Pagina clientului (/r/...) rămâne fără distrageri
-  if (pathname?.startsWith("/r/")) return null;
 
   function toggle() {
     const next: Theme = effectiveTheme() === "dark" ? "light" : "dark";
