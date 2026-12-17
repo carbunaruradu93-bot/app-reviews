@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
 import { renderFeedbackAlert, type AlertLang } from "@/lib/email/feedbackAlert";
 
 // Webhook Supabase (Database → Webhooks) pe tabelul `feedback`, la INSERT și UPDATE.
@@ -44,7 +44,10 @@ function secretOk(given: string | null): boolean {
 }
 
 const ignored = (reason: string) => NextResponse.json({ ok: true, skipped: reason });
-const failed = (reason: string) => NextResponse.json({ ok: false, error: reason }, { status: 500 });
+// Detaliile ajung doar la apelantul autentificat (webhookul Supabase, vizibile în net._http_response)
+// și în logurile Vercel; niciodată valori de chei sau date ale clienților.
+const failed = (reason: string, detail?: Record<string, unknown>) =>
+  NextResponse.json({ ok: false, error: reason, ...detail }, { status: 500 });
 const clean = (s: string | null | undefined) => (s ?? "").trim();
 
 export async function POST(req: NextRequest) {
@@ -79,16 +82,32 @@ async function handle(req: NextRequest) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) { console.error("notify: RESEND_API_KEY missing"); return failed("config"); }
 
+  // Cheia trebuie să fie `sb_secret_…` sau JWT-ul vechi `service_role`; cea publishable/anon nu trece de RLS
+  const keyKind = adminKeyKind();
+  if (keyKind !== "sb_secret" && keyKind !== "jwt_service_role") {
+    console.error("notify: SUPABASE_SERVICE_ROLE_KEY is not a secret/service_role key", keyKind);
+    return failed("config", { key_kind: keyKind });
+  }
   let sb;
-  try { sb = supabaseAdmin(); } catch (e) { console.error("notify: supabase admin env missing", e); return failed("config"); }
+  try { sb = supabaseAdmin(); } catch (e) { console.error("notify: supabase admin env missing", e); return failed("config", { key_kind: keyKind }); }
 
+  // select("*"): nu depinde de coloane anume (default_lang vine din migrarea 007; dacă lipsește, RO)
   const { data: biz, error: bizErr } = await sb
-    .from("businesses").select("name, owner_id, default_lang").eq("id", rec.business_id).maybeSingle();
-  if (bizErr) { console.error("notify: business lookup failed", bizErr.code, bizErr.message); return failed("business_lookup"); }
+    .from("businesses").select("*").eq("id", rec.business_id).maybeSingle();
+  if (bizErr) {
+    const detail = { code: bizErr.code, message: bizErr.message, hint: bizErr.hint, key_kind: keyKind };
+    console.error("notify: business lookup failed", detail);
+    return failed("business_lookup", detail);
+  }
   if (!biz) return ignored("business_not_found");
+  if (!biz.owner_id || typeof biz.name !== "string") return failed("business_incomplete", { key_kind: keyKind });
 
   const { data: owner, error: ownerErr } = await sb.auth.admin.getUserById(biz.owner_id);
-  if (ownerErr) { console.error("notify: owner lookup failed", ownerErr.status, ownerErr.message); return failed("owner_lookup"); }
+  if (ownerErr) {
+    const detail = { status: ownerErr.status, code: ownerErr.code, message: ownerErr.message, key_kind: keyKind };
+    console.error("notify: owner lookup failed", detail);
+    return failed("owner_lookup", detail);
+  }
   const to = owner.user?.email;
   if (!to) return ignored("owner_without_email");
 
@@ -118,8 +137,9 @@ async function handle(req: NextRequest) {
       }),
     });
     if (!res.ok) {
-      console.error("notify: resend error", res.status, (await res.text()).slice(0, 500));
-      return failed("send");
+      const body = (await res.text()).slice(0, 500);
+      console.error("notify: resend error", res.status, body);
+      return failed("send", { status: res.status, resend: body });
     }
     const sent = (await res.json().catch(() => ({}))) as { id?: string };
     return NextResponse.json({ ok: true, sent: sent.id ?? true });
