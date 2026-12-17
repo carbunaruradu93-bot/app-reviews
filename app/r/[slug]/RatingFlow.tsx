@@ -134,6 +134,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
 
   function pick(n: number) {
     if (sent) return; // după trimitere stelele sunt blocate până la „Modifică nota”
+    setHover(0); // stelele și eticheta arată imediat nota aleasă (și pe touch)
     setRating(n);
     setPop((p) => ({ n, k: p.k + 1 }));
     const tap = ++seq.current;
@@ -173,11 +174,14 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
       <p className="muted">{t.tenSeconds}</p>
 
       <div ref={starsRef} className={`stars${rating ? " picked" : ""}${sent ? " locked" : ""}`} role="radiogroup"
-        aria-label={t.ratingGroup} aria-disabled={sent || undefined} onMouseLeave={() => setHover(0)}>
+        aria-label={t.ratingGroup} aria-disabled={sent || undefined} onPointerLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={n === rating} aria-label={t.stars(n)}
             className={`star${n <= shown ? " on" : ""}`} style={{ "--i": n - 1 } as React.CSSProperties}
-            disabled={sent} onMouseEnter={() => !sent && setHover(n)} onClick={() => pick(n)}>
+            disabled={sent} onClick={() => pick(n)}
+            // Previzualizarea la hover doar pentru mouse: pe touch, „mouseenter” se declanșează la atingere
+            // fără „mouseleave”, iar stelele și eticheta ar rămâne blocate pe nota veche.
+            onPointerEnter={(e) => { if (e.pointerType === "mouse" && !sent) setHover(n); }}>
             <span key={pop.n === n ? pop.k : 0} className={pop.n === n ? "pop" : undefined}>
               <StarIcon size={44} />
             </span>

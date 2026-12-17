@@ -142,7 +142,8 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .stars{display:flex;justify-content:center;gap:2px;margin:18px 0 4px}
 .star{background:none;border:0;padding:4px;cursor:pointer;border-radius:12px;line-height:0;color:var(--star-off)}
 .star > span{display:inline-block;transition:transform .18s var(--ease)}
-.star:hover > span{transform:scale(1.14)}
+/* Mărirea la hover doar pe dispozitive cu mouse; pe touch, :hover rămâne „lipit” după atingere */
+@media (hover:hover) and (pointer:fine){.star:hover > span{transform:scale(1.14)}}
 .star svg path{fill:currentColor;stroke:currentColor;transition:fill .2s,stroke .2s}
 .star.on{color:var(--star)}
 /* Cascadă de umplere: fiecare stea se aprinde cu o mică întârziere după cea dinainte */
