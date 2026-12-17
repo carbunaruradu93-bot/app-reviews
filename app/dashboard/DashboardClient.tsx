@@ -7,11 +7,12 @@ import Link from "next/link";
 import { CheckIcon, CopyIcon, DownloadIcon, MessageIcon, PhoneIcon, PrinterIcon, StarIcon, StarsRow } from "@/components/icons";
 import LogoEditor from "./LogoEditor";
 import WhatsAppReply from "./WhatsAppReply";
+import ImpactStats from "./ImpactStats";
+import type { Stats } from "./stats";
 
 type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null };
 type Item = { id: string; rating: number; message: string | null; contact: string | null; status: string; created_at: string };
 type Tab = "unread" | "resolved" | "all";
-export type Funnel = { scans: number; ratings: number; googleClicks: number };
 
 const LEAVE_MS = 320; // durata animației de colaps (aceeași ca în globals.css)
 const FLASH_MS = 1800; // cât stă afișat „Copiat ✓” / „Salvat ✓”
@@ -26,9 +27,6 @@ const fmtDate = (d: string, locale: string) =>
 const isUnread = (i: Item) => !!i.message && i.status === "new";
 const tone = (r: number) => (r >= 4 ? "good" : r === 3 ? "mid" : "bad");
 const avgTone = (a: number) => (a >= 4 ? "good" : a >= 3 ? "mid" : "bad");
-// Procent sigur: „–” fără scanări; plafonat la 100% (feedback mai vechi decât urmărirea
-// scanărilor, sau note date fără scanare înregistrată, ar da altfel peste 100%)
-const pct = (part: number, whole: number) => (whole > 0 ? `${Math.min(100, Math.round((part / whole) * 100))}%` : "–");
 
 // Stare temporară (ex. „Copiat ✓”) care revine singură după FLASH_MS
 function useFlash() {
@@ -43,7 +41,7 @@ function useFlash() {
   return [on, flash] as const;
 }
 
-export default function DashboardClient({ business, initialItems, origin, funnel }: { business: Biz | null; initialItems: Item[]; origin: string; funnel: Funnel | null }) {
+export default function DashboardClient({ business, initialItems, origin, stats }: { business: Biz | null; initialItems: Item[]; origin: string; stats: Stats | null }) {
   const { t } = useI18n();
   const sb = supabaseBrowser();
   const [biz, setBiz] = useState(business);
@@ -77,7 +75,7 @@ export default function DashboardClient({ business, initialItems, origin, funnel
     const { error } = await sb.from("businesses").update({ google_review_url: link.trim() || null }).eq("id", biz.id);
     setSaving(false);
     setErr(error ? error.message : "");
-    if (!error) flashSaved();
+    if (!error) { flashSaved(); setBiz({ ...biz, google_review_url: link.trim() || null }); }
   }
 
   async function copyText(text: string) {
@@ -166,24 +164,7 @@ export default function DashboardClient({ business, initialItems, origin, funnel
         </div>
       </div>
 
-      {funnel && (
-        <div className="card funnel">
-          <div className="funnel-head">
-            <h2>{t.funnelTitle}</h2>
-            <span className="funnel-conv">
-              <span className="muted">{t.funnelConv}</span> <strong>{pct(funnel.googleClicks, funnel.scans)}</strong>
-            </span>
-          </div>
-          <ol className="funnel-steps">
-            <li><span className="kpi-label">{t.funnelScans}</span><span className="funnel-value">{funnel.scans}</span></li>
-            <li><span className="kpi-label">{t.funnelRatings}</span><span className="funnel-value">{funnel.ratings}</span>
-              <span className="funnel-rate">{t.funnelOfScans(pct(funnel.ratings, funnel.scans))}</span></li>
-            <li><span className="kpi-label">{t.funnelGoogle}</span><span className="funnel-value">{funnel.googleClicks}</span>
-              <span className="funnel-rate">{t.funnelOfScans(pct(funnel.googleClicks, funnel.scans))}</span></li>
-          </ol>
-          <p className="muted hint">{t.funnelHint}</p>
-        </div>
-      )}
+      {stats && <ImpactStats stats={stats} hasGoogleLink={!!biz.google_review_url} />}
 
       <div className="card">
         <h2>{t.linkAndQr}</h2>

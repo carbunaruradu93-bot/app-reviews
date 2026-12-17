@@ -67,14 +67,51 @@ const en = {
   phoneInvalid: "Please enter a valid phone number (9–15 digits).",
   charsLeft: (n: number) =>
     `${new Intl.NumberFormat("en-GB").format(n)} ${n === 1 ? "character" : "characters"} remaining`,
-  // funnel
+  // impact & statistics
+  impactTitle: "Impact & statistics",
+  impactTeaser: (scans: number, pct: string) => `${scans} ${scans === 1 ? "scan" : "scans"} · ${pct} → Google`,
+  impactTeaserRatings: (n: number) => `${n} ${n === 1 ? "rating" : "ratings"}`,
+  impactNoActivity: "No activity yet",
+  rangeLabel: "Timeframe",
+  range7: "7 days",
+  range30: "30 days",
+  rangeAll: "All time",
+  rangeNeedsMigration: "Showing all-time totals. 7- and 30-day views and daily scans appear once the latest database update (migration 005) has been run.",
   funnelTitle: "Review funnel",
-  funnelScans: "Scans",
-  funnelRatings: "Ratings",
-  funnelGoogle: "Google clicks",
+  funnelScans: "QR / page scans",
+  funnelRatings: "Ratings submitted",
+  funnelGoogle: "Google review clicks",
+  funnelPrivate: "Private feedback received",
+  funnelBaseline: "baseline",
   funnelOfScans: (pct: string) => `${pct} of scans`,
-  funnelConv: "Scans → Google",
-  funnelHint: "A scan is counted once per visit. Ratings include all feedback received.",
+  funnelOfRatings: (pct: string) => `${pct} of ratings`,
+  funnelPrivateHint: "Written messages from 1–3★ ratings, sent only to you",
+  funnelNoTracking: "Scan tracking isn't set up yet (migration 004), so scans and Google clicks can't be shown.",
+  funnelHint: "A scan is counted once per visit. Percentages are capped at 100% (ratings from before scan tracking started can otherwise push them higher).",
+  ratingsNoteLabel: "Why can ratings be higher than messages?",
+  ratingsNote: "Every star rating is counted, including ratings left without a written message, so this number can be higher than the number of messages in your feedback list.",
+  distTitle: "Rating distribution",
+  distRow: (stars: number, count: number, pct: string) => `${stars} ${stars === 1 ? "star" : "stars"}: ${count} (${pct})`,
+  distEmpty: "No ratings in this period yet.",
+  trendTitle: "Last 14 days",
+  trendScans: "Scans",
+  trendRatings: "Ratings",
+  trendTip: (date: string, scans: number | null, ratings: number) =>
+    `${date}: ${scans === null ? "" : `${scans} ${scans === 1 ? "scan" : "scans"} · `}${ratings} ${ratings === 1 ? "rating" : "ratings"}`,
+  trendEmpty: "No activity in the last 14 days.",
+  trendRatingsOnly: "Daily scans appear after migration 005; showing ratings only.",
+  insightNoScans: "No scans yet. Share your review link or print the QR card and place it where customers can easily see it.",
+  insightNoRatings: (scans: number) =>
+    `${scans} ${scans === 1 ? "person" : "people"} opened your page, but nobody rated yet. Try placing the QR card in a more visible spot, like the counter or on tables.`,
+  insightGoogle: (ofScans: string, ofRatings: string) =>
+    `${ofScans} of scans (${ofRatings} of ratings) clicked through to your Google review page, so the app is actively bringing you public reviews.`,
+  insightGoogleNoScans: (ofRatings: string) =>
+    `${ofRatings} of ratings clicked through to your Google review page, so the app is actively bringing you public reviews.`,
+  insightPrivate: (n: number) =>
+    `${n} customer ${n === 1 ? "concern was" : "concerns were"} shared with you privately, so you can follow up directly and make things right.`,
+  insightNoGoogleLink: "Ratings are coming in. Add your Google review link below so happy customers can also post a review on Google.",
+  insightNoClicks: (n: number) =>
+    `${n} ${n === 1 ? "rating" : "ratings"} collected, no Google clicks yet. Customers who rate 4–5★ are invited to post on Google; keep sharing your QR card.`,
   // share
   copyInvite: "Copy invite message",
   inviteMsg: (name: string, url: string) =>
@@ -127,6 +164,12 @@ const en = {
 };
 
 type Dict = typeof en;
+
+// Româna cere „de” după numerele ale căror ultime două cifre sunt 00 sau 20–99 (ex. „20 de scanări”)
+const roCount = (n: number, one: string, many: string) => {
+  const r = n % 100;
+  return n === 1 ? `1 ${one}` : `${n} ${n !== 0 && (r === 0 || r >= 20) ? "de " : ""}${many}`;
+};
 
 const ro: Dict = {
   langToggle: "Schimbă limba",
@@ -191,13 +234,50 @@ const ro: Dict = {
     const noun = n === 1 ? "caracter rămas" : `${n !== 0 && (r === 0 || r >= 20) ? "de " : ""}caractere rămase`;
     return `${new Intl.NumberFormat("ro-RO").format(n)} ${noun}`;
   },
+  impactTitle: "Impact și statistici",
+  impactTeaser: (scans, pct) => `${roCount(scans, "scanare", "scanări")} · ${pct} → Google`,
+  impactTeaserRatings: (n) => roCount(n, "notă", "note"),
+  impactNoActivity: "Nicio activitate încă",
+  rangeLabel: "Perioadă",
+  range7: "7 zile",
+  range30: "30 zile",
+  rangeAll: "Tot timpul",
+  rangeNeedsMigration: "Se afișează totalurile din tot timpul. Perioadele de 7 și 30 de zile și scanările pe zile apar după ce rulezi ultima actualizare a bazei de date (migrarea 005).",
   funnelTitle: "Pâlnia recenziilor",
-  funnelScans: "Scanări",
-  funnelRatings: "Note",
-  funnelGoogle: "Click-uri Google",
+  funnelScans: "Scanări QR / pagină",
+  funnelRatings: "Note trimise",
+  funnelGoogle: "Click-uri spre recenzia Google",
+  funnelPrivate: "Feedback privat primit",
+  funnelBaseline: "punct de plecare",
   funnelOfScans: (pct) => `${pct} din scanări`,
-  funnelConv: "Scanări → Google",
-  funnelHint: "O scanare se numără o singură dată pe vizită. Notele includ tot feedbackul primit.",
+  funnelOfRatings: (pct) => `${pct} din note`,
+  funnelPrivateHint: "Mesaje scrise la note de 1–3★, trimise doar ție",
+  funnelNoTracking: "Urmărirea scanărilor nu e activată încă (migrarea 004), așa că scanările și click-urile Google nu pot fi afișate.",
+  funnelHint: "O scanare se numără o singură dată pe vizită. Procentele sunt plafonate la 100% (notele de dinainte de urmărirea scanărilor le-ar putea urca mai sus).",
+  ratingsNoteLabel: "De ce pot fi mai multe note decât mesaje?",
+  ratingsNote: "Se numără fiecare notă, inclusiv cele lăsate fără mesaj scris, așa că numărul poate fi mai mare decât numărul de mesaje din lista de feedback.",
+  distTitle: "Distribuția notelor",
+  distRow: (stars, count, pct) => `${roCount(stars, "stea", "stele")}: ${count} (${pct})`,
+  distEmpty: "Nicio notă în această perioadă încă.",
+  trendTitle: "Ultimele 14 zile",
+  trendScans: "Scanări",
+  trendRatings: "Note",
+  trendTip: (date, scans, ratings) =>
+    `${date}: ${scans === null ? "" : `${roCount(scans, "scanare", "scanări")} · `}${roCount(ratings, "notă", "note")}`,
+  trendEmpty: "Nicio activitate în ultimele 14 zile.",
+  trendRatingsOnly: "Scanările pe zile apar după migrarea 005; se afișează doar notele.",
+  insightNoScans: "Nicio scanare încă. Trimite linkul de recenzie sau printează cardul QR și pune-l unde clienții îl văd ușor.",
+  insightNoRatings: (scans) =>
+    `${roCount(scans, "persoană a deschis", "persoane au deschis")} pagina, dar nimeni nu a dat încă o notă. Încearcă să pui cardul QR într-un loc mai vizibil, de exemplu la casă sau pe mese.`,
+  insightGoogle: (ofScans, ofRatings) =>
+    `${ofScans} din scanări (${ofRatings} din note) au ajuns pe pagina ta de recenzii Google, deci aplicația îți aduce activ recenzii publice.`,
+  insightGoogleNoScans: (ofRatings) =>
+    `${ofRatings} din note au ajuns pe pagina ta de recenzii Google, deci aplicația îți aduce activ recenzii publice.`,
+  insightPrivate: (n) =>
+    `${n === 1 ? "O nemulțumire a fost trimisă" : `${roCount(n, "", "nemulțumiri au fost trimise")}`} direct ție, în privat, ca să poți reveni la client și să rezolvi situația.`,
+  insightNoGoogleLink: "Notele încep să vină. Adaugă mai jos linkul de recenzie Google, ca și clienții mulțumiți să poată lăsa o recenzie pe Google.",
+  insightNoClicks: (n) =>
+    `${n === 1 ? "O notă primită" : `${roCount(n, "", "note primite")}`}, fără click-uri Google încă. Clienții care dau 4–5★ sunt invitați să scrie pe Google; continuă să distribui cardul QR.`,
   copyInvite: "Copiază mesajul de invitație",
   inviteMsg: (name, url) =>
     `Bună! Mulțumim că ne-ai vizitat la ${name}. Ne-ar plăcea să aflăm cum a fost, durează doar 10 secunde: ${url}`,

@@ -301,25 +301,119 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .btn-text:disabled{opacity:.5;cursor:not-allowed}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
-/* ---------- Funnel ---------- */
-.funnel-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.funnel-head h2{margin:0}
-.funnel-conv{font-size:.9rem}
-.funnel-conv strong{color:var(--green);font-size:1.05rem;margin-left:4px;font-variant-numeric:tabular-nums}
-.funnel-steps{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.funnel-steps li{
-  position:relative;display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px 14px;
-  background:var(--bg);border:1px solid var(--line);border-radius:12px;
+/* ---------- Impact și statistici (secțiune pliabilă) ---------- */
+.impact{padding:0}
+.impact-h{margin:0;font-size:1.15rem}
+.impact-toggle{
+  width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;
+  padding:18px 22px;background:none;border:0;border-radius:var(--radius);color:var(--ink);
+  font:inherit;font-weight:700;letter-spacing:-.005em;text-align:left;cursor:pointer;transition:background-color .2s;
 }
-/* Săgeată discretă între pași */
-.funnel-steps li+li::before{
-  content:"";position:absolute;left:-9px;top:50%;width:8px;height:8px;margin-top:-4px;
-  border-top:2px solid var(--line-strong);border-right:2px solid var(--line-strong);transform:rotate(45deg);
+.impact-toggle:hover{background:color-mix(in srgb,var(--green-50) 55%,transparent)}
+.impact-toggle:focus-visible{outline-offset:-3px}
+.impact-title{min-width:0;overflow-wrap:anywhere}
+.impact-teaser{
+  justify-self:end;padding:4px 10px;border-radius:999px;background:var(--green-50);color:var(--green-600);
+  font:600 .8rem/1.3 var(--font);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0;
+  transition:opacity .25s;
 }
-.funnel-value{font-size:1.5rem;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums}
-.funnel-rate{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
-.funnel .hint{margin-top:10px}
-@media (max-width:520px){.funnel-steps li{padding:10px}.funnel-value{font-size:1.25rem}}
+.impact-teaser.none{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.impact-chev{color:var(--muted);transition:transform .28s var(--ease),color .2s}
+.impact-toggle:hover .impact-chev{color:var(--ink)}
+.impact.open .impact-chev{transform:rotate(180deg)}
+.impact.open .impact-teaser{opacity:.75}
+/* Deschidere lină: rândul grilei trece de la 0fr la 1fr */
+.impact-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s var(--ease),opacity .28s var(--ease)}
+.impact.open .impact-body{grid-template-rows:1fr;opacity:1}
+.impact-clip{overflow:hidden;min-height:0}
+.impact-inner{padding:2px 22px 22px;border-top:1px solid transparent;min-width:0}
+.impact.open .impact-inner{border-top-color:var(--line);padding-top:16px}
+.impact h3{font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 10px}
+.impact-bar{display:flex;justify-content:flex-start}
+.impact-note{margin:10px 0 0}
+.seg button{padding:7px 12px}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+.seg button:disabled:hover{color:var(--muted)}
+@media (max-width:520px){
+  .impact-toggle{grid-template-columns:minmax(0,1fr) auto;row-gap:8px;padding:16px}
+  .impact-teaser{grid-row:2;grid-column:1;justify-self:start}
+  .impact-chev{grid-row:1;grid-column:2}
+  .impact-inner{padding-left:16px;padding-right:16px}
+  .seg{display:flex;width:100%}
+  .seg button{flex:1;justify-content:center}
+}
+
+/* Bare orizontale (pâlnie + distribuție) */
+.track{display:block;height:8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);overflow:hidden;min-width:0}
+.track > span{display:block;height:100%;border-radius:inherit;background:var(--green);transition:width .45s var(--ease)}
+.hbars{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.hbar{display:flex;flex-direction:column;gap:5px;min-width:0}
+.hbar-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.hbar-label{font-weight:600;font-size:.92rem;min-width:0;overflow-wrap:anywhere;display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.hbar-value{font-size:1.15rem;font-weight:750;font-variant-numeric:tabular-nums;flex:none}
+.hbar-rate{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.hbar.private .track > span{background:var(--warn)}
+
+/* Notă „de ce note > mesaje” */
+.note-wrap{position:relative;display:inline-flex}
+.note-btn{
+  display:inline-grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:50%;
+  background:none;color:var(--muted);cursor:pointer;transition:color .2s,background-color .2s;
+}
+.note-btn:hover,.note-btn[aria-expanded=true]{color:var(--green-600);background:var(--green-50)}
+.note-pop{
+  position:absolute;z-index:5;top:calc(100% + 6px);left:-60px;width:min(260px,calc(100vw - 72px));
+  padding:9px 11px;border-radius:10px;background:var(--ink);color:var(--card);
+  font:500 .8rem/1.4 var(--font);text-transform:none;letter-spacing:0;box-shadow:var(--shadow);
+  opacity:0;visibility:hidden;transform:translateY(-3px);transition:opacity .18s,transform .18s var(--ease),visibility .18s;
+}
+.note-pop.show{opacity:1;visibility:visible;transform:none}
+@media (hover:hover){.note-btn:hover + .note-pop{opacity:1;visibility:visible;transform:none}}
+.impact-clip:has(.note-pop.show),.impact.open .impact-clip:has(.note-btn:hover){overflow:visible}
+
+.impact-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+@media (max-width:620px){.impact-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Distribuția notelor */
+.dist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.dist li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;min-width:0}
+.dist-star{display:inline-flex;align-items:center;gap:2px;font-weight:700;font-size:.85rem;font-variant-numeric:tabular-nums}
+.dist-star svg path{fill:var(--star);stroke:var(--star)}
+.dist .track{height:6px}
+.dist .good .track > span{background:var(--good)}
+.dist .mid .track > span{background:var(--warn)}
+.dist .bad .track > span{background:var(--bad)}
+.dist-num{display:inline-flex;gap:6px;justify-content:flex-end;min-width:64px;font-weight:650;font-size:.85rem;font-variant-numeric:tabular-nums}
+.dist-num .muted{font-weight:500;min-width:34px;text-align:right}
+
+/* Trend pe zile: bare verticale CSS */
+.trend{display:flex;align-items:flex-end;gap:3px;height:96px;padding-bottom:2px;border-bottom:1px solid var(--line)}
+.trend-col{
+  position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;gap:1px;
+  border-radius:4px;cursor:default;outline-offset:1px;transition:background-color .15s;
+}
+.trend-col:hover,.trend-col:focus-visible{background:var(--bg)}
+.tb{display:block;flex:1;max-width:9px;border-radius:3px 3px 0 0;transition:height .45s var(--ease)}
+.tb.scans,.trend-legend i.scans{background:color-mix(in srgb,var(--green) 32%,var(--card))}
+.tb.ratings,.trend-legend i.ratings{background:var(--green)}
+.trend-tip{
+  position:absolute;z-index:5;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;
+  padding:5px 8px;border-radius:8px;background:var(--ink);color:var(--card);font:600 .75rem/1.3 var(--font);
+  box-shadow:var(--shadow);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,visibility .15s;
+}
+.trend-col.left .trend-tip{left:0;transform:none}
+.trend-col.right .trend-tip{left:auto;right:0;transform:none}
+.trend-col:hover .trend-tip,.trend-col:focus-visible .trend-tip{opacity:1;visibility:visible}
+.trend-legend{display:flex;gap:14px;margin-top:8px;font-size:.78rem;color:var(--muted)}
+.trend-legend span{display:inline-flex;align-items:center;gap:6px}
+.trend-legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
+/* Spațiu deasupra barelor ca tooltipul să nu fie tăiat de card */
+.impact .trend{margin-top:34px}
+
+.impact-insight{
+  margin:20px 0 0;padding:12px 14px;border-radius:12px;background:var(--green-50);color:var(--ink);
+  font-size:.93rem;line-height:1.5;overflow-wrap:anywhere;border-left:3px solid var(--green);
+}
 
 /* ---------- Distribuire: acțiuni ---------- */
 .share-actions{display:flex;flex-wrap:wrap;gap:8px}

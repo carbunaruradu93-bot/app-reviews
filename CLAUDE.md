@@ -13,7 +13,7 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 | Path | What |
 |---|---|
 | `app/r/[slug]/` | Public review page. `page.tsx` calls RPC `public_business`; `RatingFlow.tsx` = stars, feedback form, Google CTA, thank-you state, funnel tracking, honeypot, cooldown |
-| `app/dashboard/` | Owner dashboard (first business of the user). `DashboardClient.tsx` = KPIs, funnel card, link/QR/invite, feedback list + tabs; `LogoEditor.tsx` = logo dialog; `WhatsAppReply.tsx` = reply drawer (has `actions` slot for Phase 2 AI) |
+| `app/dashboard/` | Owner dashboard (first business of the user). `DashboardClient.tsx` = KPIs, link/QR/invite, feedback list + tabs; `ImpactStats.tsx` = collapsible Impact & statistics section (funnel bars, star distribution, 14-day trend, rule-based insight); `stats.ts` = its shared types/helpers (server-safe); `LogoEditor.tsx` = logo dialog; `WhatsAppReply.tsx` = reply drawer (has `actions` slot for Phase 2 AI) |
 | `app/dashboard/print/` | Owner-only printable A5/A4 QR card (`@media print`) |
 | `app/login/`, `app/page.tsx`, `app/not-found.tsx` | Generic pages: never show a business logo here |
 | `app/api/dev-login/` | Auto sign-in, **dev only** (`DEV_EMAIL` / `DEV_PASSWORD` in `.env.local`) |
@@ -25,7 +25,7 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 | `lib/track.ts`, `lib/phone.ts`, `lib/origin.ts` | Funnel events (keepalive), wa.me number normalization, request origin |
 
 ## Database & Supabase rules
-- **Source of truth**: `supabase/schema.sql` (base tables, RLS, `public_business`, `submit_feedback`; safe to re-run) plus numbered files in `supabase/migrations/` (003 logos/storage, 004 funnel). New DB changes go in a **new numbered migration**; keep `schema.sql` re-runnable where it touches the same objects.
+- **Source of truth**: `supabase/schema.sql` (base tables, RLS, `public_business`, `submit_feedback`; safe to re-run) plus numbered files in `supabase/migrations/` (003 logos/storage, 004 funnel, 005 `business_stats` RPC). New DB changes go in a **new numbered migration**; keep `schema.sql` re-runnable where it touches the same objects.
 - **Claude cannot reach Supabase.** Always give the user the exact SQL to paste into the Supabase SQL Editor and say it must be run manually. Never assume it was executed; ask the user to confirm.
 - **Changing a function's return type** (or arguments): `DROP FUNCTION IF EXISTS name(argtypes);` before `CREATE FUNCTION`, otherwise Postgres error `42P13`.
 - In storage policies, qualify `objects.name` (unqualified `name` can resolve to `businesses.name` inside subqueries).
@@ -43,15 +43,17 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 ## Current status
 Implemented (see `ROADMAP.md`, Phase 1):
 - Public review flow: SVG stars, low/high rating paths, honeypot, 45 s cooldown, thank-you state
-- Dashboard: KPIs, review funnel (scans → ratings → Google clicks), Unread/Resolved/All tabs, resolve animation
+- Dashboard: KPIs, Unread/Resolved/All tabs, resolve animation
+- Impact & statistics (collapsed by default, below KPIs): 7d/30d/all-time switcher, funnel bars (scans → ratings → Google clicks + private feedback), 5★→1★ distribution, 14-day scans/ratings trend, rule-based EN/RO insight. Data from RPC `business_stats` (migration 005, SECURITY INVOKER, RLS-scoped); without 005 it falls back to all-time counts + loaded feedback
 - Link & QR: copy link, copy invite message, QR PNG download, printable A5/A4 card
 - WhatsApp reply drawer with rating-aware EN/RO templates
 - Logo upload/replace/remove; EN/RO toggle everywhere
 
-SQL to confirm as run in Supabase (user ticks these; all three confirmed 2026-12-17):
+SQL to confirm as run in Supabase (user ticks these; first three confirmed 2026-12-17):
 - [x] `supabase/schema.sql` (latest version, incl. `submit_feedback` with `p_id` and limits)
 - [x] `supabase/migrations/003_business_logos.sql` (logo column, `public_business` with `logo_url`, bucket + policies)
 - [x] `supabase/migrations/004_funnel_events.sql` (`funnel_events`, `track_event`)
+- [ ] `supabase/migrations/005_business_stats.sql` (`business_stats(uuid)` for Impact & statistics)
 
 ## Workflow
 - Plans for Phase 2 (AI replies, email alerts) and Phase 3 (QR tags, CRM, rate limiting, GBP API): `ROADMAP.md`.

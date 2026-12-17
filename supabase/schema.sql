@@ -133,7 +133,7 @@ revoke all on function public.submit_feedback(text, int, text, text, uuid) from 
 grant execute on function public.public_business(text) to anon, authenticated;
 grant execute on function public.submit_feedback(text, int, text, text, uuid) to anon, authenticated;
 
--- Rulează și migrările din supabase/migrations/ (003 logouri, 004 funnel), în ordine.
+-- Rulează și migrările din supabase/migrations/ (003 logouri, 004 funnel, 005 statistici), în ordine.
 
 -- Supabase reîncarcă imediat lista de funcții (altfel API-ul poate vedea încă versiunea veche)
 notify pgrst, 'reload schema';

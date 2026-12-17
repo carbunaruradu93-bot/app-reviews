@@ -101,3 +101,15 @@ export const MessageIcon = ({ size = 16 }: P) => (
     <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z" /><path d="M8 10h8M8 13h5" />
   </svg>
 );
+
+export const ChevronIcon = ({ size = 18, className }: P) => (
+  <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line} strokeWidth={2.4}>
+    <path d="M6 9l6 6 6-6" />
+  </svg>
+);
+
+export const InfoIcon = ({ size = 14 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+    <circle cx="12" cy="12" r="9.5" /><path d="M12 11v6M12 7.5v.01" />
+  </svg>
+);
