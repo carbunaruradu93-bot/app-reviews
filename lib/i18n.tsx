@@ -1,9 +1,9 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-
-export type Lang = "en" | "ro";
+import { usePathname } from "next/navigation";
+import { DEFAULT_LANG, isLang, type Lang } from "./lang";
+export { DEFAULT_LANG, isLang, langFromAcceptLanguage, type Lang } from "./lang";
 const STORAGE_KEY = "lang";
-export const DEFAULT_LANG: Lang = "en";
 
 const en = {
   langToggle: "Switch language",
@@ -16,6 +16,7 @@ const en = {
   create: "Create",
   kpiTotal: "Total ratings",
   kpiAvg: "Average rating",
+  kpiGoogle30: "Google review clicks (30 days)",
   kpiUnread: "Unread feedback",
   linkAndQr: "Link and QR code",
   googleLink: "Google review link",
@@ -33,6 +34,12 @@ const en = {
   glRemove: "Remove link",
   glConfirmRemove: "Confirm remove?",
   glSavedFlash: "Saved ✓",
+  pageLang: "Customer page language",
+  pageLangAuto: "Automatic (customer's phone language)",
+  pageLangHint: "Customers can still switch between EN and RO on the page.",
+  langSaveError: "Couldn't save the language. Please try again.",
+  showMore: "Show more",
+  showLess: "Show less",
   glHelp: "In your Google Business Profile, choose “Ask for reviews” and copy the link (it looks like g.page/r/…/review).",
   glErrHttps: "The link must start with https:// (not http://).",
   glErrInvalid: "This doesn't look like a valid web address. Paste the full link, starting with https://",
@@ -56,7 +63,7 @@ const en = {
   emptyResolved: "Nothing resolved yet.",
   noMessage: "No message",
   listBreakdown: (u: number, r: number, n: number, all: number): string =>
-    `Unread ${u} + Resolved ${r} + No message ${n} = All ${all}. Ratings without a message (star taps only) appear only under All.`,
+    `${all} ${all === 1 ? "rating" : "ratings"} · unread: ${u} · resolved: ${r} · stars only: ${n} (under All)`,
   showingLatest: (n: number, total: number): string => `Showing the latest ${n} of ${total} ratings.`,
   resolvedBadge: "Resolved",
   callPhone: (n: string) => `Call ${n}`,
@@ -76,10 +83,11 @@ const en = {
   ratingGroup: "Rating from 1 to 5",
   stars: (n: number) => `${n} ${n === 1 ? "star" : "stars"}`,
   tapToRate: "Tap a star to rate",
-  ratingLabels: ["Poor", "Fair", "Okay", "Good", "Loved it!"],
+  ratingLabels: ["Bad", "Not great", "Okay", "Good", "Loved it!"],
   thanks: "Thank you!",
-  gladYouLiked: (hasGoogle: boolean): string =>
-    hasGoogle ? "We're glad you enjoyed it. A Google review helps others find us." : "We're glad you enjoyed it.",
+  gladYouLiked: "We're glad you enjoyed it.",
+  // Aceeași invitație neutră pentru orice notă (fără filtrare de recenzii)
+  googleInvite: "Want to share your experience publicly too? You can leave a Google review.",
   ratingSaved: "Rating saved ✓",
   ratingUpdated: (n: number): string => `Rating updated to ${n}★ ✓`,
   ratingSaving: "Saving…",
@@ -99,55 +107,52 @@ const en = {
   sentTitle: "Thanks for your feedback!",
   sentText: "Your message went straight to the owner. We'll use it to do better.",
   saveError: "We couldn't save your rating. Please try again.",
+  msgRequired: "Write a message to send it.",
   rateLimited: "Lots of ratings are coming in right now. Please try again in a minute.",
   phoneInvalid: "Please enter a valid phone number (9–15 digits).",
   charsLeft: (n: number) =>
     `${new Intl.NumberFormat("en-GB").format(n)} ${n === 1 ? "character" : "characters"} remaining`,
   // impact & statistics
-  impactTitle: "Impact & statistics",
-  impactTeaser: (scans: number, pct: string) => `${scans} ${scans === 1 ? "scan" : "scans"} · ${pct} → Google`,
+  impactTitle: "Results",
+  impactTeaser: (scans: number, pct: string) => `${scans} ${scans === 1 ? "visit" : "visits"} · ${pct} → Google`,
   impactTeaserRatings: (n: number) => `${n} ${n === 1 ? "rating" : "ratings"}`,
   impactNoActivity: "No activity yet",
   rangeLabel: "Timeframe",
   range7: "7 days",
   range30: "30 days",
   rangeAll: "All time",
-  rangeNeedsMigration: "Showing all-time totals. 7- and 30-day views and daily scans appear once the latest database update (migration 005) has been run.",
-  funnelTitle: "Review funnel",
-  funnelScans: "QR / page scans",
-  funnelRatings: "Ratings submitted",
+  funnelTitle: "From scan to review",
+  funnelScans: "Page visits (QR or link)",
+  funnelRatings: "Ratings received",
   funnelGoogle: "Google review clicks",
-  funnelPrivate: "Private feedback received",
-  funnelBaseline: "baseline",
-  funnelOfScans: (pct: string) => `${pct} of scans`,
+  funnelPrivate: "Private messages",
+  funnelOfScans: (pct: string) => `${pct} of visits`,
   funnelOfRatings: (pct: string) => `${pct} of ratings`,
   funnelPrivateHint: "Written messages from 1–3★ ratings, sent only to you",
-  funnelNoTracking: "Scan tracking isn't set up yet (migration 004), so scans and Google clicks can't be shown.",
-  funnelHint: "A scan is counted once per visit. Percentages are capped at 100% (ratings from before scan tracking started can otherwise push them higher).",
+  funnelHint: "Each visit counts once.",
   ratingsNoteLabel: "Why can ratings be higher than messages?",
   ratingsNote: "Every star rating is counted, including ratings left without a written message, so this number can be higher than the number of messages in your feedback list.",
   distTitle: "Rating distribution",
   distRow: (stars: number, count: number, pct: string) => `${stars} ${stars === 1 ? "star" : "stars"}: ${count} (${pct})`,
   distEmpty: "No ratings in this period yet.",
   trendTitle: "Last 14 days",
-  trendScans: "Scans",
+  trendScans: "Visits",
   trendRatings: "Ratings",
   trendTip: (date: string, scans: number | null, ratings: number) =>
-    `${date}: ${scans === null ? "" : `${scans} ${scans === 1 ? "scan" : "scans"} · `}${ratings} ${ratings === 1 ? "rating" : "ratings"}`,
+    `${date}: ${scans === null ? "" : `${scans} ${scans === 1 ? "visit" : "visits"} · `}${ratings} ${ratings === 1 ? "rating" : "ratings"}`,
   trendEmpty: "No activity in the last 14 days.",
-  trendRatingsOnly: "Daily scans appear after migration 005; showing ratings only.",
   insightNoScans: "No scans yet. Share your review link or print the QR card and place it where customers can easily see it.",
   insightNoRatings: (scans: number) =>
     `${scans} ${scans === 1 ? "person" : "people"} opened your page, but nobody rated yet. Try placing the QR card in a more visible spot, like the counter or on tables.`,
   insightGoogle: (ofScans: string, ofRatings: string) =>
-    `${ofScans} of scans (${ofRatings} of ratings) clicked through to your Google review page, so the app is actively sending customers there to leave a review.`,
+    `${ofScans} of visits (${ofRatings} of ratings) went on to your Google review page.`,
   insightGoogleNoScans: (ofRatings: string) =>
-    `${ofRatings} of ratings clicked through to your Google review page, so the app is actively sending customers there to leave a review.`,
+    `${ofRatings} of ratings went on to your Google review page.`,
   insightPrivate: (n: number) =>
     `${n} customer ${n === 1 ? "concern was" : "concerns were"} shared with you privately, so you can follow up directly and make things right.`,
-  insightNoGoogleLink: "Ratings are coming in. Add your Google review link below so happy customers can also post a review on Google.",
+  insightNoGoogleLink: "Ratings are coming in. Add your Google review link below so customers can also leave a review on Google.",
   insightNoClicks: (n: number) =>
-    `${n} ${n === 1 ? "rating" : "ratings"} collected, no Google clicks yet. Customers who rate 4–5★ are invited to post on Google; keep sharing your QR card.`,
+    `${n} ${n === 1 ? "rating" : "ratings"} so far, no Google clicks yet. Every customer sees the Google button; place the card where people wait.`,
   // share
   copyInvite: "Copy invite message",
   inviteMsg: (name: string, url: string) =>
@@ -261,6 +266,7 @@ const en = {
     errEmail: "Enter a valid email address.",
     errPassword: "Enter your password.",
     errShort: "Use at least 8 characters.",
+    errLong: "This password is too long. Use at most 72 characters (emoji and accented letters count as more).",
     errors: {
       invalidCredentials: "Email or password is incorrect.",
       emailNotConfirmed: "Please confirm your email first. Check your inbox for the confirmation link.",
@@ -313,7 +319,7 @@ const en = {
     features: [
       { h: "Branded QR page and print-ready card", p: "Your logo shown in its natural shape, with no forced crop. A crisp black-on-white QR code, ready to print or save as PDF." },
       { h: "Private feedback inbox", p: "Collect written concerns and optional phone numbers, filter by unread or resolved, and follow up quickly." },
-      { h: "Impact and funnel analytics", p: "Scans, ratings, Google clicks, star distribution and a 14-day trend, with 7-day, 30-day and all-time views." },
+      { h: "Results at a glance", p: "Scans, ratings, Google clicks, star distribution and a 14-day trend, with 7-day, 30-day and all-time views." },
       { h: "Quick WhatsApp invites and replies", p: "A copy-ready post-visit invite and an editable reply drawer, with automatic phone number formatting." },
       { h: "Bilingual by default", p: "Switch instantly between English and Romanian, on the customer page and in your dashboard." },
     ],
@@ -402,6 +408,16 @@ const en = {
   // 404
   notFoundTitle: "Page not found",
   notFoundText: "This link doesn't exist or is no longer active.",
+  notFoundHome: "Go to the homepage",
+  // <title> of each page (set after mount; the server always sends English)
+  docTitle: {
+    landing: "Feedback and review management for local businesses",
+    signIn: "Sign in",
+    resetPassword: "Reset password",
+    dashboard: "Dashboard",
+    print: "Print QR card",
+    notFound: "Page not found",
+  },
 };
 
 type Dict = typeof en;
@@ -414,14 +430,15 @@ const roCount = (n: number, one: string, many: string) => {
 
 const ro: Dict = {
   langToggle: "Schimbă limba",
-  themeToDark: "Treceți la modul întunecat",
-  themeToLight: "Treceți la modul luminos",
+  themeToDark: "Treci la modul întunecat",
+  themeToLight: "Treci la modul luminos",
   createFirstBiz: "Creează prima afacere",
   bizName: "Numele afacerii",
   create: "Creează",
   kpiTotal: "Total note",
   kpiAvg: "Nota medie",
-  kpiUnread: "Feedback necitit",
+  kpiGoogle30: "Clicuri spre Google (30 de zile)",
+  kpiUnread: "Mesaje necitite",
   linkAndQr: "Link și cod QR",
   googleLink: "Link recenzie Google",
   googlePlaceholder: "https://g.page/r/.../review",
@@ -438,6 +455,12 @@ const ro: Dict = {
   glRemove: "Șterge linkul",
   glConfirmRemove: "Confirmi ștergerea?",
   glSavedFlash: "Salvat ✓",
+  pageLang: "Limba paginii pentru clienți",
+  pageLangAuto: "Automat (limba telefonului clientului)",
+  pageLangHint: "Clienții pot schimba oricând între EN și RO pe pagină.",
+  langSaveError: "Nu am putut salva limba. Încearcă din nou.",
+  showMore: "Arată mai mult",
+  showLess: "Arată mai puțin",
   glHelp: "În Profilul Companiei pe Google, alege „Cere recenzii” și copiază linkul (arată ca g.page/r/…/review).",
   glErrHttps: "Linkul trebuie să înceapă cu https:// (nu http://).",
   glErrInvalid: "Aceasta nu pare o adresă web validă. Lipește linkul complet, care începe cu https://",
@@ -461,7 +484,7 @@ const ro: Dict = {
   emptyResolved: "Nimic rezolvat încă.",
   noMessage: "Fără mesaj",
   listBreakdown: (u: number, r: number, n: number, all: number): string =>
-    `Necitite ${u} + Rezolvate ${r} + Fără mesaj ${n} = Toate ${all}. Notele fără mesaj (doar stele) apar doar în Toate.`,
+    `${all === 1 ? "1 notă" : roCount(all, "notă", "note")} · necitite: ${u} · rezolvate: ${r} · doar stele: ${n} (în Toate)`,
   showingLatest: (n: number, total: number): string => `Se afișează cele mai recente ${n} din ${total}.`,
   resolvedBadge: "Rezolvat",
   callPhone: (n) => `Sună la ${n}`,
@@ -480,16 +503,16 @@ const ro: Dict = {
   ratingGroup: "Nota de la 1 la 5",
   stars: (n) => `${n} ${n === 1 ? "stea" : "stele"}`,
   tapToRate: "Atinge o stea pentru a da o notă",
-  ratingLabels: ["Slab", "Acceptabil", "Ok", "Bine", "Mi-a plăcut mult!"],
+  ratingLabels: ["Slab", "Nu prea", "Ok", "Bine", "Mi-a plăcut mult!"],
   thanks: "Mulțumim!",
-  gladYouLiked: (hasGoogle) =>
-    hasGoogle ? "Ne bucurăm că ți-a plăcut. O recenzie pe Google îi ajută pe alții să ne găsească." : "Ne bucurăm că ți-a plăcut.",
+  gladYouLiked: "Ne bucurăm că ți-a plăcut.",
+  googleInvite: "Vrei să-ți împărtășești experiența și public? Poți lăsa o recenzie pe Google.",
   ratingSaved: "Nota a fost salvată ✓",
   ratingUpdated: (n: number): string => `Nota a fost actualizată la ${n}★ ✓`,
   ratingSaving: "Se salvează…",
   changeRating: "Modifică nota",
-  msgKept: "Mesajul trimis mai devreme a rămas la proprietar.",
-  midTitle: "Mulțumim! Ce ar fi făcut vizita excelentă?",
+  msgKept: "Am păstrat mesajul trimis mai devreme.",
+  midTitle: "Mulțumim! Ce am fi putut face mai bine?",
   midText: "Opțional: mesajul ajunge direct la proprietar.",
   yourMessage: "Mesajul tău",
   phoneHint: "Folosit doar de proprietar ca să revină la tine în legătură cu acest feedback. Nu este distribuit.",
@@ -503,6 +526,7 @@ const ro: Dict = {
   sentTitle: "Mulțumim pentru feedback!",
   sentText: "Mesajul a ajuns direct la proprietar. Îl vom folosi ca să ne îmbunătățim.",
   saveError: "Nu am putut salva nota. Încearcă din nou.",
+  msgRequired: "Scrie un mesaj ca să-l poți trimite.",
   rateLimited: "Primim multe note chiar acum. Încearcă din nou peste un minut.",
   phoneInvalid: "Te rugăm să introduci un număr de telefon valid (9–15 cifre).",
   // Româna cere „de” după numerele ale căror ultime două cifre sunt 00 sau 20–99
@@ -511,50 +535,46 @@ const ro: Dict = {
     const noun = n === 1 ? "caracter rămas" : `${n !== 0 && (r === 0 || r >= 20) ? "de " : ""}caractere rămase`;
     return `${new Intl.NumberFormat("ro-RO").format(n)} ${noun}`;
   },
-  impactTitle: "Impact și statistici",
-  impactTeaser: (scans, pct) => `${roCount(scans, "scanare", "scanări")} · ${pct} → Google`,
+  impactTitle: "Rezultate",
+  impactTeaser: (scans, pct) => `${roCount(scans, "vizită", "vizite")} · ${pct} → Google`,
   impactTeaserRatings: (n) => roCount(n, "notă", "note"),
   impactNoActivity: "Nicio activitate încă",
   rangeLabel: "Perioadă",
   range7: "7 zile",
   range30: "30 de zile",
   rangeAll: "Tot timpul",
-  rangeNeedsMigration: "Se afișează totalurile din tot timpul. Perioadele de 7 și 30 de zile și scanările pe zile apar după ce rulezi ultima actualizare a bazei de date (migrarea 005).",
-  funnelTitle: "Pâlnia recenziilor",
-  funnelScans: "Scanări QR / pagină",
-  funnelRatings: "Note trimise",
-  funnelGoogle: "Click-uri spre recenzia Google",
-  funnelPrivate: "Feedback privat primit",
-  funnelBaseline: "punct de plecare",
-  funnelOfScans: (pct) => `${pct} din scanări`,
+  funnelTitle: "De la scanare la recenzie",
+  funnelScans: "Vizite pe pagină (QR sau link)",
+  funnelRatings: "Note primite",
+  funnelGoogle: "Clicuri spre recenziile Google",
+  funnelPrivate: "Mesaje private",
+  funnelOfScans: (pct) => `${pct} din vizite`,
   funnelOfRatings: (pct) => `${pct} din note`,
   funnelPrivateHint: "Mesaje scrise la note de 1–3★, trimise doar ție",
-  funnelNoTracking: "Urmărirea scanărilor nu e activată încă (migrarea 004), așa că scanările și click-urile Google nu pot fi afișate.",
-  funnelHint: "O scanare se numără o singură dată pe vizită. Procentele sunt plafonate la 100% (notele de dinainte de urmărirea scanărilor le-ar putea urca mai sus).",
+  funnelHint: "Fiecare vizită se numără o singură dată.",
   ratingsNoteLabel: "De ce pot fi mai multe note decât mesaje?",
   ratingsNote: "Se numără fiecare notă, inclusiv cele lăsate fără mesaj scris, așa că numărul poate fi mai mare decât numărul de mesaje din lista de feedback.",
   distTitle: "Distribuția notelor",
   distRow: (stars, count, pct) => `${roCount(stars, "stea", "stele")}: ${count} (${pct})`,
   distEmpty: "Nicio notă în această perioadă încă.",
   trendTitle: "Ultimele 14 zile",
-  trendScans: "Scanări",
+  trendScans: "Vizite",
   trendRatings: "Note",
   trendTip: (date, scans, ratings) =>
-    `${date}: ${scans === null ? "" : `${roCount(scans, "scanare", "scanări")} · `}${roCount(ratings, "notă", "note")}`,
+    `${date}: ${scans === null ? "" : `${roCount(scans, "vizită", "vizite")} · `}${roCount(ratings, "notă", "note")}`,
   trendEmpty: "Nicio activitate în ultimele 14 zile.",
-  trendRatingsOnly: "Scanările pe zile apar după migrarea 005; se afișează doar notele.",
   insightNoScans: "Nicio scanare încă. Trimite linkul de recenzie sau printează cardul QR și pune-l unde clienții îl văd ușor.",
   insightNoRatings: (scans) =>
     `${roCount(scans, "persoană a deschis", "persoane au deschis")} pagina, dar nimeni nu a dat încă o notă. Încearcă să pui cardul QR într-un loc mai vizibil, de exemplu la casă sau pe mese.`,
   insightGoogle: (ofScans, ofRatings) =>
-    `${ofScans} din scanări (${ofRatings} din note) au ajuns pe pagina ta de recenzii Google, deci aplicația îi trimite activ pe clienți acolo ca să lase o recenzie.`,
+    `${ofScans} din vizite (${ofRatings} din note) au ajuns pe pagina ta de recenzii Google.`,
   insightGoogleNoScans: (ofRatings) =>
-    `${ofRatings} din note au ajuns pe pagina ta de recenzii Google, deci aplicația îi trimite activ pe clienți acolo ca să lase o recenzie.`,
+    `${ofRatings} din note au ajuns pe pagina ta de recenzii Google.`,
   insightPrivate: (n) =>
     `${n === 1 ? "O nemulțumire a fost trimisă" : `${roCount(n, "", "nemulțumiri au fost trimise")}`} direct ție, în privat, ca să poți reveni la client și să rezolvi situația.`,
-  insightNoGoogleLink: "Notele încep să vină. Adaugă mai jos linkul de recenzie Google, ca și clienții mulțumiți să poată lăsa o recenzie pe Google.",
+  insightNoGoogleLink: "Notele încep să vină. Adaugă mai jos linkul de recenzie Google, ca și clienții să poată lăsa o recenzie pe Google.",
   insightNoClicks: (n) =>
-    `${n === 1 ? "O notă primită" : `${roCount(n, "", "note primite")}`}, fără click-uri Google încă. Clienții care dau 4–5★ sunt invitați să scrie pe Google; continuă să distribui cardul QR.`,
+    `${n === 1 ? "O notă primită" : `${roCount(n, "", "note primite")}`}, încă niciun click spre Google. Toți clienții văd butonul; pune cardul unde oamenii așteaptă.`,
   copyInvite: "Copiază mesajul de invitație",
   inviteMsg: (name, url) =>
     `Bună! Mulțumim că ne-ai vizitat la ${name}. Ne-ar plăcea să aflăm cum a fost, durează doar 10 secunde: ${url}`,
@@ -566,7 +586,7 @@ const ro: Dict = {
   printScanPill: "Scanează cu camera",
   printSteps: ["Scanează", "Evaluează", "Trimite"],
   printFoot: "Durează ~10 secunde · Fără aplicație",
-  printPowered: (app) => `Dezvoltat cu ${app}`,
+  printPowered: (app) => `Prin ${app}`,
   printStyle: "Stil",
   lookClassic: "Clasic",
   lookDark: "Antet închis",
@@ -662,6 +682,7 @@ const ro: Dict = {
     errEmail: "Introdu o adresă de email validă.",
     errPassword: "Introdu parola.",
     errShort: "Folosește minim 8 caractere.",
+    errLong: "Parola e prea lungă. Folosește maximum 72 de caractere (emoji și literele cu diacritice contează mai mult).",
     errors: {
       invalidCredentials: "Emailul sau parola nu sunt corecte.",
       emailNotConfirmed: "Confirmă mai întâi adresa de email. Caută linkul de confirmare în inbox.",
@@ -700,21 +721,21 @@ const ro: Dict = {
     previewFunnel: "Ultimele 30 de zile",
     previewScans: "Scanări",
     previewRatings: "Note",
-    previewClicks: "Click-uri Google",
+    previewClicks: "Clicuri Google",
     previewNote: "Cifre de exemplu, doar pentru ilustrare.",
     howTitle: "Cum funcționează",
     howIntro: "Trei pași, fără aplicație de instalat pentru clienți.",
     how: [
       { h: "Distribui codul QR sau linkul", p: "Printează un card de masă A5/A4 gata făcut sau copiază o invitație pe WhatsApp/SMS cu linkul de recenzie după vizită." },
       { h: "Ascultă fiecare client", p: "Un formular rapid pe mobil, cu mesaj privat și număr de telefon opționale pentru a reveni direct. Linkul public de recenzie Google rămâne vizibil la orice notă." },
-      { h: "Măsoară impactul și răspunde", p: "Vezi scanările, notele și click-urile Google în panou și revino la clienți cu șabloane de răspuns politicoase, pe care le poți edita." },
+      { h: "Măsoară impactul și răspunde", p: "Vezi scanările, notele și clicurile Google în panou și revino la clienți cu șabloane de răspuns politicoase, pe care le poți edita." },
     ],
     featuresTitle: "Disponibil acum",
     featuresIntro: "Tot ce e mai jos funcționează în versiunea actuală.",
     features: [
       { h: "Pagină QR cu brandul tău și card de printat", p: "Logoul apare în forma lui naturală, fără decupare forțată. Cod QR clar, negru pe alb, gata de printat sau salvat ca PDF." },
       { h: "Inbox de feedback privat", p: "Primești nemulțumirile scrise și numerele de telefon opționale, filtrezi după necitite sau rezolvate și revii rapid." },
-      { h: "Statistici de impact și pâlnie", p: "Scanări, note, click-uri Google, distribuția notelor și evoluția pe 14 zile, pe 7 zile, 30 de zile sau tot timpul." },
+      { h: "Rezultatele dintr-o privire", p: "Scanări, note, clicuri Google, distribuția notelor și evoluția pe 14 zile, pe 7 zile, 30 de zile sau tot timpul." },
       { h: "Invitații și răspunsuri rapide pe WhatsApp", p: "O invitație gata de copiat după vizită și un panou de răspuns editabil, cu formatarea automată a numărului de telefon." },
       { h: "Bilingv din start", p: "Treci instant între engleză și română, atât pe pagina clientului, cât și în panoul tău." },
     ],
@@ -802,6 +823,15 @@ const ro: Dict = {
   },
   notFoundTitle: "Pagina nu există",
   notFoundText: "Acest link nu există sau nu mai este activ.",
+  notFoundHome: "Mergi la pagina principală",
+  docTitle: {
+    landing: "Gestionare de feedback și recenzii pentru afaceri locale",
+    signIn: "Autentificare",
+    resetPassword: "Resetare parolă",
+    dashboard: "Panou",
+    print: "Printează cardul QR",
+    notFound: "Pagina nu există",
+  },
 };
 
 const dicts: Record<Lang, Dict> = { en, ro };
@@ -809,19 +839,31 @@ const dicts: Record<Lang, Dict> = { en, ro };
 type Ctx = { lang: Lang; t: Dict; setLang: (l: Lang) => void };
 const I18nContext = createContext<Ctx>({ lang: DEFAULT_LANG, t: en, setLang: () => {} });
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  // Prima randare (SSR + hidratare) e mereu în limba implicită; preferința salvată
+// Rute cu propriul <I18nProvider initialLang> (limba aleasă pe server): acolo providerul din
+// layout nu mai scrie <html lang>, ca să nu-l suprascrie pe al paginii (efectele părintelui rulează după ale copilului).
+const PAGE_LANG_PREFIXES = ["/r/"];
+
+// scope="site": providerul din app/layout.tsx. scope="page": unul pus de o pagină (ex. /r/[slug]),
+// care are propria bară cu EN/RO și deține <html lang>.
+export function I18nProvider({ children, initialLang = DEFAULT_LANG, scope = "site" }: {
+  children: ReactNode; initialLang?: Lang; scope?: "site" | "page";
+}) {
+  // Prima randare (SSR + hidratare) e în `initialLang`: EN pe tot site-ul, iar pe /r/* limba
+  // aleasă pe server (limba afacerii sau a browserului). Alegerea salvată de vizitator (EN/RO)
   // se aplică abia după montare, ca serverul și clientul să genereze același HTML.
-  const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
+  const [lang, setLangState] = useState<Lang>(initialLang);
+  const pathname = usePathname() ?? "";
+  const pageOwnsLang = scope === "site" && PAGE_LANG_PREFIXES.some((p) => pathname.startsWith(p));
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "en" || saved === "ro") setLangState(saved);
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(STORAGE_KEY); } catch {}
+    if (isLang(saved)) setLangState(saved);
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
+    if (!pageOwnsLang) document.documentElement.lang = lang;
+  }, [lang, pageOwnsLang]);
 
   const setLang = (l: Lang) => {
     setLangState(l);

@@ -96,15 +96,20 @@ alter table public.businesses drop constraint if exists businesses_name_len;
 alter table public.businesses add constraint businesses_name_len
   check (char_length(name) <= 80);
 
--- Pagina publică /r/<slug>: expune doar numele, linkul Google și logoul.
--- logo_url e adăugat de migrations/003_business_logos.sql; îl adăugăm și aici
--- ca fișierul să rămână rulabil de la zero. DROP înainte: tipul returnat s-a schimbat (42P13).
+-- Pagina publică /r/<slug>: expune doar numele, linkul Google, logoul și limba paginii.
+-- logo_url (migrarea 003) și default_lang (migrarea 007) se adaugă și aici, ca fișierul
+-- să rămână rulabil de la zero. default_lang: null = automat (limba browserului), altfel 'en' / 'ro'.
+-- DROP înainte: tipul returnat s-a schimbat (42P13).
 alter table public.businesses add column if not exists logo_url text;
+alter table public.businesses add column if not exists default_lang text;
+alter table public.businesses drop constraint if exists businesses_default_lang_check;
+alter table public.businesses add constraint businesses_default_lang_check
+  check (default_lang is null or default_lang in ('en', 'ro'));
 drop function if exists public.public_business(text);
 create function public.public_business(p_slug text)
-returns table (name text, google_review_url text, logo_url text)
+returns table (name text, google_review_url text, logo_url text, default_lang text)
 language sql stable security definer set search_path = public as $$
-  select b.name, b.google_review_url, b.logo_url from public.businesses b where b.slug = p_slug;
+  select b.name, b.google_review_url, b.logo_url, b.default_lang from public.businesses b where b.slug = p_slug;
 $$;
 
 -- Clienții anonimi trimit nota fără acces direct la tabel.
@@ -222,7 +227,7 @@ $$;
 revoke execute on function public.business_stats(uuid) from public, anon;
 grant execute on function public.business_stats(uuid) to authenticated;
 
--- Rulează și migrările din supabase/migrations/ (003 logouri, 004 funnel, 005 statistici, 006 întărire), în ordine.
+-- Rulează și migrările din supabase/migrations/ (003 logouri, 004 funnel, 005 statistici, 006 întărire, 007 limba paginii), în ordine.
 
 -- Supabase reîncarcă imediat lista de funcții (altfel API-ul poate vedea încă versiunea veche)
 notify pgrst, 'reload schema';

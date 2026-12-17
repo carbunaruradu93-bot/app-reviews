@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
-import { AnimatedCheck, ExternalIcon, StarIcon } from "@/components/icons";
+import { AnimatedCheck, ExternalIcon, GoogleG, StarIcon } from "@/components/icons";
 import BusinessLogo from "@/components/BusinessLogo";
 import { trackOnce } from "@/lib/track";
 
@@ -135,6 +135,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
 
   function pick(n: number) {
     if (sent) return; // după trimitere stelele sunt blocate până la „Modifică nota”
+    setHover(0); // stelele și eticheta arată imediat nota aleasă (și pe touch)
     setRating(n);
     setPop((p) => ({ n, k: p.k + 1 }));
     const tap = ++seq.current;
@@ -186,12 +187,15 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
       <p className="muted">{t.tenSeconds}</p>
 
       <div ref={starsRef} className={`stars${rating ? " picked" : ""}${sent ? " locked" : ""}`} role="radiogroup"
-        aria-label={t.ratingGroup} aria-disabled={sent || undefined} onMouseLeave={() => setHover(0)}>
+        aria-label={t.ratingGroup} aria-disabled={sent || undefined} onPointerLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={n === rating} aria-label={t.stars(n)}
             className={`star${n <= shown ? " on" : ""}`} style={{ "--i": n - 1 } as React.CSSProperties}
             tabIndex={(rating ? n === rating : n === 1) ? 0 : -1}
-            disabled={sent} onMouseEnter={() => !sent && setHover(n)} onClick={() => pick(n)} onKeyDown={(e) => onStarKey(e, n)}>
+            disabled={sent} onClick={() => pick(n)} onKeyDown={(e) => onStarKey(e, n)}
+            // Previzualizarea la hover doar pentru mouse: pe touch, „mouseenter” se declanșează la atingere
+            // fără „mouseleave”, iar stelele și eticheta ar rămâne blocate pe nota veche.
+            onPointerEnter={(e) => { if (e.pointerType === "mouse" && !sent) setHover(n); }}>
             <span key={pop.n === n ? pop.k : 0} className={pop.n === n ? "pop" : undefined}>
               <StarIcon size={44} />
             </span>
@@ -205,18 +209,24 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
         <span key={saving ? "s" : note?.k ?? 0} className={noteText && !saving ? "flash" : undefined}>{noteText}</span>
       </p>
 
-      {/* Politica Google: același buton, același loc, aceeași formulare pentru orice notă (1–5★).
-          Stă în afara panoului de mai jos, deci nu se mută și nu dispare când clientul schimbă nota. */}
+      {/* Politica Google (fără filtrare de recenzii): aceeași invitație neutră și același buton plin,
+          în același loc și cu aceeași formulare pentru orice notă (1–5★). Stă în afara panoului de mai jos,
+          deci nu se mută și nu dispare când clientul schimbă nota. */}
       {rating > 0 && googleUrl && (
-        <a className="btn alt btn-block google-cta" href={googleUrl} target="_blank" rel="noopener" onClick={onGoogleClick}>
-          {t.leaveGoogle} <ExternalIcon />
-        </a>
+        <div className="google-box">
+          <p className="google-invite">{t.googleInvite}</p>
+          <a className="btn btn-block google-cta" href={googleUrl} target="_blank" rel="noopener" onClick={onGoogleClick}>
+            <span className="g-badge" aria-hidden="true"><GoogleG size={18} /></span>
+            <span>{t.leaveGoogle}</span>
+            <ExternalIcon />
+          </a>
+        </div>
       )}
 
       {group === "high" && (
         <div key="high" className="panel reveal">
           <h2>{t.thanks}</h2>
-          <p className="muted">{t.gladYouLiked(!!googleUrl)}</p>
+          <p className="muted">{t.gladYouLiked}</p>
           {msgSent.current && <p className="muted hint">{t.msgKept}</p>}
         </div>
       )}
@@ -250,9 +260,12 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
             <label htmlFor="website">{t.honeypot}</label>
             <input id="website" name="website" ref={honeypot} type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
           </div>
-          <button className="btn btn-block" disabled={!msg.trim() || sending} aria-busy={sending} onClick={submit}>
+          <button className="btn btn-block" disabled={!msg.trim() || sending} aria-busy={sending} onClick={submit}
+            aria-describedby={msg.trim() ? undefined : "m-req"}>
             {sending ? t.sending : t.sendFeedback}
           </button>
+          {/* De ce e dezactivat butonul: fără mesaj nu e nimic de trimis (nota e deja salvată) */}
+          {!msg.trim() && <p id="m-req" className="muted hint send-hint">{t.msgRequired}</p>}
           {cooldownLeft > 0 && <p role="status" className="notice">{t.cooldown(cooldownLeft)}</p>}
         </div>
       )}

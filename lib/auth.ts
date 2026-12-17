@@ -2,6 +2,9 @@
 
 export const DEFAULT_NEXT = "/dashboard";
 export const PASSWORD_MIN = 8;
+// Supabase (bcrypt) folosește doar primii 72 de octeți; peste ei, restul parolei ar fi ignorat
+export const PASSWORD_MAX_BYTES = 72;
+export const passwordTooLong = (p: string) => new TextEncoder().encode(p).length > PASSWORD_MAX_BYTES;
 
 // Doar căi interne relative: „/ceva”, nu „//domeniu”, nu „https://…”, fără backslash
 // sau caractere de control (care unele browsere le transformă în „/”). Altfel: /dashboard.

@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
+import { useDocTitle } from "@/components/useDocTitle";
+import { APP_NAME } from "@/lib/site-config";
 import SiteNav, { SiteFooter, pending, useSignedIn } from "@/components/SiteNav";
 import {
   BellIcon, ChartIcon, ChatIcon, ExternalIcon, GlobeIcon, InboxIcon, LinkIcon, MessageIcon, QrIcon,
@@ -14,6 +16,7 @@ const trustIcons = [ExternalIcon, UserCheckIcon, ShieldIcon];
 export default function Landing({ year }: { year: number }) {
   const { t } = useI18n();
   const s = t.site;
+  useDocTitle(`${APP_NAME} · ${t.docTitle.landing}`, true);
   const signedIn = useSignedIn();
   return (
     <div className="site">

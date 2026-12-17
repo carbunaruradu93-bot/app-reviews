@@ -4,20 +4,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { useDocTitle } from "@/components/useDocTitle";
 import AuthShell, { PasswordInput } from "@/components/AuthShell";
 import { AnimatedCheck } from "@/components/icons";
-import { authErrorKey, PASSWORD_MIN, type AuthErrorKey } from "@/lib/auth";
+import { authErrorKey, PASSWORD_MIN, passwordTooLong, type AuthErrorKey } from "@/lib/auth";
 
 // Aici ajunge linkul din emailul de resetare, prin /auth/callback (care a creat deja sesiunea
 // și cookie-ul de resetare). Fără ele (link expirat, alt dispozitiv sau doar o sesiune obișnuită)
 // arătăm cum se cere un link nou. Verificarea se face pe server, în page.tsx.
 export default function ResetClient({ allowed }: { allowed: boolean }) {
   const { t } = useI18n();
+  useDocTitle(t.docTitle.resetPassword);
   const a = t.auth;
   const router = useRouter();
   const [state, setState] = useState<"invalid" | "form" | "done">(allowed ? "form" : "invalid");
   const [password, setPassword] = useState("");
-  const [fieldErr, setFieldErr] = useState(false); // cheia e mereu errShort: tradusă la randare
+  const [fieldErr, setFieldErr] = useState<null | "errShort" | "errLong">(null); // cheie: tradusă la randare
   const [err, setErr] = useState<AuthErrorKey | null>(null);
   const [busy, setBusy] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -34,7 +36,8 @@ export default function ResetClient({ allowed }: { allowed: boolean }) {
     e.preventDefault();
     if (busy) return;
     setErr(null);
-    if (password.length < PASSWORD_MIN || !password.trim()) { setFieldErr(true); document.getElementById("np")?.focus(); return; }
+    const fe = password.length < PASSWORD_MIN || !password.trim() ? "errShort" : passwordTooLong(password) ? "errLong" : null;
+    if (fe) { setFieldErr(fe); document.getElementById("np")?.focus(); return; }
     setBusy(true);
     try {
       const sb = supabaseBrowser();
@@ -79,13 +82,13 @@ export default function ResetClient({ allowed }: { allowed: boolean }) {
         <>
           <h1 ref={headingRef} tabIndex={-1} className="auth-title">{a.resetTitle}</h1>
           <p className="muted auth-sub">{a.resetSub}</p>
-          <div aria-live="polite">{err && <p role="alert" className="auth-alert">{a.errors[err]}</p>}</div>
+          {err && <p role="alert" className="auth-alert">{a.errors[err]}</p>}
           <form onSubmit={submit} noValidate className="auth-form">
             <label htmlFor="np">{a.newPassword}</label>
             <PasswordInput id="np" value={password} autoComplete="new-password" autoFocus
-              onChange={(v) => { setPassword(v); if (fieldErr) setFieldErr(false); }}
+              onChange={(v) => { setPassword(v); if (fieldErr) setFieldErr(null); }}
               invalid={!!fieldErr} describedBy={fieldErr ? "np-err" : "np-hint"} />
-            {fieldErr ? <p id="np-err" className="err field-err">{a.errShort}</p> : <p id="np-hint" className="muted hint">{a.minHint}</p>}
+            {fieldErr ? <p id="np-err" className="err field-err">{a[fieldErr]}</p> : <p id="np-hint" className="muted hint">{a.minHint}</p>}
             <button type="submit" className="btn btn-block auth-submit" disabled={busy} aria-busy={busy}>
               {busy ? a.resetBusy : a.resetBtn}
             </button>

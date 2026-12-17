@@ -86,7 +86,8 @@ export default function LogoEditor({ biz, onChange }: { biz: Biz; onChange: (url
   }
 
   async function save() {
-    if (!file) return;
+    // „Salvat ✓” rămâne afișat ~1 s înainte de închidere: un clic atunci nu mai încarcă o dată
+    if (!file || busy || done) return;
     setBusy(true); setErr(null);
     const sb = supabaseBrowser();
     const path = `${biz.id}/logo.${TYPES[file.type]}`;
@@ -166,7 +167,7 @@ export default function LogoEditor({ biz, onChange }: { biz: Biz; onChange: (url
             <span className="spacer" />
             <button type="button" className="btn alt btn-sm" onClick={close}>{t.cancel}</button>
             <button type="button" className={`btn btn-sm${done ? " is-done" : ""}`} onClick={save}
-              disabled={busy || (!file && !done)} aria-live="polite">
+              disabled={busy || (!file && !done)} aria-disabled={!!done || undefined} aria-live="polite">
               {done ? <><CheckIcon /> {done === "saved" ? t.saved : t.logoRemoved}</> : t.logoSave}
             </button>
           </div>
