@@ -2,28 +2,44 @@
 import { useEffect, useRef, useState } from "react";
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type Lang } from "@/lib/i18n";
+import { useDocTitle } from "@/components/useDocTitle";
 import Link from "next/link";
 import { CheckIcon, CopyIcon, DownloadIcon, MessageIcon, PhoneIcon, PrinterIcon, StarIcon, StarsRow } from "@/components/icons";
 import LogoEditor from "./LogoEditor";
 import WhatsAppReply from "./WhatsAppReply";
 import ImpactStats from "./ImpactStats";
 import GoogleLinkEditor from "./GoogleLinkEditor";
+import PageLangSetting from "./PageLangSetting";
+import ClampedMessage from "./ClampedMessage";
 import type { Stats } from "./stats";
+import { isAuthExpiredError } from "@/lib/auth";
+import ErrorLine, { type ErrKey } from "./ErrorLine";
 
-type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null };
+type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null; default_lang?: Lang | null };
 type Item = { id: string; rating: number; message: string | null; contact: string | null; status: string; created_at: string };
 type Tab = "unread" | "resolved" | "all";
 
 const LEAVE_MS = 320; // durata animației de colaps (aceeași ca în globals.css)
 const FLASH_MS = 1800; // cât stă afișat „Copiat ✓” / „Salvat ✓”
+export const NAME_MAX = 80; // aceeași limită ca businesses_name_len (migrarea 006)
+const SLUG_TRIES = 3;     // slug deja folosit (23505): încă o încercare cu alt sufix
 
 const slugify = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Nume fără litere latine (ex. „☕”, chirilică) → „business-xxxx”, nu „-xxxx”
+const makeSlug = (name: string) =>
+  `${slugify(name).slice(0, 40).replace(/-+$/, "") || "business"}-${Math.random().toString(36).slice(2, 6)}`;
 
-// Fus orar fix, ca serverul și browserul să afișeze aceeași dată
-const fmtDate = (d: string, locale: string) =>
-  new Date(d).toLocaleDateString(locale, { timeZone: "Europe/Bucharest" });
+// Data și ora (ex. „16 Dec 2026 · 14:32”), în fus orar fix, ca serverul și browserul să afișeze la fel.
+// Ora ajută proprietarul să-și amintească ce client a fost.
+const TZ = "Europe/Bucharest";
+const fmtDateTime = (d: string, locale: string) => {
+  const x = new Date(d);
+  const date = x.toLocaleDateString(locale, { timeZone: TZ, day: "numeric", month: "short", year: "numeric" });
+  const time = x.toLocaleTimeString(locale, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${date} · ${time}`;
+};
 
 // Categorii disjuncte, ca numerele din file să se adune: necitite + rezolvate + fără mesaj = toate
 const isSilent = (i: Item) => !i.message?.trim();
@@ -47,12 +63,13 @@ function useFlash() {
 
 export default function DashboardClient({ business, initialItems, origin, stats }: { business: Biz | null; initialItems: Item[]; origin: string; stats: Stats | null }) {
   const { t } = useI18n();
+  useDocTitle(t.docTitle.dashboard);
   const sb = supabaseBrowser();
   const [biz, setBiz] = useState(business);
   const [items, setItems] = useState(initialItems);
   const [name, setName] = useState("");
-  const [err, setErr] = useState("");
-  const [listErr, setListErr] = useState("");
+  const [err, setErr] = useState<ErrKey | "">("");
+  const [listErr, setListErr] = useState<ErrKey | "">("");
   const [creating, setCreating] = useState(false);
   const [copied, flashCopied] = useFlash();
   const [invited, flashInvited] = useFlash();
@@ -69,11 +86,18 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     setCreating(true);
     try {
       const { data: { user } } = await sb.auth.getUser();
-      if (!user) return;
-      const slug = `${slugify(name)}-${Math.random().toString(36).slice(2, 6)}`;
-      const { data, error } = await sb.from("businesses").insert({ owner_id: user.id, name: name.trim(), slug }).select().single();
-      if (error) return setErr(error.message);
-      setBiz(data);
+      if (!user) return setErr("sessionExpired");
+      for (let i = 0; i < SLUG_TRIES; i++) {
+        const { data, error } = await sb.from("businesses")
+          .insert({ owner_id: user.id, name: name.trim().slice(0, NAME_MAX), slug: makeSlug(name) }).select().single();
+        if (!error) return setBiz(data);
+        if (error.code === "23505" && i < SLUG_TRIES - 1) continue;
+        console.error("business_create", error.code, error.message);
+        return setErr(isAuthExpiredError(error) ? "sessionExpired" : "createError");
+      }
+    } catch (e) {
+      console.error("business_create", e);
+      setErr("createError");
     } finally {
       setCreating(false);
     }
@@ -106,12 +130,21 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     const collapse = tab === "unread"; // în „Toate” elementul rămâne, doar își schimbă starea
     if (collapse) setLeaving((s) => new Set(s).add(id));
     const started = Date.now();
-    const { error } = await sb.from("feedback").update({ status: "resolved" }).eq("id", id);
+    // .select("id"): fără sesiune validă RLS nu dă eroare, doar nu modifică nimic (0 rânduri)
+    let fail: ErrKey | "" = "";
+    try {
+      const { data, error } = await sb.from("feedback").update({ status: "resolved" }).eq("id", id).select("id");
+      if (error) { console.error("feedback_resolve", error.code, error.message); fail = isAuthExpiredError(error) ? "sessionExpired" : "resolveError"; }
+      else if (!data?.length) fail = "sessionExpired";
+    } catch (e) {
+      console.error("feedback_resolve", e);
+      fail = "resolveError";
+    }
     const done = () => {
       setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
-      if (!error) setItems((l) => l.map((i) => (i.id === id ? { ...i, status: "resolved" } : i)));
+      if (!fail) setItems((l) => l.map((i) => (i.id === id ? { ...i, status: "resolved" } : i)));
     };
-    if (error) { setListErr(t.resolveError); return done(); }
+    if (fail) { setListErr(fail); return done(); }
     // Așteaptă finalul animației înainte să scoată elementul din listă
     setTimeout(done, collapse ? Math.max(0, LEAVE_MS - (Date.now() - started)) : 0);
   }
@@ -121,13 +154,14 @@ export default function DashboardClient({ business, initialItems, origin, stats 
       <form className="card" onSubmit={create}>
         <h1>{t.createFirstBiz}</h1>
         <label htmlFor="n">{t.bizName}</label>
-        <input id="n" value={name} onChange={(e) => setName(e.target.value)} />
+        <input id="n" value={name} maxLength={NAME_MAX} aria-describedby="n-hint" onChange={(e) => { setName(e.target.value); if (err) setErr(""); }} />
+        <p id="n-hint" className="muted hint">{t.bizNameHint(NAME_MAX)}</p>
         <div className="row">
           <button type="submit" className="btn" disabled={creating || !name.trim()} aria-busy={creating}>
             {creating ? t.creating : t.create}
           </button>
         </div>
-        {err && <p role="alert" className="err">{err}</p>}
+        {err && <ErrorLine k={err} />}
       </form>
     );
   }
@@ -137,6 +171,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const dist = stats?.ranges.all?.dist;
   const distTotal = dist ? dist.reduce((a, b) => a + b, 0) : 0;
   const totalRatings = stats?.ranges.all?.ratings ?? items.length;
+  const googleClicks30 = stats?.ranges["30"]?.google ?? null;
   const avgNum = dist && distTotal
     ? dist.reduce((s, n, i) => s + n * (i + 1), 0) / distTotal
     : items.length ? items.reduce((s, i) => s + i.rating, 0) / items.length : null;
@@ -150,6 +185,17 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const visible = items.filter((i) =>
     tab === "all" ? true : tab === "resolved" ? isResolved(i) : isUnread(i) || leaving.has(i.id));
   const tabs: [Tab, string][] = [["unread", t.tabUnread], ["resolved", t.tabResolved], ["all", t.tabAll]];
+  // Model ARIA „tabs”: un singur Tab în listă, săgețile / Home / End schimbă fila și mută focusul
+  function onTabKey(e: React.KeyboardEvent<HTMLButtonElement>, i: number) {
+    const last = tabs.length - 1;
+    const to = e.key === "ArrowRight" ? (i === last ? 0 : i + 1)
+      : e.key === "ArrowLeft" ? (i === 0 ? last : i - 1)
+      : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    setTab(tabs[to][0]);
+    document.getElementById(`fb-tab-${tabs[to][0]}`)?.focus();
+  }
   const empty = tab === "unread" ? t.emptyUnread : tab === "resolved" ? t.emptyResolved : t.noFeedback;
 
   return (
@@ -170,6 +216,11 @@ export default function DashboardClient({ business, initialItems, origin, stats 
             {avgNum === null ? "–" : avgNum.toFixed(1)}
             {avgNum !== null && <StarIcon size={20} className="on" />}
           </span>
+        </div>
+        {/* Dovada de valoare: câți clienți au deschis pagina de recenzii Google (30 de zile, business_stats) */}
+        <div className="kpi">
+          <span className="kpi-label">{t.kpiGoogle30}</span>
+          <span className="kpi-value">{googleClicks30 ?? "–"}</span>
         </div>
         <div className={`kpi${counts.unread ? " attention" : ""}`}>
           <span className="kpi-label">{t.kpiUnread}</span>
@@ -209,14 +260,17 @@ export default function DashboardClient({ business, initialItems, origin, stats 
 
         <GoogleLinkEditor bizId={biz.id} saved={biz.google_review_url}
           onSaved={(url) => setBiz((b) => (b ? { ...b, google_review_url: url } : b))} />
+        <PageLangSetting bizId={biz.id} value={biz.default_lang ?? null}
+          onSaved={(v) => setBiz((b) => (b ? { ...b, default_lang: v } : b))} />
       </div>
 
       <div className="card">
         <div className="list-head">
           <h2>{t.feedback}</h2>
           <div className="tabs" role="tablist" aria-label={t.tabsLabel}>
-            {tabs.map(([k, label]) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k}
+            {tabs.map(([k, label], idx) => (
+              <button key={k} id={`fb-tab-${k}`} type="button" role="tab" aria-selected={tab === k}
+                aria-controls="fb-panel" tabIndex={tab === k ? 0 : -1} onKeyDown={(e) => onTabKey(e, idx)}
                 className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
                 {label} <span className="count">{counts[k]}</span>
               </button>
@@ -230,20 +284,20 @@ export default function DashboardClient({ business, initialItems, origin, stats 
             {listLimited && t.showingLatest(items.length, totalRatings)}
           </p>
         )}
-        {listErr && <p role="alert" className="err">{listErr}</p>}
-        {visible.length === 0 && <p className="muted empty">{empty}</p>}
-        <div className="fb-list" role="tabpanel">
+        {listErr && <ErrorLine k={listErr} />}
+        <div className="fb-list" role="tabpanel" id="fb-panel" aria-labelledby={`fb-tab-${tab}`}>
+          {visible.length === 0 && <p className="muted empty">{empty}</p>}
           {visible.map((i) => (
             <div key={i.id} className={`fb-wrap${leaving.has(i.id) ? " leaving" : ""}`}>
               <div className="fb-clip">
                 <article className={`fb ${tone(i.rating)}${isResolved(i) ? " resolved" : ""}${isSilent(i) ? " silent" : ""}`}>
                   <div className="fb-head">
                     <StarsRow value={i.rating} />
-                    <span className="muted fb-date">{fmtDate(i.created_at, t.dateLocale)}</span>
+                    <time className="muted fb-date" dateTime={i.created_at}>{fmtDateTime(i.created_at, t.dateLocale)}</time>
                     {isResolved(i) && <span className="tag"><CheckIcon size={12} /> {t.resolvedBadge}</span>}
                     {isSilent(i) && <span className="muted fb-nomsg">{t.noMessage}</span>}
                   </div>
-                  {!isSilent(i) && <p className="msg">{i.message}</p>}
+                  {!isSilent(i) && <ClampedMessage text={i.message ?? ""} />}
                   {(i.contact || isUnread(i)) && (
                     <div className="fb-foot">
                       {i.contact && (
@@ -269,3 +323,4 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     </div>
   );
 }
+

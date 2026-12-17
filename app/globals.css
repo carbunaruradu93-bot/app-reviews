@@ -1,6 +1,6 @@
 :root{
   --bg:#f3f6f4;--bg-2:#e9f1ee;--card:#fff;--field:#fff;--ink:#14232b;--muted:#5b6b72;
-  --line:#dfe6e2;--line-strong:#c9d4cf;
+  --line:#dfe6e2;--line-strong:#c9d4cf;--field-border:#7f9089;--star-edge:#b07a00;
   --green:#1f6f5c;--green-600:#185a4b;--green-50:#e8f3ef;--ring:rgba(31,111,92,.18);
   --star:#f2a900;--star-off:#82938c;--on-accent:#fff;--bad:#c93c34;--bad-50:#fbeceb;--warn:#b45309;--warn-50:#fdf3e6;--good:#1f6f5c;
   --shadow:0 1px 2px rgba(16,32,40,.05),0 10px 30px -14px rgba(16,32,40,.18);
@@ -11,7 +11,7 @@
 /* Tema închisă: aleasă explicit (data-theme) sau, fără alegere salvată, după sistem */
 html[data-theme=dark]{
   --bg:#0d171b;--bg-2:#10221f;--card:#15232a;--field:#101c22;--ink:#e8efec;--muted:#9bb0b8;
-  --line:#26363e;--line-strong:#33474f;
+  --line:#26363e;--line-strong:#33474f;--field-border:#5a6f77;--star-edge:#f2a900;
   --green:#4fb99d;--green-600:#43a68b;--green-50:#16302b;--ring:rgba(79,185,157,.25);
   --star-off:#6b8089;--on-accent:#0b1f1a;--bad:#f07167;--bad-50:#3a2222;--warn:#f59e0b;--warn-50:#3a2e18;--good:#4fb99d;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -14px rgba(0,0,0,.6);--shadow-sm:0 1px 2px rgba(0,0,0,.3);
@@ -19,7 +19,7 @@ html[data-theme=dark]{
 }
 @media (prefers-color-scheme:dark){html:not([data-theme=light]){
   --bg:#0d171b;--bg-2:#10221f;--card:#15232a;--field:#101c22;--ink:#e8efec;--muted:#9bb0b8;
-  --line:#26363e;--line-strong:#33474f;
+  --line:#26363e;--line-strong:#33474f;--field-border:#5a6f77;--star-edge:#f2a900;
   --green:#4fb99d;--green-600:#43a68b;--green-50:#16302b;--ring:rgba(79,185,157,.25);
   --star-off:#6b8089;--on-accent:#0b1f1a;--bad:#f07167;--bad-50:#3a2222;--warn:#f59e0b;--warn-50:#3a2e18;--good:#4fb99d;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 30px -14px rgba(0,0,0,.6);--shadow-sm:0 1px 2px rgba(0,0,0,.3);
@@ -54,12 +54,12 @@ p{margin:0 0 10px}
 /* ---------- Câmpuri ---------- */
 label{display:block;font-weight:600;font-size:.92rem;margin:16px 0 6px}
 input,textarea{
-  width:100%;padding:11px 13px;border:1px solid var(--line-strong);border-radius:10px;
+  width:100%;padding:11px 13px;border:1px solid var(--field-border);border-radius:10px;
   background:var(--field);color:var(--ink);font:inherit;box-shadow:var(--shadow-sm);
   transition:border-color .15s,box-shadow .15s;
 }
 textarea{resize:vertical;min-height:110px;display:block}
-input::placeholder,textarea::placeholder{color:var(--muted);opacity:.7}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 input:hover,textarea:hover{border-color:var(--muted)}
 input:focus,textarea:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 4px var(--ring)}
 input[aria-invalid=true]{border-color:var(--bad)}
@@ -93,7 +93,12 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .top{max-width:680px;margin:0 auto;padding:16px 16px 0;display:flex;justify-content:flex-end;align-items:center;gap:8px}
 .top.has-brand{justify-content:space-between}
 .top-end{display:flex;align-items:center;gap:8px;margin-left:auto}
+.signout-btn{white-space:nowrap}
+.signout-err{font-size:.8rem;margin:0}
 .top .wordmark{font-size:1rem}
+/* Bara randată de pagina /r/[slug] stă în <main> (care are deja marginile): aceeași poziție ca bara globală */
+main > .top{padding:0;margin:0 auto 16px}
+@media (max-width:374px){.top{padding:12px 12px 0;gap:6px}.top-end{gap:5px}.top .brand-name{display:none}.top .lang button{padding:7px 9px}.top .signout-btn{padding:7px 10px;font-size:.84rem}}
 .lang{
   position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:3px;
   border:1px solid var(--line);border-radius:999px;background:var(--card);box-shadow:var(--shadow-sm);
@@ -146,6 +151,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 @media (hover:hover) and (pointer:fine){.star:hover > span{transform:scale(1.14)}}
 .star svg path{fill:currentColor;stroke:currentColor;transition:fill .2s,stroke .2s}
 .star.on{color:var(--star)}
+.star.on svg path{stroke:var(--star-edge)}
 /* Cascadă de umplere: fiecare stea se aprinde cu o mică întârziere după cea dinainte */
 .stars.picked .star.on svg path{transition-delay:calc(var(--i) * 45ms)}
 .star .pop{animation:pop .42s var(--ease)}
@@ -163,7 +169,11 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .stars.locked .star:not(.on){opacity:.6}
 .link-btn{margin-top:10px;background:none;border:0;padding:8px 10px;font:inherit;font-size:.92rem;font-weight:600;color:var(--green-600);text-decoration:underline;text-underline-offset:3px;cursor:pointer;border-radius:8px;min-height:40px}
 .link-btn:hover{color:var(--ink)}
-.google-cta{margin-top:14px}
+/* Google: invitație neutră + buton plin cu „G” în culori, identic pentru orice notă */
+.google-box{margin-top:14px;min-width:0}
+.google-invite{margin:0 0 10px;font-size:.92rem;color:var(--muted);text-align:center;overflow-wrap:anywhere}
+.btn.google-cta{margin-top:0;gap:10px;min-height:52px;font-size:1.05rem}
+.g-badge{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
 .review-card .panel .hint{margin-top:6px}
 .reveal{animation:rise .38s var(--ease) both}
 .textarea-wrap{position:relative;border-radius:10px}
@@ -172,13 +182,14 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .meter > span{display:block;height:100%;width:0;border-radius:inherit;transition:width .2s var(--ease),background-color .3s}
 .counter{margin:6px 0 0;font-size:.82rem;color:var(--muted);text-align:right;transition:color .2s}
 .counter.low{color:var(--warn);font-weight:600}
+.send-hint{text-align:center}
 .success{text-align:center !important}
 .check-anim{display:block;margin:4px auto 12px}
 .check-circle{stroke:var(--green);stroke-dasharray:151;stroke-dashoffset:151;animation:draw .55s var(--ease) forwards}
 .check-mark{stroke:var(--green);stroke-dasharray:36;stroke-dashoffset:36;animation:draw .35s .45s var(--ease) forwards}
 
 /* ---------- Dashboard: KPI ---------- */
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 4px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 4px}
 .kpi{
   background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
   padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0;
@@ -206,7 +217,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 }
 .url-box{
   display:flex;gap:6px;align-items:center;width:100%;min-width:0;padding:5px 5px 5px 12px;
-  background:var(--field);border:1px solid var(--line-strong);border-radius:11px;
+  background:var(--field);border:1px solid var(--field-border);border-radius:11px;
   transition:border-color .15s,box-shadow .15s;
 }
 .url-box:focus-within{border-color:var(--green);box-shadow:0 0 0 4px var(--ring)}
@@ -220,7 +231,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 @media (max-width:520px){
   .share{flex-direction:column;align-items:center}
   .share-body{width:100%;align-items:stretch}
-  .kpis{gap:8px}
+  .kpis{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
   .kpi{padding:12px}
   .kpi-value{font-size:1.4rem}
   .kpi-label{font-size:.7rem}
@@ -238,6 +249,8 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(16,32,40,.12)}
 .tabs .count{font-size:.75rem;padding:2px 7px;border-radius:999px;background:var(--line);color:var(--muted);font-variant-numeric:tabular-nums}
 .tabs button.on .count{background:var(--green);color:var(--on-accent)}
+/* Telefon: filele feedbackului ocupă tot rândul, împărțite egal (nu mai ating marginea cardului) */
+@media (max-width:520px){.list-head .tabs{display:flex;width:100%}.list-head .tabs button{flex:1 1 0;justify-content:center;padding:8px 6px;min-width:0}}
 .empty{padding:18px 0 6px;text-align:center}
 .fb-list{display:flex;flex-direction:column}
 /* Colaps lin la „Marchează rezolvat”: rândul grilei trece de la 1fr la 0fr */
@@ -255,7 +268,9 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .fb::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:12px 0 0 12px;background:var(--good)}
 .fb.mid::before{background:var(--warn)}
 .fb.bad::before{background:var(--bad)}
-.fb.resolved{opacity:.72}
+/* Rezolvat: fundal mai stins în loc de opacitate (textul își păstrează contrastul, ≥ 4.5:1) */
+.fb.resolved{background:var(--bg)}
+.fb.resolved::before{opacity:.45}
 .fb-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .fb-date{font-size:.85rem}
 .fb.silent{padding-top:9px;padding-bottom:9px}
@@ -264,7 +279,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .fb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
 .stars-row{display:inline-flex;gap:1px;line-height:0}
 .stars-row svg path{fill:var(--star-off);stroke:var(--star-off)}
-.stars-row svg.on path{fill:var(--star);stroke:var(--star)}
+.stars-row svg.on path{fill:var(--star);stroke:var(--star-edge)}
 .pill{
   display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
   background:var(--green-50);color:var(--green-600);border:1px solid transparent;
@@ -478,6 +493,10 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 
 /* ---------- Link recenzie Google (vizualizare blocată / editare) ---------- */
 .gl{border-top:1px solid var(--line);margin-top:20px;padding-top:16px;min-width:0}
+/* Limba paginii pentru clienți (sub linkul Google, în același card) */
+.page-lang{border-top:1px solid var(--line);margin-top:20px;padding-top:16px;min-width:0}
+.page-lang label{margin-top:0}
+.page-lang-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .gl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-height:26px}
 .gl-title{margin:0;font-size:.95rem;font-weight:650}
 .gl-title label{margin:0;font:inherit;cursor:pointer}
@@ -520,7 +539,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .print-toolbar .tabs{flex-wrap:wrap}
 .print-toolbar .tabs button{padding:7px 10px}
 .pt-select{
-  font:600 .88rem/1.2 var(--font);color:var(--ink);background:var(--field);border:1px solid var(--line-strong);
+  font:600 .88rem/1.2 var(--font);color:var(--ink);background:var(--field);border:1px solid var(--field-border);
   border-radius:9px;padding:8px 10px;max-width:100%;cursor:pointer;
 }
 .pt-select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
@@ -729,6 +748,12 @@ html:has(.site){scroll-behavior:smooth;scroll-padding-top:76px}
 .site-footer-links{display:flex;gap:16px;flex-wrap:wrap}
 .site-footer-links a{color:var(--muted);text-decoration:none;font-size:.9rem;font-weight:600}
 .site-footer-links a:hover{color:var(--green-600);text-decoration:underline;text-underline-offset:3px}
+/* Deconectare în subsol: buton cu aspect de link, ca vecinii lui */
+.footer-signout{background:none;border:0;padding:0;font:inherit;color:var(--muted);font-size:.9rem;font-weight:600;cursor:pointer}
+.footer-signout:hover:not(:disabled){color:var(--green-600);text-decoration:underline;text-underline-offset:3px}
+.footer-signout:disabled{opacity:.6;cursor:progress}
+/* Stare de autentificare necunoscută (primele milisecunde): locul rămâne rezervat, butonul nu se vede */
+.auth-pending{visibility:hidden}
 .site-copy{grid-column:1/-1;margin:0;font-size:.82rem}
 @media (max-width:600px){.site-footer-in{grid-template-columns:minmax(0,1fr)}}
 
@@ -748,6 +773,10 @@ html:has(.site){scroll-behavior:smooth;scroll-padding-top:76px}
 /* Texte lungi fără spații (mesaje, linkuri) se rup pe rânduri, nu ies din card */
 .wrap,.msg{overflow-wrap:anywhere;word-break:break-word;min-width:0}
 .msg{white-space:pre-wrap;margin:8px 0 0}
+/* Mesaje lungi: ~4 rânduri, apoi „Arată mai mult” (ClampedMessage.tsx) */
+.msg.clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden}
+.msg-more{margin:4px 0 0;padding:4px 0;background:none;border:0;font:inherit;font-size:.88rem;font-weight:600;color:var(--green-600);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.msg-more:hover{color:var(--ink)}
 
 /* ---------- Animații ---------- */
 @keyframes note-in{from{opacity:.25;transform:translateY(3px)}to{opacity:1;transform:none}}

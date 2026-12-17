@@ -18,8 +18,7 @@ export default function ImpactStats({ stats, hasGoogleLink }: { stats: Stats; ha
   const uid = useId();
   // Mereu închis la prima randare (SSR + hidratare identice)
   const [open, setOpen] = useState(false);
-  const full = stats.source === "rpc";
-  const [range, setRange] = useState<RangeKey>(full ? "30" : "all");
+  const [range, setRange] = useState<RangeKey>("30");
   const all = stats.ranges.all;
   if (!all) return null;
   const cur: RangeStats = stats.ranges[range] ?? all;
@@ -51,21 +50,19 @@ export default function ImpactStats({ stats, hasGoogleLink }: { stats: Stats; ha
               <div className="tabs seg" role="group" aria-label={t.rangeLabel}>
                 {ranges.map(([k, label]) => (
                   <button key={k} type="button" aria-pressed={range === k} className={range === k ? "on" : ""}
-                    disabled={!full && k !== "all"} onClick={() => setRange(k)}>{label}</button>
+                    onClick={() => setRange(k)}>{label}</button>
                 ))}
               </div>
             </div>
-            {!full && <p className="muted hint impact-note">{t.rangeNeedsMigration}</p>}
 
             <h3>{t.funnelTitle}</h3>
-            {cur.scans === null && <p className="muted hint impact-note">{t.funnelNoTracking}</p>}
             <ol className="hbars">
               <Bar label={t.funnelScans} value={cur.scans} fill={cur.scans ? 1 : 0}
-                rate={cur.scans ? `100% · ${t.funnelBaseline}` : "–"} />
+                rate={cur.scans ? "100%" : "–"} />
               <Bar label={<>{t.funnelRatings} <RatingsNote /></>} value={cur.ratings} fill={ofScans(cur.ratings)}
-                rate={cur.scans === null ? "" : t.funnelOfScans(fmtPct(ofScans(cur.ratings)))} />
+                rate={t.funnelOfScans(fmtPct(ofScans(cur.ratings)))} />
               <Bar label={t.funnelGoogle} value={cur.google} fill={ofScans(cur.google)}
-                rate={cur.scans === null ? "" : t.funnelOfScans(fmtPct(ofScans(cur.google)))}
+                rate={t.funnelOfScans(fmtPct(ofScans(cur.google)))}
                 extra={googleOfRatings !== null ? t.funnelOfRatings(fmtPct(googleOfRatings)) : undefined} />
               <Bar label={t.funnelPrivate} value={cur.private} fill={ratio(cur.private, cur.ratings)} tone="private"
                 rate={t.funnelPrivateHint}
@@ -149,8 +146,7 @@ function Distribution({ s }: { s: RangeStats }) {
 function Trend({ stats }: { stats: Stats }) {
   const { t } = useI18n();
   const days = stats.daily;
-  const hasScans = days.some((d) => d.scans !== null);
-  const max = Math.max(0, ...days.map((d) => Math.max(d.scans ?? 0, d.ratings)));
+  const max = Math.max(0, ...days.map((d) => Math.max(d.scans, d.ratings)));
   if (!days.length || !max) return <p className="muted hint">{t.trendEmpty}</p>;
   const h = (n: number) => ({ height: `${n ? Math.max(4, Math.round((n / max) * 100)) : 0}%` });
   return (
@@ -161,7 +157,7 @@ function Trend({ stats }: { stats: Stats }) {
           const edge = i < 3 ? " left" : i > days.length - 4 ? " right" : "";
           return (
             <div key={d.d} className={`trend-col${edge}`} tabIndex={0} aria-label={tip}>
-              {hasScans && <span className="tb scans" style={h(d.scans ?? 0)} />}
+              <span className="tb scans" style={h(d.scans)} />
               <span className="tb ratings" style={h(d.ratings)} />
               <span className="trend-tip" aria-hidden="true">{tip}</span>
             </div>
@@ -169,17 +165,16 @@ function Trend({ stats }: { stats: Stats }) {
         })}
       </div>
       <div className="trend-legend" aria-hidden="true">
-        {hasScans && <span><i className="scans" />{t.trendScans}</span>}
+        <span><i className="scans" />{t.trendScans}</span>
         <span><i className="ratings" />{t.trendRatings}</span>
       </div>
-      {!hasScans && <p className="muted hint">{t.trendRatingsOnly}</p>}
     </>
   );
 }
 
 // O singură frază, pe reguli simple (fără AI)
 function insight(t: ReturnType<typeof useI18n>["t"], s: RangeStats, hasGoogleLink: boolean) {
-  const scans = s.scans ?? 0;
+  const scans = s.scans;
   if (!scans && !s.ratings) return t.insightNoScans;
   if (scans > 0 && !s.ratings) return t.insightNoRatings(scans);
   const privateShare = ratio(s.private, s.ratings) ?? 0;

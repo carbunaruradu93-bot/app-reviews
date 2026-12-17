@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
-import SiteNav, { SiteFooter, useSignedIn } from "@/components/SiteNav";
+import { useDocTitle } from "@/components/useDocTitle";
+import { APP_NAME } from "@/lib/site-config";
+import SiteNav, { SiteFooter, pending, useSignedIn } from "@/components/SiteNav";
 import {
   BellIcon, ChartIcon, ChatIcon, ExternalIcon, GlobeIcon, InboxIcon, LinkIcon, MessageIcon, QrIcon,
   ShieldIcon, SparkIcon, StarIcon, UserCheckIcon,
@@ -14,6 +16,7 @@ const trustIcons = [ExternalIcon, UserCheckIcon, ShieldIcon];
 export default function Landing({ year }: { year: number }) {
   const { t } = useI18n();
   const s = t.site;
+  useDocTitle(`${APP_NAME} · ${t.docTitle.landing}`, true);
   const signedIn = useSignedIn();
   return (
     <div className="site">
@@ -25,7 +28,9 @@ export default function Landing({ year }: { year: number }) {
           <h1>{s.heroTitle}</h1>
           <p className="hero-text">{s.heroText}</p>
           <div className="hero-ctas">
-            <Link className="btn" href={signedIn ? "/dashboard" : "/login?mode=signup"}>{signedIn ? s.dashboard : s.getStarted}</Link>
+            <Link className={`btn${pending(signedIn)}`} href={signedIn ? "/dashboard" : "/login?mode=signup"}>
+              {signedIn ? s.dashboard : s.getStarted}
+            </Link>
             <a className="btn alt" href="#how-it-works">{s.seeHow}</a>
           </div>
         </div>

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
-import { AnimatedCheck, ExternalIcon, StarIcon } from "@/components/icons";
+import { AnimatedCheck, ExternalIcon, GoogleG, StarIcon } from "@/components/icons";
 import BusinessLogo from "@/components/BusinessLogo";
 import { trackOnce } from "@/lib/track";
 
@@ -31,7 +31,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   const [msg, setMsg] = useState("");
   const [contact, setContact] = useState("");
   const [sent, setSent] = useState(false);
-  const [err, setErr] = useState(false); // doar mesajul localizat ajunge la client; codul merge în consolă
+  const [err, setErr] = useState<null | "save" | "rate">(null); // doar mesajul localizat ajunge la client; codul merge în consolă
   const [sending, setSending] = useState(false);
   // Confirmarea de sub stele: „Se salvează…” cât timp ultima atingere e în curs, apoi salvat / actualizat
   const [note, setNote] = useState<{ r: number; kind: "saved" | "updated"; k: number } | null>(null);
@@ -70,11 +70,12 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
       const latest = tap > 0 && tap === seq.current;
       if (error) {
         console.error("submit_feedback", { code: error.code, message: error.message, details: error.details, hint: error.hint });
-        setErr(true);
+        // Limita de pe server (migrarea 006) are mesaj propriu; restul: eroarea generică de salvare
+        setErr(/rate_limited/.test(error.message ?? "") ? "rate" : "save");
         if (latest) setPendingFor(0);
         throw error;
       }
-      setErr(false);
+      setErr(null);
       fid.current = data as string;
       try { sessionStorage.setItem(fidKey, data as string); } catch {}
       // Doar ultima atingere actualizează confirmarea: fără text vechi pentru o stea anterioară
@@ -144,6 +145,18 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   }
 
   const starsRef = useRef<HTMLDivElement>(null);
+  // Tastatură (model ARIA radiogroup): un singur Tab în grup, săgețile mută și aleg nota
+  function onStarKey(e: React.KeyboardEvent<HTMLButtonElement>, n: number) {
+    let to = 0;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") to = n === 5 ? 1 : n + 1;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") to = n === 1 ? 5 : n - 1;
+    else if (e.key === "Home") to = 1;
+    else if (e.key === "End") to = 5;
+    else return;
+    e.preventDefault();
+    pick(to);
+    starsRef.current?.querySelectorAll<HTMLButtonElement>("button[role=radio]")[to - 1]?.focus();
+  }
   const focusStar = useRef(false);
   function changeRating() {
     focusStar.current = true;
@@ -178,7 +191,8 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={n === rating} aria-label={t.stars(n)}
             className={`star${n <= shown ? " on" : ""}`} style={{ "--i": n - 1 } as React.CSSProperties}
-            disabled={sent} onClick={() => pick(n)}
+            tabIndex={(rating ? n === rating : n === 1) ? 0 : -1}
+            disabled={sent} onClick={() => pick(n)} onKeyDown={(e) => onStarKey(e, n)}
             // Previzualizarea la hover doar pentru mouse: pe touch, „mouseenter” se declanșează la atingere
             // fără „mouseleave”, iar stelele și eticheta ar rămâne blocate pe nota veche.
             onPointerEnter={(e) => { if (e.pointerType === "mouse" && !sent) setHover(n); }}>
@@ -195,18 +209,24 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
         <span key={saving ? "s" : note?.k ?? 0} className={noteText && !saving ? "flash" : undefined}>{noteText}</span>
       </p>
 
-      {/* Politica Google: același buton, același loc, aceeași formulare pentru orice notă (1–5★).
-          Stă în afara panoului de mai jos, deci nu se mută și nu dispare când clientul schimbă nota. */}
+      {/* Politica Google (fără filtrare de recenzii): aceeași invitație neutră și același buton plin,
+          în același loc și cu aceeași formulare pentru orice notă (1–5★). Stă în afara panoului de mai jos,
+          deci nu se mută și nu dispare când clientul schimbă nota. */}
       {rating > 0 && googleUrl && (
-        <a className="btn alt btn-block google-cta" href={googleUrl} target="_blank" rel="noopener" onClick={onGoogleClick}>
-          {t.leaveGoogle} <ExternalIcon />
-        </a>
+        <div className="google-box">
+          <p className="google-invite">{t.googleInvite}</p>
+          <a className="btn btn-block google-cta" href={googleUrl} target="_blank" rel="noopener" onClick={onGoogleClick}>
+            <span className="g-badge" aria-hidden="true"><GoogleG size={18} /></span>
+            <span>{t.leaveGoogle}</span>
+            <ExternalIcon />
+          </a>
+        </div>
       )}
 
       {group === "high" && (
         <div key="high" className="panel reveal">
           <h2>{t.thanks}</h2>
-          <p className="muted">{t.gladYouLiked(!!googleUrl)}</p>
+          <p className="muted">{t.gladYouLiked}</p>
           {msgSent.current && <p className="muted hint">{t.msgKept}</p>}
         </div>
       )}
@@ -240,9 +260,12 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
             <label htmlFor="website">{t.honeypot}</label>
             <input id="website" name="website" ref={honeypot} type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
           </div>
-          <button className="btn btn-block" disabled={!msg.trim() || sending} aria-busy={sending} onClick={submit}>
+          <button className="btn btn-block" disabled={!msg.trim() || sending} aria-busy={sending} onClick={submit}
+            aria-describedby={msg.trim() ? undefined : "m-req"}>
             {sending ? t.sending : t.sendFeedback}
           </button>
+          {/* De ce e dezactivat butonul: fără mesaj nu e nimic de trimis (nota e deja salvată) */}
+          {!msg.trim() && <p id="m-req" className="muted hint send-hint">{t.msgRequired}</p>}
           {cooldownLeft > 0 && <p role="status" className="notice">{t.cooldown(cooldownLeft)}</p>}
         </div>
       )}
@@ -256,7 +279,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
         </div>
       )}
 
-      {err && <p role="alert" className="err">{t.saveError}</p>}
+      {err && <p role="alert" className="err">{err === "rate" ? t.rateLimited : t.saveError}</p>}
     </div>
   );
 }
