@@ -9,7 +9,10 @@ type Item = { id: string; rating: number; message: string | null; contact: strin
 const slugify = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export default function DashboardClient({ business, initialItems }: { business: Biz | null; initialItems: Item[] }) {
+const fmtDate = (d: string) =>
+  new Date(d).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" });
+
+export default function DashboardClient({ business, initialItems, origin }: { business: Biz | null; initialItems: Item[]; origin: string }) {
   const sb = supabaseBrowser();
   const [biz, setBiz] = useState(business);
   const [items, setItems] = useState(initialItems);
@@ -50,7 +53,7 @@ export default function DashboardClient({ business, initialItems }: { business: 
     );
   }
 
-  const publicUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/r/${biz.slug}`;
+  const publicUrl = `${origin}/r/${biz.slug}`;
   const avg = items.length ? (items.reduce((s, i) => s + i.rating, 0) / items.length).toFixed(1) : "–";
   const open = items.filter((i) => i.message && i.status === "new").length;
 
@@ -74,7 +77,7 @@ export default function DashboardClient({ business, initialItems }: { business: 
         {items.length === 0 && <p className="muted">Nimic încă. Deschide linkul de mai sus și dă o notă de test.</p>}
         {items.map((i) => (
           <div className="item" key={i.id}>
-            <div>{"★".repeat(i.rating)}{"☆".repeat(5 - i.rating)} <span className="muted">{new Date(i.created_at).toLocaleDateString("ro-RO")}</span></div>
+            <div>{"★".repeat(i.rating)}{"☆".repeat(5 - i.rating)} <span className="muted">{fmtDate(i.created_at)}</span></div>
             {i.message && <p>{i.message}</p>}
             {i.contact && <p className="muted">Contact: {i.contact}</p>}
             {i.message && i.status === "new" && <button className="btn alt" onClick={() => resolve(i.id)}>Marchează rezolvat</button>}
