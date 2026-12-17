@@ -76,7 +76,7 @@ SQL to confirm as run in Supabase (user ticks these; all four confirmed 2026-12-
 - [x] `supabase/migrations/004_funnel_events.sql` (`funnel_events`, `track_event`)
 - [x] `supabase/migrations/005_business_stats.sql` (`business_stats(uuid)`, SECURITY DEFINER; verified working)
 - [x] Dropped leftover overload `submit_feedback(text, smallint, text, text)` returning `void` (unused; `schema.sql` drops it too)
-- [ ] `supabase/migrations/006_hardening.sql` (QA hardening; **not run yet**. `schema.sql` carries the same definitions)
+- [x] `supabase/migrations/006_hardening.sql` (QA hardening; run 2026-12-17. `schema.sql` carries the same definitions)
 
 ## Workflow
 - Plans for Phase 2 (AI replies, email alerts) and Phase 3 (QR tags, CRM, rate limiting, GBP API): `ROADMAP.md`.
