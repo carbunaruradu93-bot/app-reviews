@@ -64,13 +64,13 @@
 Trust this section; don't re-verify done items or re-scan docs. Repo is **public**: never commit secrets, case IDs or pilot-client names.
 - **Live**: `https://e-kudos.com` (Cloudflare DNS → Vercel, `www` → apex; legacy `app-reviews-zeta.vercel.app`). Phase 1 is shipped (feature detail: `ROADMAP.md`).
 - **Verified on production (don't rebuild)**: password reset flow; 1–3★ email alerts (`/api/notify` + Supabase webhook + Resend, `mail.e-kudos.com`); `/privacy` + `/terms` rewritten 2026-12-18 for Google review (Limited Use disclosure; GBP and AI drafts described as *planned*).
-- **SQL**: `schema.sql` + migrations 003–008 all run in Supabase (2026-12-17). Migration 009 is in the repo but **not yet confirmed as run** (ask); its final revoke step runs later, after Turnstile is live. Next DB change = migration 010.
+- **SQL**: `schema.sql` + migrations 003–008 all run in Supabase (2026-12-17). Migration 009 run (user-confirmed 2026-12-17); Turnstile keys live in Vercel (`/api/feedback` refuses requests without a token). Pending: 009's commented FINAL STEP (revoke anon/authenticated execute on `submit_feedback`), after a real-phone test rating works. Next DB change = migration 010.
 - **Google identity**: `contact@e-kudos.com` (account name e-Kudos) owns everything Google-side.
 - **Google Cloud project**: name/ID `e-kudos`, number `648376524961`, no organization.
 - **GBP access**: `contact@e-kudos.com` is Manager on a verified pilot Business Profile (RO barbershop, verified >60 days).
 - **GBP API Basic Access**: requested Dec 2026, under review (~7–10 business days); case ID is in the `contact@e-kudos.com` inbox. **Do not submit a duplicate request.**
 - **OAuth consent screen** (Google Auth Platform, project `e-kudos`): External, **Testing** (test users incl. `contact@e-kudos.com`); branding = e-Kudos, `contact@e-kudos.com`, privacy/terms URLs, authorized domain `e-kudos.com`. Web OAuth client created. To verify when implementing: redirect URI matches our callback route; `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` set in Vercel only (placeholders in `.env.example`). Scope `business.manage` **not added yet** (needs API approval).
-- **Not confirmed**: Supabase "Continue with Google" provider (separate from the GBP client; button hidden until `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`); Turnstile keys in Vercel; in-app Google disconnect (doesn't exist yet).
+- **Not confirmed**: Supabase "Continue with Google" provider (separate from the GBP client; button hidden until `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`); in-app Google disconnect (doesn't exist yet).
 
 **Next steps (blocked on Google approval)**
 1. Wait for the approval email at `contact@e-kudos.com`.
