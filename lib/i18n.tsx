@@ -331,6 +331,7 @@ const en = {
       { h: "Private feedback inbox", p: "Collect written concerns and optional phone numbers, filter by unread or resolved, and follow up quickly." },
       { h: "Results at a glance", p: "Scans, ratings, Google clicks, star distribution and a 14-day trend, with 7-day, 30-day and all-time views." },
       { h: "Quick WhatsApp invites and replies", p: "A copy-ready post-visit invite and an editable reply drawer, with automatic phone number formatting." },
+      { h: "Instant email alerts", p: "Get an email as soon as a customer leaves a written message with a 1–3★ rating, with a direct WhatsApp link when they left a phone number." },
       { h: "Bilingual by default", p: "Switch instantly between English and Romanian, on the customer page and in your dashboard." },
     ],
     roadmapTitle: "What we're building next",
@@ -338,7 +339,6 @@ const en = {
     soon: "Coming soon",
     roadmap: [
       { h: "AI-assisted reply drafting", p: "Polite, context-aware draft replies based on the customer's message. You always review and approve a draft before it is sent." },
-      { h: "Instant email alerts", p: "Get an email as soon as low-rating feedback arrives, so you can address the issue promptly." },
       { h: "Google Business Profile integration", p: "Connect your own verified Business Profile with Google sign-in (OAuth 2.0) to read your existing public reviews and publish replies you have approved, from one dashboard. We never write or submit reviews on behalf of customers." },
     ],
     trustTitle: "Fair, transparent feedback",
@@ -885,6 +885,7 @@ const ro: Dict = {
       { h: "Inbox de feedback privat", p: "Primești nemulțumirile scrise și numerele de telefon opționale, filtrezi după necitite sau rezolvate și revii rapid." },
       { h: "Rezultatele dintr-o privire", p: "Scanări, note, clicuri Google, distribuția notelor și evoluția pe 14 zile, pe 7 zile, 30 de zile sau tot timpul." },
       { h: "Invitații și răspunsuri rapide pe WhatsApp", p: "O invitație gata de copiat după vizită și un panou de răspuns editabil, cu formatarea automată a numărului de telefon." },
+      { h: "Alerte instant pe email", p: "Primești un email imediat ce un client lasă un mesaj scris la o notă de 1–3★, cu link direct pe WhatsApp dacă a lăsat un număr de telefon." },
       { h: "Bilingv din start", p: "Treci instant între engleză și română, atât pe pagina clientului, cât și în panoul tău." },
     ],
     roadmapTitle: "La ce lucrăm în continuare",
@@ -892,7 +893,6 @@ const ro: Dict = {
     soon: "În curând",
     roadmap: [
       { h: "Răspunsuri redactate cu ajutorul AI", p: "Propuneri de răspuns politicoase, adaptate mesajului clientului. Tu verifici și aprobi mereu propunerea înainte să fie trimisă." },
-      { h: "Alerte instant pe email", p: "Primești un email imediat ce sosește un feedback cu notă mică, ca să poți rezolva problema la timp." },
       { h: "Integrare cu Google Business Profile", p: "Conectezi propriul profil de companie verificat prin autentificare Google (OAuth 2.0), ca să citești recenziile publice existente și să publici răspunsurile aprobate de tine, dintr-un singur panou. Nu scriem și nu trimitem niciodată recenzii în numele clienților." },
     ],
     trustTitle: "Feedback corect și transparent",
