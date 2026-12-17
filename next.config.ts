@@ -50,7 +50,16 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Paginile clienților (linkuri private, din QR), panoul și autentificarea nu apar în căutări
+      { source: "/r/:path*", headers: noindex },
+      { source: "/dashboard/:path*", headers: noindex },
+      { source: "/dashboard", headers: noindex },
+      { source: "/login", headers: noindex },
+      { source: "/reset-password", headers: noindex },
+    ];
   },
 };
 

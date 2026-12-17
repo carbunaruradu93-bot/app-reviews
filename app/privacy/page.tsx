@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";
 import { APP_NAME } from "@/lib/site-config";
 
-// Textele sunt în lib/i18n.tsx → privacy (EN/RO); vezi components/LegalPage.tsx
+// Textele sunt în lib/legal.ts → privacy (EN/RO); vezi components/LegalPage.tsx
 export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
   title: "Privacy Policy",

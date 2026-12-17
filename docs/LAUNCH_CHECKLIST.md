@@ -63,6 +63,15 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
   - HTTP Headers: keep `Content-type: application/json`, add `x-webhook-secret` = the `NOTIFY_WEBHOOK_SECRET` value.
 - [x] Test: on `/r/<slug>` (private window) tap 2★, write a message, Send. The owner inbox gets "Feedback nou de 2★ …" within seconds. Check Spam the first time. If nothing arrives: Supabase → Integrations → Webhooks (or `select * from net._http_response order by created desc limit 5;`) for the response code, Vercel → Logs for `notify:` lines, Resend → Emails / Logs.
 
+- [ ] **Migration 010** (owner "Delete" on feedback + `alert_failures`): run `supabase/migrations/010_owner_delete_alert_failures.sql` in the SQL Editor.
+- [ ] Weekly: run the read-only check at the end of migration 010 for alerts that were never delivered (`/api/notify` retries Resend 3 times before recording a failure). Optional: a Vercel log drain or alert on `notify:` errors.
+
+## 3c. Spam protection on the review page (Cloudflare Turnstile + migration 009) ✅
+
+- [x] Cloudflare → Turnstile → widget for `e-kudos.com` (Managed/Invisible); `NEXT_PUBLIC_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` in Vercel, then **redeploy** (`NEXT_PUBLIC_*` values are fixed at build).
+- [x] Migration 009 run, then its commented FINAL STEP (`revoke execute on submit_feedback from anon, authenticated`). Ratings are saved only through `/api/feedback` with the service-role key.
+- [ ] If `schema.sql` or migration 006 is ever re-run, they grant `submit_feedback` to anon again: run the FINAL STEP of 009 again afterwards.
+
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 
 - [ ] Create a dedicated Google Cloud project with the `contact@e-kudos.com` Google account. Write down the numeric **Project Number** (not the Project ID).
@@ -77,6 +86,7 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
   - [ ] Authorized JavaScript origins: `https://e-kudos.com` (plus `http://localhost:3000` for local testing).
   - [ ] Authorized redirect URIs: Supabase's Google callback, **exactly** as shown in Supabase → Providers → Google, normally `https://<project-ref>.supabase.co/auth/v1/callback`.
 - [ ] Copy the Client ID and Secret into Supabase (§3) and test "Continue with Google".
+- [ ] The button is hidden until `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` is set in Vercel (+ redeploy). Set it only after the test above works in an Incognito window with an account that is not a test user (or after publishing the consent screen).
 
 ## 5. Google Business Profile API: Basic Access & verification (Phase 3)
 

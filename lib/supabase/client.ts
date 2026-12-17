@@ -1,7 +1,7 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { supabasePublicEnv } from "./env";
 
-export const supabaseBrowser = () =>
-  createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
+export const supabaseBrowser = () => {
+  const { url, anonKey } = supabasePublicEnv();
+  return createBrowserClient(url, anonKey);
+};

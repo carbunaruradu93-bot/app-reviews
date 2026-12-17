@@ -78,6 +78,14 @@ create policy "owner update" on public.feedback
     select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
 revoke update on public.feedback from anon, authenticated;
 grant update (status) on public.feedback to authenticated;
+-- Proprietarul poate șterge feedbackul afacerilor lui (migrarea 010), ex. la o cerere GDPR de ștergere
+drop policy if exists "owner delete" on public.feedback;
+create policy "owner delete" on public.feedback
+  for delete to authenticated
+  using (exists (
+    select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
+revoke delete on public.feedback from anon;
+grant delete on public.feedback to authenticated;
 
 -- Alertele e-mail (app/api/notify) citesc afacerea cu service role: doar citire (migrarea 008)
 grant usage on schema public to service_role;

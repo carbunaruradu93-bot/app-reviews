@@ -45,21 +45,22 @@ export function useTurnstile() {
   useEffect(() => {
     if (!TURNSTILE_SITE_KEY) return;
     let alive = true;
+    const state = st.current; // același obiect pe toată durata hookului
     loadScript().then(() => {
       if (!alive || !box.current || !window.turnstile) return;
-      st.current.id = window.turnstile.render(box.current, {
+      state.id = window.turnstile.render(box.current, {
         sitekey: TURNSTILE_SITE_KEY,
         action: "feedback",
         appearance: "interaction-only",
         callback: (t: string) => give(t),
-        "expired-callback": () => { st.current.token = null; },
-        "error-callback": () => { st.current.token = null; give(null); },
+        "expired-callback": () => { state.token = null; },
+        "error-callback": () => { state.token = null; give(null); },
       });
     }).catch(() => give(null));
     return () => {
       alive = false;
-      const id = st.current.id;
-      st.current.id = null;
+      const id = state.id;
+      state.id = null;
       if (id) window.turnstile?.remove(id);
     };
   }, []);

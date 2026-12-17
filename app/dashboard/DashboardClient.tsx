@@ -67,6 +67,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const sb = supabaseBrowser();
   const [biz, setBiz] = useState(business);
   const [items, setItems] = useState(initialItems);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [err, setErr] = useState<ErrKey | "">("");
   const [listErr, setListErr] = useState<ErrKey | "">("");
@@ -142,6 +143,30 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     a.href = canvas.toDataURL("image/png");
     a.download = `qr-${biz.slug}.png`;
     a.click();
+  }
+
+  // Ștergere definitivă (2 pași), ex. la cererea clientului de a-i șterge mesajul / telefonul.
+  // Politica „owner delete” vine din migrarea 010; fără ea (sau fără sesiune) RLS șterge 0 rânduri.
+  async function remove(id: string) {
+    setListErr("");
+    setConfirmDel(null);
+    setLeaving((s) => new Set(s).add(id));
+    const started = Date.now();
+    let fail: ErrKey | "" = "";
+    try {
+      const { data, error } = await sb.from("feedback").delete().eq("id", id).select("id");
+      if (error) { console.error("feedback_delete", error.code, error.message); fail = isAuthExpiredError(error) ? "sessionExpired" : "deleteError"; }
+      else if (!data?.length) fail = "deleteError";
+    } catch (e) {
+      console.error("feedback_delete", e);
+      fail = "deleteError";
+    }
+    const done = () => {
+      setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
+      if (!fail) setItems((l) => l.filter((i) => i.id !== id));
+    };
+    if (fail) { setListErr(fail); return done(); }
+    setTimeout(done, Math.max(0, LEAVE_MS - (Date.now() - started)));
   }
 
   async function resolve(id: string) {
@@ -318,20 +343,33 @@ export default function DashboardClient({ business, initialItems, origin, stats 
                     {isSilent(i) && <span className="muted fb-nomsg">{t.noMessage}</span>}
                   </div>
                   {!isSilent(i) && <ClampedMessage text={i.message ?? ""} />}
-                  {(i.contact || isUnread(i)) && (
-                    <div className="fb-foot">
-                      {i.contact && (
-                        <a className="pill" href={`tel:${i.contact}`} aria-label={t.callPhone(i.contact)}>
-                          <PhoneIcon /> {i.contact}
-                        </a>
-                      )}
+                  <div className="fb-foot">
+                    {i.contact && (
+                      <a className="pill" href={`tel:${i.contact}`} aria-label={t.callPhone(i.contact)}>
+                        <PhoneIcon /> {i.contact}
+                      </a>
+                    )}
+                    <div className="fb-actions">
                       {isUnread(i) && (
                         <button className="btn alt btn-sm" disabled={leaving.has(i.id)} onClick={() => resolve(i.id)}>
                           <CheckIcon size={14} /> {t.markResolved}
                         </button>
                       )}
+                      {confirmDel === i.id ? (
+                        <>
+                          <button type="button" className="gl-text danger" disabled={leaving.has(i.id)} onClick={() => remove(i.id)}>
+                            {t.fbConfirmDelete}
+                          </button>
+                          <button type="button" className="gl-text" onClick={() => setConfirmDel(null)}>{t.glCancel}</button>
+                        </>
+                      ) : (
+                        <button type="button" className="gl-text" disabled={leaving.has(i.id)} aria-label={t.fbDeleteAria}
+                          onClick={() => setConfirmDel(i.id)}>
+                          {t.fbDelete}
+                        </button>
+                      )}
                     </div>
-                  )}
+                  </div>
                   {/* Faza 2: aici se poate pasa actions={...} cu butonul „Generează cu AI” */}
                   {i.contact && <WhatsAppReply rating={i.rating} phone={i.contact} businessName={biz.name} />}
                 </article>

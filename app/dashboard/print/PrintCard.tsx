@@ -2,7 +2,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { useI18n } from "@/lib/i18n";
+import { dictFor, useI18n, type Lang } from "@/lib/i18n";
 import { useDocTitle } from "@/components/useDocTitle";
 import { APP_NAME } from "@/lib/site-config";
 import BusinessLogo from "@/components/BusinessLogo";
@@ -43,14 +43,15 @@ function Corners() {
   );
 }
 
-type CardProps = { copy?: boolean; name: string; logoUrl: string | null; url: string; look: Look; headline: number; showLink: boolean; showBadge: boolean };
+type CardProps = { copy?: boolean; lang: Lang; name: string; logoUrl: string | null; url: string; look: Look; headline: number; showLink: boolean; showBadge: boolean };
 
-function Card({ copy, name, logoUrl, url, look, headline, showLink, showBadge }: CardProps) {
-  const { t } = useI18n();
+function Card({ copy, lang, name, logoUrl, url, look, headline, showLink, showBadge }: CardProps) {
+  // Cardul e în limba aleasă pentru card (implicit limba paginii clientului), nu în limba interfeței
+  const t = dictFor(lang);
   const display = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
   return (
     // A doua copie (2× A5) e identică: ascunsă pentru cititoarele de ecran
-    <div className="qc" data-look={look} aria-hidden={copy || undefined}>
+    <div className="qc" data-look={look} lang={lang} aria-hidden={copy || undefined}>
       <div className="qc-frame">
         <div className="qc-top">
           {logoUrl && (
@@ -88,8 +89,13 @@ function Card({ copy, name, logoUrl, url, look, headline, showLink, showBadge }:
   );
 }
 
-export default function PrintCard({ name, logoUrl, url }: { name: string; logoUrl: string | null; url: string }) {
-  const { t } = useI18n();
+export default function PrintCard({ name, logoUrl, url, bizLang }: { name: string; logoUrl: string | null; url: string; bizLang: Lang | null }) {
+  const { t, lang } = useI18n();
+  // Limba cardului: cea setată pentru pagina clientului; pe „Automat” urmează limba interfeței,
+  // până când proprietarul alege explicit EN/RO aici.
+  const [cardLangChoice, setCardLang] = useState<Lang | null>(bizLang);
+  const cardLang = cardLangChoice ?? lang;
+  const tc = dictFor(cardLang);
   useDocTitle(t.docTitle.print);
   const uid = useId();
   // Valori implicite fixe: server și client randează la fel (fără diferențe la hidratare)
@@ -101,7 +107,7 @@ export default function PrintCard({ name, logoUrl, url }: { name: string; logoUr
 
   const papers: [Paper, string][] = [["A5", "A5"], ["A4", "A4"], ["2A5", t.paper2A5]];
   const looks: [Look, string][] = [["classic", t.lookClassic], ["dark", t.lookDark], ["mono", t.lookMono]];
-  const card = { name, logoUrl, url, look, headline, showLink, showBadge };
+  const card = { lang: cardLang, name, logoUrl, url, look, headline, showLink, showBadge };
 
   return (
     <div className="print-page">
@@ -126,6 +132,15 @@ export default function PrintCard({ name, logoUrl, url }: { name: string; logoUr
             </div>
           </div>
           <div className="pt-field">
+            <span className="pt-label" id={`${uid}-l`}>{t.printCardLang}</span>
+            <div className="tabs" role="radiogroup" aria-labelledby={`${uid}-l`}>
+              {(["en", "ro"] as const).map((l) => (
+                <button key={l} type="button" role="radio" aria-checked={cardLang === l} className={cardLang === l ? "on" : ""}
+                  onClick={() => setCardLang(l)}>{l.toUpperCase()}</button>
+              ))}
+            </div>
+          </div>
+          <div className="pt-field">
             <span className="pt-label" id={`${uid}-s`}>{t.printStyle}</span>
             <div className="tabs" role="radiogroup" aria-labelledby={`${uid}-s`}>
               {looks.map(([k, label]) => (
@@ -137,7 +152,7 @@ export default function PrintCard({ name, logoUrl, url }: { name: string; logoUr
           <div className="pt-field">
             <label className="pt-label" htmlFor={`${uid}-h`}>{t.printHeadlineLabel}</label>
             <select id={`${uid}-h`} className="pt-select" value={headline} onChange={(e) => setHeadline(Number(e.target.value))}>
-              {t.printHeadlines.map((h, i) => <option key={i} value={i}>{h}</option>)}
+              {tc.printHeadlines.map((h, i) => <option key={i} value={i}>{h}</option>)}
             </select>
           </div>
           <div className="pt-checks">
