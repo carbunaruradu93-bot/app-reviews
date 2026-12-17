@@ -20,7 +20,7 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
         p_slug: slug, p_rating: r, p_message: message, p_contact: ct, p_id: fid.current,
       });
       if (error) {
-        console.error("submit_feedback", error);
+        console.error("submit_feedback", { code: error.code, message: error.message, details: error.details, hint: error.hint });
         setErr(`Nu am putut salva nota. Încearcă din nou. (${error.message})`);
         throw error;
       }

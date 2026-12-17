@@ -88,3 +88,6 @@ revoke all on function public.public_business(text) from public;
 revoke all on function public.submit_feedback(text, int, text, text, uuid) from public;
 grant execute on function public.public_business(text) to anon, authenticated;
 grant execute on function public.submit_feedback(text, int, text, text, uuid) to anon, authenticated;
+
+-- Supabase reîncarcă imediat lista de funcții (altfel API-ul poate vedea încă versiunea veche)
+notify pgrst, 'reload schema';
