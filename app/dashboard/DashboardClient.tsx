@@ -8,6 +8,7 @@ import { CheckIcon, CopyIcon, DownloadIcon, MessageIcon, PhoneIcon, PrinterIcon,
 import LogoEditor from "./LogoEditor";
 import WhatsAppReply from "./WhatsAppReply";
 import ImpactStats from "./ImpactStats";
+import GoogleLinkEditor from "./GoogleLinkEditor";
 import type { Stats } from "./stats";
 
 type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null };
@@ -47,12 +48,9 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const [biz, setBiz] = useState(business);
   const [items, setItems] = useState(initialItems);
   const [name, setName] = useState("");
-  const [link, setLink] = useState(business?.google_review_url ?? "");
   const [err, setErr] = useState("");
   const [listErr, setListErr] = useState("");
-  const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [saved, flashSaved] = useFlash();
   const [copied, flashCopied] = useFlash();
   const [invited, flashInvited] = useFlash();
   const [tab, setTab] = useState<Tab>("unread");
@@ -76,15 +74,6 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     } finally {
       setCreating(false);
     }
-  }
-
-  async function saveLink() {
-    if (!biz) return;
-    setSaving(true);
-    const { error } = await sb.from("businesses").update({ google_review_url: link.trim() || null }).eq("id", biz.id);
-    setSaving(false);
-    setErr(error ? error.message : "");
-    if (!error) { flashSaved(); setBiz({ ...biz, google_review_url: link.trim() || null }); }
   }
 
   async function copyText(text: string) {
@@ -213,15 +202,8 @@ export default function DashboardClient({ business, initialItems, origin, stats 
           </div>
         </div>
 
-        {!biz.google_review_url && <p className="notice google-missing" role="note">{t.googleMissing}</p>}
-        <label htmlFor="g">{t.googleLink}</label>
-        <input id="g" value={link} placeholder={t.googlePlaceholder} onChange={(e) => setLink(e.target.value)} />
-        <div className="row">
-          <button className={`btn${saved ? " is-done" : ""}`} onClick={saveLink} disabled={saving} aria-live="polite">
-            {saved ? <><CheckIcon /> {t.saved}</> : t.saveLink}
-          </button>
-        </div>
-        {err && <p role="alert" className="err">{err}</p>}
+        <GoogleLinkEditor bizId={biz.id} saved={biz.google_review_url}
+          onSaved={(url) => setBiz((b) => (b ? { ...b, google_review_url: url } : b))} />
       </div>
 
       <div className="card">

@@ -431,8 +431,38 @@ input:focus-visible,textarea:focus-visible{outline:none}
 /* ---------- Anti-spam ---------- */
 /* Honeypot: în afara ecranului (nu display:none, pe care unii boți îl sar) */
 .hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
-.google-missing{margin:16px 0 0}
+.google-missing{margin:10px 0 0}
 .notice{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--warn-50);color:var(--warn);font-size:.9rem;font-weight:500}
+
+/* ---------- Link recenzie Google (vizualizare blocată / editare) ---------- */
+.gl{border-top:1px solid var(--line);margin-top:20px;padding-top:16px;min-width:0}
+.gl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-height:26px}
+.gl-title{margin:0;font-size:.95rem;font-weight:650}
+.gl-title label{margin:0;font:inherit;cursor:pointer}
+.gl-status{display:inline-flex;align-items:center;gap:8px}
+.gl-pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:.78rem;font-weight:650;border:1px solid transparent;transition:background .25s,color .25s}
+.gl-pill.ok{background:var(--green-50);color:var(--green-600);border-color:color-mix(in srgb,var(--green) 30%,transparent)}
+.gl-pill.warn{background:var(--warn-50);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.gl-pill.ok.flash{background:var(--green);color:var(--on-accent)}
+.gl-flash{font-size:.82rem;font-weight:600;color:var(--green-600)}
+.gl-view{display:flex;align-items:center;gap:10px;margin-top:10px;min-width:0}
+.gl-url{flex:1;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gl-actions{display:flex;gap:8px;flex:none}
+.gl-note{margin:8px 0 0;font-size:.86rem;color:var(--warn);font-weight:500;overflow-wrap:anywhere}
+.gl-form{margin-top:10px;min-width:0}
+.gl-help{margin:6px 0 0;font-size:.84rem;color:var(--muted);overflow-wrap:anywhere}
+.gl-err{margin:8px 0 0;font-size:.9rem}
+.gl-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.gl-remove{margin-left:auto;display:inline-flex;gap:4px;align-items:center}
+.gl-text{background:none;border:0;padding:8px 6px;font:inherit;font-size:.88rem;font-weight:600;color:var(--muted);cursor:pointer;border-radius:8px;text-decoration:underline;text-underline-offset:3px}
+.gl-text:hover{color:var(--ink)}
+.gl-text.danger{color:var(--bad)}
+.gl-text:disabled{opacity:.5;cursor:not-allowed}
+@media (max-width:520px){
+  .gl-view{flex-direction:column;align-items:stretch}
+  .gl-actions .btn{flex:1;min-height:40px}
+}
+@media (prefers-reduced-motion:reduce){.gl-pill{transition:none}}
 
 /* ---------- Card QR printabil ---------- */
 /* Bara de unelte (doar pe ecran) */
