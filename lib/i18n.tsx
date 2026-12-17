@@ -45,6 +45,9 @@ const en = {
   sendFeedback: "Send feedback",
   feedbackSent: "Feedback sent. Thank you!",
   saveError: "We couldn't save your rating. Please try again.",
+  phoneInvalid: "Please enter a valid phone number (9–15 digits).",
+  charsLeft: (n: number) =>
+    `${new Intl.NumberFormat("en-GB").format(n)} ${n === 1 ? "character" : "characters"} remaining`,
   // 404
   notFoundTitle: "Page not found",
   notFoundText: "This link doesn't exist or is no longer active.",
@@ -89,6 +92,13 @@ const ro: Dict = {
   sendFeedback: "Trimite feedbackul",
   feedbackSent: "Feedback trimis. Mulțumim!",
   saveError: "Nu am putut salva nota. Încearcă din nou.",
+  phoneInvalid: "Te rugăm să introduci un număr de telefon valid (9–15 cifre).",
+  // Româna cere „de” după numerele ale căror ultime două cifre sunt 00 sau 20–99
+  charsLeft: (n) => {
+    const r = n % 100;
+    const noun = n === 1 ? "caracter rămas" : `${n !== 0 && (r === 0 || r >= 20) ? "de " : ""}caractere rămase`;
+    return `${new Intl.NumberFormat("ro-RO").format(n)} ${noun}`;
+  },
   notFoundTitle: "Pagina nu există",
   notFoundText: "Acest link nu există sau nu mai este activ.",
 };

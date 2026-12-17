@@ -14,11 +14,38 @@ create table if not exists public.feedback (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id) on delete cascade,
   rating smallint not null check (rating between 1 and 5),
-  message text check (length(message) <= 2000),
-  contact text check (length(contact) <= 200),
+  message text,
+  contact text,
   status text not null default 'new' check (status in ('new', 'resolved')),
   created_at timestamptz not null default now()
 );
+
+-- Limite (aceleași ca în RatingFlow.tsx): mesaj max 1000 caractere, telefon 9–15 cifre.
+-- Le impune mereu submit_feedback (singura cale prin care se scriu mesaj/telefon).
+-- Pe tabel se adaugă doar dacă datele existente le respectă deja: un rând vechi
+-- care nu le respectă (ex. contact introdus ca email) ar bloca altfel și
+-- „Marchează rezolvat” pe acel rând.
+alter table public.feedback drop constraint if exists feedback_message_check;
+alter table public.feedback drop constraint if exists feedback_contact_check;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'feedback_message_len') then
+    if exists (select 1 from public.feedback where char_length(message) > 1000) then
+      raise notice 'feedback_message_len nu a fost adăugat: există mesaje > 1000 caractere';
+    else
+      alter table public.feedback add constraint feedback_message_len
+        check (char_length(message) <= 1000);
+    end if;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'feedback_contact_phone') then
+    if exists (select 1 from public.feedback where contact !~ '^[0-9]{9,15}$') then
+      raise notice 'feedback_contact_phone nu a fost adăugat: există contacte care nu sunt telefoane de 9–15 cifre';
+    else
+      alter table public.feedback add constraint feedback_contact_phone
+        check (contact ~ '^[0-9]{9,15}$');
+    end if;
+  end if;
+end $$;
 
 create index if not exists feedback_business_created_idx
   on public.feedback (business_id, created_at desc);
@@ -62,23 +89,36 @@ create or replace function public.submit_feedback(
   p_slug text, p_rating int, p_message text, p_contact text, p_id uuid default null)
 returns uuid
 language plpgsql security definer set search_path = public as $$
-declare v_biz uuid; v_id uuid;
+declare
+  v_biz uuid; v_id uuid;
+  v_msg text := nullif(trim(p_message), '');
+  v_phone text := nullif(trim(p_contact), '');
 begin
+  if p_rating is null or p_rating not between 1 and 5 then
+    raise exception 'invalid_rating' using errcode = '22023';
+  end if;
+  if char_length(v_msg) > 1000 then
+    raise exception 'message_too_long' using errcode = '22001';
+  end if;
+  if v_phone is not null and v_phone !~ '^[0-9]{9,15}$' then
+    raise exception 'invalid_phone' using errcode = '22023';
+  end if;
+
   select id into v_biz from public.businesses where slug = p_slug;
   if v_biz is null then raise exception 'business not found'; end if;
 
   if p_id is not null then
     update public.feedback
        set rating = p_rating,
-           message = coalesce(nullif(trim(p_message), ''), message),
-           contact = coalesce(nullif(trim(p_contact), ''), contact)
+           message = coalesce(v_msg, message),
+           contact = coalesce(v_phone, contact)
      where id = p_id and business_id = v_biz and created_at > now() - interval '1 hour'
     returning id into v_id;
     if v_id is not null then return v_id; end if;
   end if;
 
   insert into public.feedback (business_id, rating, message, contact)
-  values (v_biz, p_rating, nullif(trim(p_message), ''), nullif(trim(p_contact), ''))
+  values (v_biz, p_rating, v_msg, v_phone)
   returning id into v_id;
   return v_id;
 end;

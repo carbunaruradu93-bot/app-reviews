@@ -3,8 +3,14 @@ import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 
-// Doar cifre (și la paste); limita de 15 cifre se aplică după curățare
-const digitsOnly = (v: string) => v.replace(/\D/g, "").slice(0, 15);
+// Limite comune cu supabase/schema.sql
+const MSG_MAX = 1000;
+const PHONE_MIN = 9;   // E.164: număr național fără prefix, minim uzual
+const PHONE_MAX = 15;  // E.164: maxim 15 cifre
+const COUNTER_WARN = 100;
+
+const digitsOnly = (v: string) => v.replace(/\D/g, "").slice(0, PHONE_MAX);
+const phoneValid = (v: string) => v === "" || (v.length >= PHONE_MIN && v.length <= PHONE_MAX);
 
 type Props = { slug: string; name: string; googleUrl: string | null };
 
@@ -15,6 +21,7 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
   const [contact, setContact] = useState("");
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState("");
+  const [phoneTouched, setPhoneTouched] = useState(false);
   // O singură înregistrare pe vizită: prima notă o creează, restul o actualizează
   const fid = useRef<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -34,6 +41,26 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
     });
     queue.current = run.catch(() => {});
     return run;
+  }
+
+  // maxLength s-ar aplica textului lipit ÎNAINTE de curățare ("+40 (721) 555-123"
+  // ar fi tăiat la 15 caractere), așa că la paste inserăm noi doar cifrele.
+  function onPhonePaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    e.preventDefault();
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? contact.length;
+    const end = el.selectionEnd ?? contact.length;
+    const next = digitsOnly(contact.slice(0, start) + e.clipboardData.getData("text") + contact.slice(end));
+    setContact(next);
+  }
+
+  const phoneOk = phoneValid(contact);
+  const showPhoneErr = phoneTouched && !phoneOk;
+  const left = MSG_MAX - msg.length;
+
+  async function submit() {
+    if (!phoneOk) { setPhoneTouched(true); document.getElementById("c")?.focus(); return; }
+    try { await save(rating, msg.trim(), contact || null); setSent(true); } catch {}
   }
 
   function pick(n: number) {
@@ -73,15 +100,21 @@ export default function RatingFlow({ slug, name, googleUrl }: Props) {
           <h2>{t.sorry}</h2>
           <p>{t.tellUs}</p>
           <label htmlFor="m">{t.whatBetter}</label>
-          <textarea id="m" rows={4} value={msg} onChange={(e) => setMsg(e.target.value)} />
+          <textarea id="m" rows={4} maxLength={MSG_MAX} aria-describedby="m-count" value={msg}
+            onChange={(e) => setMsg(e.target.value.slice(0, MSG_MAX))} />
+          <p id="m-count" className={`counter${left < COUNTER_WARN ? " low" : ""}`} aria-live="polite">
+            {t.charsLeft(left)}
+          </p>
           <label htmlFor="c">{t.phoneOptional}</label>
           <input id="c" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="tel"
-            value={contact} onChange={(e) => setContact(digitsOnly(e.target.value))} />
+            maxLength={PHONE_MAX} value={contact}
+            aria-invalid={showPhoneErr} aria-describedby={showPhoneErr ? "c-err" : undefined}
+            onChange={(e) => setContact(digitsOnly(e.target.value))}
+            onPaste={onPhonePaste}
+            onBlur={() => setPhoneTouched(true)} />
+          {showPhoneErr && <p id="c-err" role="alert" className="err field-err">{t.phoneInvalid}</p>}
           <div className="row">
-            <button className="btn" disabled={sent || !msg.trim()}
-              onClick={async () => {
-                try { await save(rating, msg.trim(), contact || null); setSent(true); } catch {}
-              }}>
+            <button className="btn" disabled={sent || !msg.trim()} onClick={submit}>
               {t.sendFeedback}
             </button>
             {googleUrl && (
