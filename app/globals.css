@@ -59,7 +59,7 @@ input,textarea{
   transition:border-color .15s,box-shadow .15s;
 }
 textarea{resize:vertical;min-height:110px;display:block}
-input::placeholder,textarea::placeholder{color:var(--muted);opacity:.7}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 input:hover,textarea:hover{border-color:var(--muted)}
 input:focus,textarea:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 4px var(--ring)}
 input[aria-invalid=true]{border-color:var(--bad)}
@@ -175,6 +175,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .meter > span{display:block;height:100%;width:0;border-radius:inherit;transition:width .2s var(--ease),background-color .3s}
 .counter{margin:6px 0 0;font-size:.82rem;color:var(--muted);text-align:right;transition:color .2s}
 .counter.low{color:var(--warn);font-weight:600}
+.send-hint{text-align:center}
 .success{text-align:center !important}
 .check-anim{display:block;margin:4px auto 12px}
 .check-circle{stroke:var(--green);stroke-dasharray:151;stroke-dashoffset:151;animation:draw .55s var(--ease) forwards}
@@ -241,6 +242,8 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(16,32,40,.12)}
 .tabs .count{font-size:.75rem;padding:2px 7px;border-radius:999px;background:var(--line);color:var(--muted);font-variant-numeric:tabular-nums}
 .tabs button.on .count{background:var(--green);color:var(--on-accent)}
+/* Telefon: filele feedbackului ocupă tot rândul, împărțite egal (nu mai ating marginea cardului) */
+@media (max-width:520px){.list-head .tabs{display:flex;width:100%}.list-head .tabs button{flex:1 1 0;justify-content:center;padding:8px 6px;min-width:0}}
 .empty{padding:18px 0 6px;text-align:center}
 .fb-list{display:flex;flex-direction:column}
 /* Colaps lin la „Marchează rezolvat”: rândul grilei trece de la 1fr la 0fr */
@@ -258,7 +261,9 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .fb::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:12px 0 0 12px;background:var(--good)}
 .fb.mid::before{background:var(--warn)}
 .fb.bad::before{background:var(--bad)}
-.fb.resolved{opacity:.72}
+/* Rezolvat: fundal mai stins în loc de opacitate (textul își păstrează contrastul, ≥ 4.5:1) */
+.fb.resolved{background:var(--bg)}
+.fb.resolved::before{opacity:.45}
 .fb-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .fb-date{font-size:.85rem}
 .fb.silent{padding-top:9px;padding-bottom:9px}

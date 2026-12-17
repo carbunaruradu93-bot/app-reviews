@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { useI18n } from "@/lib/i18n";
+import { useDocTitle } from "@/components/useDocTitle";
 import { APP_NAME } from "@/lib/site-config";
 import BusinessLogo from "@/components/BusinessLogo";
 import { PrinterIcon } from "@/components/icons";
@@ -89,6 +90,7 @@ function Card({ copy, name, logoUrl, url, look, headline, showLink, showBadge }:
 
 export default function PrintCard({ name, logoUrl, url }: { name: string; logoUrl: string | null; url: string }) {
   const { t } = useI18n();
+  useDocTitle(t.docTitle.print);
   const uid = useId();
   // Valori implicite fixe: server și client randează la fel (fără diferențe la hidratare)
   const [paper, setPaper] = useState<Paper>("A5");

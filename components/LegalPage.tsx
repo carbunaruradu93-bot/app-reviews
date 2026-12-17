@@ -3,6 +3,7 @@
 // Numele, compania, locația și emailul vin din lib/site-config.ts; textele sunt în lib/i18n.tsx (privacy/terms).
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
+import { useDocTitle } from "@/components/useDocTitle";
 import SiteNav, { SiteFooter } from "@/components/SiteNav";
 import { APP_NAME, COMPANY_LEGAL_NAME, COMPANY_LOCATION, CONTACT_EMAIL, LEGAL_UPDATED } from "@/lib/site-config";
 
@@ -12,6 +13,7 @@ const fmt = (d: string, locale: string) =>
 export default function LegalPage({ kind, year }: { kind: "privacy" | "terms"; year: number }) {
   const { t } = useI18n();
   const doc = t[kind];
+  useDocTitle(doc.title);
   return (
     <div className="site">
       <SiteNav />

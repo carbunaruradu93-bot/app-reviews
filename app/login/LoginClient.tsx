@@ -3,19 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { useDocTitle } from "@/components/useDocTitle";
 import AuthShell, { GoogleG, PasswordInput } from "@/components/AuthShell";
 import { AnimatedCheck } from "@/components/icons";
-import { authErrorKey, DEFAULT_NEXT, emailLooksValid, PASSWORD_MIN, type AuthErrorKey } from "@/lib/auth";
+import { authErrorKey, DEFAULT_NEXT, emailLooksValid, PASSWORD_MIN, passwordTooLong, type AuthErrorKey } from "@/lib/auth";
 
 export type Mode = "signin" | "signup" | "forgot";
 type View = "form" | "checkEmail" | "forgotDone";
 const RESEND_S = 60;
-type FieldKey = "errEmail" | "errPassword" | "errShort";
+type FieldKey = "errEmail" | "errPassword" | "errShort" | "errLong";
 
 export default function LoginClient({ initialMode, next, initialError }: {
   initialMode: Mode; next: string | null; initialError: AuthErrorKey | null;
 }) {
   const { t } = useI18n();
+  useDocTitle(t.docTitle.signIn);
   const a = t.auth;
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -89,6 +91,7 @@ export default function LoginClient({ initialMode, next, initialError }: {
     if (!emailLooksValid(email)) fe.email = "errEmail";
     if (mode === "signin" && !password) fe.password = "errPassword";
     if (mode === "signup" && (password.length < PASSWORD_MIN || !password.trim())) fe.password = "errShort";
+    else if (mode === "signup" && passwordTooLong(password)) fe.password = "errLong";
     setFieldErr(fe);
     const first = fe.email ? "e" : fe.password ? "p" : null;
     if (first) document.getElementById(first)?.focus();
@@ -152,7 +155,7 @@ export default function LoginClient({ initialMode, next, initialError }: {
     const check = view === "checkEmail";
     return (
       <AuthShell>
-        <div className="auth-done" aria-live="polite">
+        <div className="auth-done">
           <AnimatedCheck size={60} />
           <h1 ref={headingRef} tabIndex={-1}>{check ? a.checkTitle : a.forgotDoneTitle}</h1>
           <p className="muted">{check ? a.checkText(email.trim()) : a.forgotDone}</p>
@@ -180,7 +183,8 @@ export default function LoginClient({ initialMode, next, initialError }: {
     <AuthShell>
       <h1 ref={headingRef} tabIndex={-1} className="auth-title">{title}</h1>
       <p className="muted auth-sub">{sub}</p>
-      <div aria-live="polite">{alert}</div>
+      {/* role="alert" se anunță singur; fără aria-live în jur (altfel ar fi citit de două ori) */}
+      {alert}
 
       {mode !== "forgot" && (
         <>

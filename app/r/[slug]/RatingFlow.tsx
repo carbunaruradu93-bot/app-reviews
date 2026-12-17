@@ -250,9 +250,12 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
             <label htmlFor="website">{t.honeypot}</label>
             <input id="website" name="website" ref={honeypot} type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
           </div>
-          <button className="btn btn-block" disabled={!msg.trim() || sending} aria-busy={sending} onClick={submit}>
+          <button className="btn btn-block" disabled={!msg.trim() || sending} aria-busy={sending} onClick={submit}
+            aria-describedby={msg.trim() ? undefined : "m-req"}>
             {sending ? t.sending : t.sendFeedback}
           </button>
+          {/* De ce e dezactivat butonul: fără mesaj nu e nimic de trimis (nota e deja salvată) */}
+          {!msg.trim() && <p id="m-req" className="muted hint send-hint">{t.msgRequired}</p>}
           {cooldownLeft > 0 && <p role="status" className="notice">{t.cooldown(cooldownLeft)}</p>}
         </div>
       )}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { useDocTitle } from "@/components/useDocTitle";
 import Link from "next/link";
 import { CheckIcon, CopyIcon, DownloadIcon, MessageIcon, PhoneIcon, PrinterIcon, StarIcon, StarsRow } from "@/components/icons";
 import LogoEditor from "./LogoEditor";
@@ -54,6 +55,7 @@ function useFlash() {
 
 export default function DashboardClient({ business, initialItems, origin, stats }: { business: Biz | null; initialItems: Item[]; origin: string; stats: Stats | null }) {
   const { t } = useI18n();
+  useDocTitle(t.docTitle.dashboard);
   const sb = supabaseBrowser();
   const [biz, setBiz] = useState(business);
   const [items, setItems] = useState(initialItems);
@@ -174,6 +176,17 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const visible = items.filter((i) =>
     tab === "all" ? true : tab === "resolved" ? isResolved(i) : isUnread(i) || leaving.has(i.id));
   const tabs: [Tab, string][] = [["unread", t.tabUnread], ["resolved", t.tabResolved], ["all", t.tabAll]];
+  // Model ARIA „tabs”: un singur Tab în listă, săgețile / Home / End schimbă fila și mută focusul
+  function onTabKey(e: React.KeyboardEvent<HTMLButtonElement>, i: number) {
+    const last = tabs.length - 1;
+    const to = e.key === "ArrowRight" ? (i === last ? 0 : i + 1)
+      : e.key === "ArrowLeft" ? (i === 0 ? last : i - 1)
+      : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    setTab(tabs[to][0]);
+    document.getElementById(`fb-tab-${tabs[to][0]}`)?.focus();
+  }
   const empty = tab === "unread" ? t.emptyUnread : tab === "resolved" ? t.emptyResolved : t.noFeedback;
 
   return (
@@ -239,8 +252,9 @@ export default function DashboardClient({ business, initialItems, origin, stats 
         <div className="list-head">
           <h2>{t.feedback}</h2>
           <div className="tabs" role="tablist" aria-label={t.tabsLabel}>
-            {tabs.map(([k, label]) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k}
+            {tabs.map(([k, label], idx) => (
+              <button key={k} id={`fb-tab-${k}`} type="button" role="tab" aria-selected={tab === k}
+                aria-controls="fb-panel" tabIndex={tab === k ? 0 : -1} onKeyDown={(e) => onTabKey(e, idx)}
                 className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
                 {label} <span className="count">{counts[k]}</span>
               </button>
@@ -255,8 +269,8 @@ export default function DashboardClient({ business, initialItems, origin, stats 
           </p>
         )}
         {listErr && <ErrorLine k={listErr} />}
-        {visible.length === 0 && <p className="muted empty">{empty}</p>}
-        <div className="fb-list" role="tabpanel">
+        <div className="fb-list" role="tabpanel" id="fb-panel" aria-labelledby={`fb-tab-${tab}`}>
+          {visible.length === 0 && <p className="muted empty">{empty}</p>}
           {visible.map((i) => (
             <div key={i.id} className={`fb-wrap${leaving.has(i.id) ? " leaving" : ""}`}>
               <div className="fb-clip">

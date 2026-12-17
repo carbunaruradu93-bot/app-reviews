@@ -99,6 +99,7 @@ const en = {
   sentTitle: "Thanks for your feedback!",
   sentText: "Your message went straight to the owner. We'll use it to do better.",
   saveError: "We couldn't save your rating. Please try again.",
+  msgRequired: "Write a message to send it.",
   rateLimited: "Lots of ratings are coming in right now. Please try again in a minute.",
   phoneInvalid: "Please enter a valid phone number (9–15 digits).",
   charsLeft: (n: number) =>
@@ -261,6 +262,7 @@ const en = {
     errEmail: "Enter a valid email address.",
     errPassword: "Enter your password.",
     errShort: "Use at least 8 characters.",
+    errLong: "This password is too long. Use at most 72 characters (emoji and accented letters count as more).",
     errors: {
       invalidCredentials: "Email or password is incorrect.",
       emailNotConfirmed: "Please confirm your email first. Check your inbox for the confirmation link.",
@@ -402,6 +404,16 @@ const en = {
   // 404
   notFoundTitle: "Page not found",
   notFoundText: "This link doesn't exist or is no longer active.",
+  notFoundHome: "Go to the homepage",
+  // <title> of each page (set after mount; the server always sends English)
+  docTitle: {
+    landing: "Feedback and review management for local businesses",
+    signIn: "Sign in",
+    resetPassword: "Reset password",
+    dashboard: "Dashboard",
+    print: "Print QR card",
+    notFound: "Page not found",
+  },
 };
 
 type Dict = typeof en;
@@ -503,6 +515,7 @@ const ro: Dict = {
   sentTitle: "Mulțumim pentru feedback!",
   sentText: "Mesajul a ajuns direct la proprietar. Îl vom folosi ca să ne îmbunătățim.",
   saveError: "Nu am putut salva nota. Încearcă din nou.",
+  msgRequired: "Scrie un mesaj ca să-l poți trimite.",
   rateLimited: "Primim multe note chiar acum. Încearcă din nou peste un minut.",
   phoneInvalid: "Te rugăm să introduci un număr de telefon valid (9–15 cifre).",
   // Româna cere „de” după numerele ale căror ultime două cifre sunt 00 sau 20–99
@@ -662,6 +675,7 @@ const ro: Dict = {
     errEmail: "Introdu o adresă de email validă.",
     errPassword: "Introdu parola.",
     errShort: "Folosește minim 8 caractere.",
+    errLong: "Parola e prea lungă. Folosește maximum 72 de caractere (emoji și literele cu diacritice contează mai mult).",
     errors: {
       invalidCredentials: "Emailul sau parola nu sunt corecte.",
       emailNotConfirmed: "Confirmă mai întâi adresa de email. Caută linkul de confirmare în inbox.",
@@ -802,6 +816,15 @@ const ro: Dict = {
   },
   notFoundTitle: "Pagina nu există",
   notFoundText: "Acest link nu există sau nu mai este activ.",
+  notFoundHome: "Mergi la pagina principală",
+  docTitle: {
+    landing: "Gestionare de feedback și recenzii pentru afaceri locale",
+    signIn: "Autentificare",
+    resetPassword: "Resetare parolă",
+    dashboard: "Panou",
+    print: "Printează cardul QR",
+    notFound: "Pagina nu există",
+  },
 };
 
 const dicts: Record<Lang, Dict> = { en, ro };
