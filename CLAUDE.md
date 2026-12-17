@@ -49,11 +49,11 @@ Implemented (see `ROADMAP.md`, Phase 1):
 - WhatsApp reply drawer with rating-aware EN/RO templates
 - Logo upload/replace/remove; EN/RO toggle everywhere
 
-SQL to confirm as run in Supabase (user ticks these; first three confirmed 2026-12-17):
+SQL to confirm as run in Supabase (user ticks these; all four confirmed 2026-12-17):
 - [x] `supabase/schema.sql` (latest version, incl. `submit_feedback` with `p_id` and limits)
 - [x] `supabase/migrations/003_business_logos.sql` (logo column, `public_business` with `logo_url`, bucket + policies)
 - [x] `supabase/migrations/004_funnel_events.sql` (`funnel_events`, `track_event`)
-- [ ] `supabase/migrations/005_business_stats.sql` (`business_stats(uuid)` for Impact & statistics)
+- [x] `supabase/migrations/005_business_stats.sql` (`business_stats(uuid)` for Impact & statistics)
 
 ## Workflow
 - Plans for Phase 2 (AI replies, email alerts) and Phase 3 (QR tags, CRM, rate limiting, GBP API): `ROADMAP.md`.
