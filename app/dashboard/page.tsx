@@ -16,7 +16,7 @@ export default async function Dashboard() {
   return <DashboardClient business={biz} initialItems={items ?? []} origin={await requestOrigin()} stats={stats} />;
 }
 
-// Varianta completă: RPC-ul business_stats (migrarea 005), un singur apel, RLS limitează la afacerea proprie.
+// Varianta completă: RPC-ul business_stats (migrarea 005), un singur apel, SECURITY DEFINER care verifică proprietarul.
 // Dacă 005 nu e rulată încă, cădem pe numărători totale (004) + feedbackul deja încărcat; pagina nu se strică.
 async function loadStats(sb: Sb, id: string, items: FbRow[]): Promise<Stats> {
   const { data, error } = await sb.rpc("business_stats", { p_business_id: id });

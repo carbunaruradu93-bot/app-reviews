@@ -88,7 +88,9 @@ $$;
 -- Clienții anonimi trimit nota fără acces direct la tabel.
 -- Primul apel creează rândul și îi întoarce id-ul; apelurile cu p_id îl actualizează
 -- (aceeași vizită: schimbă nota sau adaugă mesajul), doar în prima oră.
+-- Versiunile vechi (fără p_id) se șterg: aplicația trimite mereu p_id, deci apelează doar varianta cu 5 argumente
 drop function if exists public.submit_feedback(text, int, text, text);
+drop function if exists public.submit_feedback(text, smallint, text, text);
 create or replace function public.submit_feedback(
   p_slug text, p_rating int, p_message text, p_contact text, p_id uuid default null)
 returns uuid
@@ -132,6 +134,59 @@ revoke all on function public.public_business(text) from public;
 revoke all on function public.submit_feedback(text, int, text, text, uuid) from public;
 grant execute on function public.public_business(text) to anon, authenticated;
 grant execute on function public.submit_feedback(text, int, text, text, uuid) to anon, authenticated;
+
+-- Statistici pentru dashboard (identic cu migrations/005_business_stats.sql).
+-- SECURITY DEFINER cu verificare explicită a proprietarului; doar utilizatori autentificați.
+-- Corpul plpgsql nu e validat la creare, deci merge chiar dacă funnel_events (004) nu există încă.
+drop function if exists public.business_stats(uuid);
+create function public.business_stats(p_business_id uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone 'Europe/Bucharest')::date;
+  v_out jsonb;
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.businesses b where b.id = p_business_id and b.owner_id = auth.uid()
+  ) then
+    raise exception 'not_found' using errcode = '42501';
+  end if;
+
+  with
+  r(k, since) as (values
+    ('7',   now() - interval '7 days'),
+    ('30',  now() - interval '30 days'),
+    ('all', '-infinity'::timestamptz)),
+  ev as (select e.kind, e.created_at from public.funnel_events e where e.business_id = p_business_id),
+  fb as (select f.rating, f.message, f.created_at from public.feedback f where f.business_id = p_business_id),
+  days as (select (v_today - g)::date as d from generate_series(13, 0, -1) g)
+  select jsonb_build_object(
+    'ranges', (select jsonb_object_agg(r.k, jsonb_build_object(
+        'scans',   (select count(*) from ev where ev.kind = 'view' and ev.created_at >= r.since),
+        'google',  (select count(*) from ev where ev.kind = 'google_click' and ev.created_at >= r.since),
+        'ratings', (select count(*) from fb where fb.created_at >= r.since),
+        'private', (select count(*) from fb where fb.created_at >= r.since and fb.rating <= 3 and fb.message is not null),
+        'dist',    (select jsonb_build_array(
+                      count(*) filter (where fb.rating = 1), count(*) filter (where fb.rating = 2),
+                      count(*) filter (where fb.rating = 3), count(*) filter (where fb.rating = 4),
+                      count(*) filter (where fb.rating = 5))
+                    from fb where fb.created_at >= r.since)
+      )) from r),
+    'daily', (select jsonb_agg(jsonb_build_object(
+        'd', to_char(days.d, 'YYYY-MM-DD'),
+        'scans',   (select count(*) from ev where ev.kind = 'view'
+                      and (ev.created_at at time zone 'Europe/Bucharest')::date = days.d),
+        'ratings', (select count(*) from fb
+                      where (fb.created_at at time zone 'Europe/Bucharest')::date = days.d)
+      ) order by days.d) from days)
+  ) into v_out;
+
+  return v_out;
+end;
+$$;
+
+revoke execute on function public.business_stats(uuid) from public, anon;
+grant execute on function public.business_stats(uuid) to authenticated;
 
 -- Rulează și migrările din supabase/migrations/ (003 logouri, 004 funnel, 005 statistici), în ordine.
 

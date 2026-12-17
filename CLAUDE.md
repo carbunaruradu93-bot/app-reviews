@@ -30,7 +30,7 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 - **Changing a function's return type** (or arguments): `DROP FUNCTION IF EXISTS name(argtypes);` before `CREATE FUNCTION`, otherwise Postgres error `42P13`.
 - In storage policies, qualify `objects.name` (unqualified `name` can resolve to `businesses.name` inside subqueries).
 - End migrations with `notify pgrst, 'reload schema';`.
-- Anonymous visitors never touch tables directly: only `SECURITY DEFINER` RPCs (`public_business`, `submit_feedback`, `track_event`) that validate input (slug exists, allowed values, lengths) and `grant execute` to `anon, authenticated` only.
+- Anonymous visitors never touch tables directly: only `SECURITY DEFINER` RPCs (`public_business`, `submit_feedback`, `track_event`; owner-only `business_stats` is `authenticated` only) that validate input (slug exists, allowed values, lengths) and `grant execute` to `anon, authenticated` only.
 
 ## Hard conventions
 - **Bilingual UI**: English default, Romanian second. Every visible string lives in `lib/i18n.tsx` (both `en` and `ro`; `ro` is typed against `en`, so missing keys fail the build). First render (SSR + hydration) is always EN; the saved choice from `localStorage` is applied after mount. Never branch on `window` during render, never format dates without a fixed `timeZone` (`Europe/Bucharest`).
@@ -44,16 +44,17 @@ Review-collection app for local businesses: customers scan a QR code, rate their
 Implemented (see `ROADMAP.md`, Phase 1):
 - Public review flow: SVG stars, low/high rating paths, honeypot, 45 s cooldown, thank-you state
 - Dashboard: KPIs, Unread/Resolved/All tabs, resolve animation
-- Impact & statistics (collapsed by default, below KPIs): 7d/30d/all-time switcher, funnel bars (scans → ratings → Google clicks + private feedback), 5★→1★ distribution, 14-day scans/ratings trend, rule-based EN/RO insight. Data from RPC `business_stats` (migration 005, SECURITY INVOKER, RLS-scoped); without 005 it falls back to all-time counts + loaded feedback
+- Impact & statistics (collapsed by default, below KPIs): 7d/30d/all-time switcher, funnel bars (scans → ratings → Google clicks + private feedback), 5★→1★ distribution, 14-day scans/ratings trend, rule-based EN/RO insight. Data from RPC `business_stats` (migration 005, SECURITY DEFINER with explicit owner check, `authenticated` only); without 005 it falls back to all-time counts + loaded feedback
 - Link & QR: copy link, copy invite message, QR PNG download, printable A5/A4 card
 - WhatsApp reply drawer with rating-aware EN/RO templates
 - Logo upload/replace/remove; EN/RO toggle everywhere
 
-SQL to confirm as run in Supabase (user ticks these; all four confirmed 2026-12-17):
+SQL to confirm as run in Supabase (user ticks these; all four confirmed 2026-12-17; 005 verified working on `/dashboard` with the SECURITY DEFINER version):
 - [x] `supabase/schema.sql` (latest version, incl. `submit_feedback` with `p_id` and limits)
 - [x] `supabase/migrations/003_business_logos.sql` (logo column, `public_business` with `logo_url`, bucket + policies)
 - [x] `supabase/migrations/004_funnel_events.sql` (`funnel_events`, `track_event`)
-- [x] `supabase/migrations/005_business_stats.sql` (`business_stats(uuid)` for Impact & statistics)
+- [x] `supabase/migrations/005_business_stats.sql` (`business_stats(uuid)`, SECURITY DEFINER; verified working)
+- [ ] Drop leftover overload `submit_feedback(text, smallint, text, text)` returning `void` (unused; also in `schema.sql` now)
 
 ## Workflow
 - Plans for Phase 2 (AI replies, email alerts) and Phase 3 (QR tags, CRM, rate limiting, GBP API): `ROADMAP.md`.

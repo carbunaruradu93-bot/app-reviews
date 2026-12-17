@@ -4,15 +4,15 @@
 --   daily: last 14 calendar days (Europe/Bucharest) with scans and ratings per day
 -- Run once in Supabase > SQL Editor. Safe to re-run (idempotent).
 --
--- SECURITY INVOKER (the default): the function runs with the caller's rights, so the
--- existing RLS policies ("owner select" on feedback and funnel_events) still apply.
--- The explicit owner check below only turns "not yours" into a clear error.
--- Only signed-in users may call it; anonymous visitors cannot.
+-- SECURITY DEFINER: the function reads funnel_events / feedback itself, so clients
+-- never need direct read access to funnel_events. Because it bypasses RLS, the owner
+-- check below is the guard: it only answers for a business owned by auth.uid().
+-- Only signed-in users may call it (revoked from PUBLIC and anon).
 
 drop function if exists public.business_stats(uuid);
 create function public.business_stats(p_business_id uuid)
 returns jsonb
-language plpgsql stable security invoker set search_path = public as $$
+language plpgsql stable security definer set search_path = public as $$
 declare
   v_today date := (now() at time zone 'Europe/Bucharest')::date;
   v_out jsonb;
@@ -56,7 +56,7 @@ begin
 end;
 $$;
 
-revoke all on function public.business_stats(uuid) from public, anon;
+revoke execute on function public.business_stats(uuid) from public, anon;
 grant execute on function public.business_stats(uuid) to authenticated;
 
 notify pgrst, 'reload schema';
