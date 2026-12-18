@@ -23,3 +23,9 @@ export const ratio = (part: number | null, whole: number | null) =>
   part === null || whole === null || whole <= 0 ? null : Math.min(1, Math.max(0, part / whole));
 
 export const fmtPct = (r: number | null) => (r === null ? "–" : `${Math.round(r * 100)}%`);
+
+// Lista de feedback din panou: rânduri pe pagină (prima de pe server, restul cu „Încarcă mai vechi”)
+// și numerele din file pentru toate rândurile. Aici, nu în DashboardClient: o constantă exportată
+// dintr-un modul "use client" nu poate fi folosită în page.tsx (server).
+export const FEEDBACK_PAGE = 200;
+export type FeedbackCounts = { unread: number; resolved: number; all: number };

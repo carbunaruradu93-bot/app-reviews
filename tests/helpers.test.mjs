@@ -124,3 +124,37 @@ test("Turnstile siteverify: env override and non-production deployments", () => 
   assert.ok(checkSiteverify({ success: true, hostname: "example.com" }, "https://e-kudos.com", {}).ok);
   assert.equal(checkSiteverify({ ...ok, hostname: "evil.com" }, "https://e-kudos.com", preview).reason, "hostname");
 });
+
+import { cpLength, cpSlice, mbCeil } from "../lib/text.ts";
+
+test("cpLength counts Unicode code points like Postgres char_length", () => {
+  assert.equal(cpLength(""), 0);
+  assert.equal(cpLength("abc"), 3);
+  assert.equal(cpLength("ăîșțâ"), 5);
+  assert.equal(cpLength("😀"), 1); // 2 unități UTF-16
+  assert.equal(cpLength("😀".repeat(1000)), 1000);
+  assert.equal("😀".repeat(1000).length, 2000);
+  for (const s of ["\uD800x", "x\uDC00", "\uD83D", "a😀\uD83Db"]) assert.equal(cpLength(s), [...s].length, JSON.stringify(s));
+});
+
+test("cpSlice never splits a surrogate pair", () => {
+  assert.equal(cpSlice("abc", 2), "ab");
+  assert.equal(cpSlice("abc", 0), "");
+  assert.equal(cpSlice("abc", -1), "");
+  assert.equal(cpSlice("abc", 10), "abc");
+  assert.equal(cpSlice("a😀b", 2), "a😀");
+  const big = "😀".repeat(1200);
+  const cut = cpSlice(big, 1000);
+  assert.equal(cpLength(cut), 1000);
+  assert.equal(cut, "😀".repeat(1000));
+  assert.ok(!/[\uD800-\uDBFF]$/.test(cpSlice("x😀".repeat(600), 1001)), "no lone high surrogate");
+});
+
+test("mbCeil rounds file sizes up so just-over-limit never reads 2.0 MB", () => {
+  const MB = 1024 * 1024;
+  assert.equal(mbCeil(2 * MB + 1), "2.1");
+  assert.equal(mbCeil(2 * MB + 50 * 1024), "2.1");
+  assert.equal(mbCeil(2.5 * MB), "2.5");
+  assert.equal(mbCeil(3 * MB), "3.0");
+  assert.equal(mbCeil(10 * MB + 1), "10.1");
+});

@@ -256,8 +256,14 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(16,32,40,.12)}
 .tabs .count{font-size:.75rem;padding:2px 7px;border-radius:999px;background:var(--line);color:var(--muted);font-variant-numeric:tabular-nums}
 .tabs button.on .count{background:var(--green);color:var(--on-accent)}
-/* Telefon: filele feedbackului ocupă tot rândul, împărțite egal (nu mai ating marginea cardului) */
-@media (max-width:520px){.list-head .tabs{display:flex;width:100%}.list-head .tabs button{flex:1 1 0;justify-content:center;padding:8px 6px;min-width:0}}
+/* Telefon: filele feedbackului ocupă tot rândul (nu mai ating marginea cardului); lățimea urmează
+   textul (flex-basis auto, fără min-width:0), deci „Rezolvate 123” nu mai intră peste fila vecină */
+@media (max-width:520px){.list-head .tabs{display:flex;width:100%}.list-head .tabs button{flex:1 1 auto;justify-content:center;padding:8px 6px}}
+/* Ecran îngust: numărul trece sub etichetă, ca trei file cu numere de 3 cifre să încapă și la 320px */
+@media (max-width:440px){
+  .list-head .tabs button{flex-direction:column;gap:4px;padding:7px 4px;font-size:.84rem}
+  .list-head .tabs .count{padding:1px 7px}
+}
 .empty{padding:18px 0 6px;text-align:center}
 .fb-list{display:flex;flex-direction:column}
 /* Colaps lin la „Marchează rezolvat”: rândul grilei trece de la 1fr la 0fr */
@@ -283,6 +289,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .fb.silent{padding-top:9px;padding-bottom:9px}
 .fb-nomsg{font-size:.85rem;font-style:italic}
 .list-note{margin:-4px 0 12px;font-size:.85rem;overflow-wrap:anywhere}
+.load-more{display:flex;justify-content:center;margin-top:6px}
 .fb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
 .fb-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}
 .stars-row{display:inline-flex;gap:1px;line-height:0}
@@ -421,11 +428,13 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 
 /* Notă „de ce note > mesaje” */
 .note-wrap{position:relative;display:inline-flex}
+/* Zonă de atingere 28px (36px pe ecran tactil); marginea negativă păstrează locul vechi de 22px în rând */
 .note-btn{
-  display:inline-grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:50%;
+  display:inline-grid;place-items:center;width:28px;height:28px;margin:-3px;padding:0;border:0;border-radius:50%;
   background:none;color:var(--muted);cursor:pointer;transition:color .2s,background-color .2s;
 }
 .note-btn:hover,.note-btn[aria-expanded=true]{color:var(--green-600);background:var(--green-50)}
+@media (pointer:coarse){.note-btn{width:36px;height:36px;margin:-7px}}
 .note-pop{
   position:absolute;z-index:5;top:calc(100% + 6px);left:-60px;width:min(260px,calc(100vw - 72px));
   padding:9px 11px;border-radius:10px;background:var(--ink);color:var(--card);
@@ -760,6 +769,9 @@ html:has(.site){scroll-behavior:smooth;scroll-padding-top:76px}
 .site-contact{margin:0;font-size:.9rem;overflow-wrap:anywhere}
 .site-contact a,.legal a{color:var(--green-600)}
 .site-footer-links{display:flex;gap:16px;flex-wrap:wrap}
+/* Linkuri cu zonă de atingere de minimum 32px (44px pe ecran tactil), nu doar înălțimea textului */
+.site-footer-links a,.site-footer-links .footer-signout{display:inline-flex;align-items:center;min-height:32px}
+@media (pointer:coarse){.site-footer-links a,.site-footer-links .footer-signout{min-height:44px}.site-footer-links{column-gap:20px;row-gap:0}}
 .site-footer-links a{color:var(--muted);text-decoration:none;font-size:.9rem;font-weight:600}
 .site-footer-links a:hover{color:var(--green-600);text-decoration:underline;text-underline-offset:3px}
 /* Deconectare în subsol: buton cu aspect de link, ca vecinii lui */

@@ -5,6 +5,7 @@ import { useI18n } from "@/lib/i18n";
 import BusinessLogo from "@/components/BusinessLogo";
 import { CheckIcon, PencilIcon, PlusIcon, UploadIcon } from "@/components/icons";
 import { isAuthExpiredError } from "@/lib/auth";
+import { mbCeil } from "@/lib/text";
 
 const BUCKET = "business-logos";
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -60,7 +61,7 @@ export default function LogoEditor({ biz, onChange }: { biz: Biz; onChange: (url
     if (!real) { setFile(null); setPreview(null); return setErr({ key: "logoBadType" }); }
     if (f.size > MAX_BYTES) {
       setFile(null); setPreview(null);
-      return setErr({ key: "logoTooBig", mb: (f.size / 1024 / 1024).toFixed(1) });
+      return setErr({ key: "logoTooBig", mb: mbCeil(f.size) });
     }
     setFile(new File([f], f.name, { type: real }));
     setPreview(URL.createObjectURL(f));
