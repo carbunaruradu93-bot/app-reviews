@@ -15,6 +15,7 @@ import ClampedMessage from "./ClampedMessage";
 import type { Stats } from "./stats";
 import { isAuthExpiredError } from "@/lib/auth";
 import ErrorLine, { type ErrKey } from "./ErrorLine";
+import { dialNumber, telHref } from "@/lib/phone";
 
 type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null; default_lang?: Lang | null };
 type Item = { id: string; rating: number; message: string | null; contact: string | null; status: string; created_at: string };
@@ -345,8 +346,9 @@ export default function DashboardClient({ business, initialItems, origin, stats 
                   {!isSilent(i) && <ClampedMessage text={i.message ?? ""} />}
                   <div className="fb-foot">
                     {i.contact && (
-                      <a className="pill" href={`tel:${i.contact}`} aria-label={t.callPhone(i.contact)}>
-                        <PhoneIcon /> {i.contact}
+                      // +40… când numărul e clar (clientul poate scrie „+40 722…”, salvat ca „40722…”)
+                      <a className="pill" href={telHref(i.contact)} aria-label={t.callPhone(dialNumber(i.contact))}>
+                        <PhoneIcon /> {dialNumber(i.contact)}
                       </a>
                     )}
                     <div className="fb-actions">
