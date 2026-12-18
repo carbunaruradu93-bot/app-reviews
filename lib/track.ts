@@ -1,18 +1,21 @@
-// Evenimente de funnel trimise prin RPC-ul track_event (SECURITY DEFINER).
-// fetch cu keepalive: cererea pleacă chiar dacă pagina se închide imediat după click.
+// Evenimente de funnel trimise la app/api/track (care apelează track_event pe server, cu service_role).
+// sendBeacon: cererea pleacă și când pagina se închide sau navighează imediat după clic (linkul
+// Google se deschide fără să aștepte nimic). Un string → Content-Type text/plain, acceptat de server.
+// Fallback: fetch cu keepalive. Metricile nu au voie să blocheze sau să strice pagina.
 export type FunnelKind = "view" | "google_click";
 
 export function trackEvent(slug: string, kind: FunnelKind) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return;
+  const body = JSON.stringify({ slug, kind });
   try {
-    fetch(`${url}/rest/v1/rpc/track_event`, {
+    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function" && navigator.sendBeacon("/api/track", body)) return;
+  } catch {}
+  try {
+    fetch("/api/track", {
       method: "POST",
       keepalive: true,
-      headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ p_slug: slug, p_kind: kind }),
-    }).catch(() => {}); // metricile nu au voie să blocheze sau să strice pagina
+      headers: { "Content-Type": "application/json" },
+      body,
+    }).catch(() => {});
   } catch {}
 }
 

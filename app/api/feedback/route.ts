@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
 import { signVisit, turnstileEnabled, verifyTurnstile, verifyVisit } from "@/lib/turnstile";
+import { clientIp } from "@/lib/client-ip";
+import { windowLimiter } from "@/lib/rate-limit";
 
 // Salvarea notei / mesajului de pe /r/<slug>. Înlocuiește apelul direct al RPC-ului din browser:
 // validează pe server, limitează mărimea cererii și ritmul per IP, verifică Cloudflare Turnstile
@@ -20,28 +22,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type ErrorKey = "invalid" | "captcha" | "not_found" | "too_large" | "rate_limited" | "save";
 const fail = (error: ErrorKey, status: number) => NextResponse.json({ ok: false, error }, { status });
 
-// Limită simplă per IP, în memoria instanței (fiecare instanță serverless are propria hartă).
-// E doar o primă barieră; verificarea Turnstile și limita per afacere din submit_feedback rămân
-// protecțiile principale. 40 de cereri/minut ajung și pentru o cafenea cu Wi-Fi comun (același IP).
-const WINDOW_MS = 60_000;
-const PER_IP = 40;
-const hits = new Map<string, { n: number; reset: number }>();
-function ipLimited(ip: string): boolean {
-  const now = Date.now();
-  if (hits.size > 5000) {
-    for (const [k, v] of hits) if (v.reset <= now) hits.delete(k);
-    if (hits.size > 5000) hits.clear();
-  }
-  const h = hits.get(ip);
-  if (!h || h.reset <= now) { hits.set(ip, { n: 1, reset: now + WINDOW_MS }); return false; }
-  h.n += 1;
-  return h.n > PER_IP;
-}
-
-function clientIp(req: NextRequest): string | null {
-  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return fwd || req.headers.get("x-real-ip")?.trim() || null;
-}
+// Limită simplă per IP, în memoria instanței (lib/rate-limit.ts). E doar o primă barieră; verificarea
+// Turnstile și limita per afacere din submit_feedback rămân protecțiile principale.
+// 40 de cereri/minut ajung și pentru o cafenea cu Wi-Fi comun (același IP).
+const ipLimited = windowLimiter(40, 60_000);
 
 type Input = { slug: string; rating: number; message: string | null; contact: string | null; id: string | null; visit: unknown; captcha: unknown };
 
@@ -101,7 +85,7 @@ export async function POST(req: NextRequest) {
 
 async function handle(req: NextRequest) {
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return fail("too_large", 413);
-  const ip = clientIp(req);
+  const ip = clientIp(req.headers);
   if (ipLimited(ip ?? "unknown")) return fail("rate_limited", 429);
 
   const raw = await req.text();

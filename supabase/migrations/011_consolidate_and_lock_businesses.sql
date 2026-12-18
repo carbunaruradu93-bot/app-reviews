@@ -172,7 +172,8 @@ begin
 end;
 $$;
 revoke all on function public.track_event(text, text) from public;
-grant execute on function public.track_event(text, text) to anon, authenticated;
+-- anon/authenticated stay until app/api/track (service_role) is live; migration 012 then revokes them.
+grant execute on function public.track_event(text, text) to anon, authenticated, service_role;
 
 -- 6) alert_failures (010): index its foreign keys, so deleting a feedback row (owner Delete) or a
 --    business does not scan the whole table for the cascade. alert_log is already covered
