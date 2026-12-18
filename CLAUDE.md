@@ -66,13 +66,23 @@
 Trust this section; don't re-verify done items or re-scan docs. Repo is **public**: never commit secrets, case IDs or pilot-client names.
 - **Live**: `https://e-kudos.com` (Cloudflare DNS → Vercel, `www` → apex; legacy `app-reviews-zeta.vercel.app`). Phase 1 is shipped (feature detail: `ROADMAP.md`).
 - **Verified on production (don't rebuild)**: password reset flow; 1–3★ email alerts (`/api/notify` + Supabase webhook + Resend, `mail.e-kudos.com`); `/privacy` + `/terms` rewritten 2026-12-18 for Google review (Limited Use disclosure; GBP and AI drafts described as *planned*).
-- **SQL**: `schema.sql` + migrations 003–008 all run in Supabase (2026-12-17). Migration 009 run, including its FINAL STEP (anon/authenticated can no longer execute `submit_feedback`; only `/api/feedback` via service_role), user-confirmed 2026-12-17. Turnstile live in Vercel; real-phone rating + single alert email verified. Re-running `schema.sql` or 006 re-grants anon: run the revoke again afterwards. Migration 010 run, owner Delete verified on production (user-confirmed 2026-12-18). Next DB change = migration 011.
+- **Phase 1 hardening live** (user-confirmed 2026-12-18):
+  - Production runs commit `cea65a4` or later, with `NEXT_PUBLIC_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` set in Vercel; `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` stays **unset** ("Continue with Google" hidden).
+  - Security headers confirmed with `curl -sI https://e-kudos.com/`: CSP, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy, Permissions-Policy, HSTS `includeSubDomains`, no `x-powered-by`.
+  - Changing the stars on a visit (1★ → 2★) sends one email per feedback; `alert_log` logs one row per distinct `feedback_id`, including a test after the revoke.
+  - Supabase Auth: "Confirm email" and "Secure password change" enabled.
+  - GitHub ruleset `protect-default-branch` on `claude/inspiring-maxwell-gg777b`: Active, only Restrict deletions + Block force pushes (direct pushes still allowed).
+- **SQL**: `schema.sql` + migrations 003–008 run in Supabase (2026-12-17). Migration 009 run in project `yrobbmkucbwpuoifddhn`, including its FINAL STEP (`revoke execute on public.submit_feedback from anon, authenticated` + `notify pgrst, 'reload schema'`); a test rating saved and logged after the revoke, so ratings are saved only through `/api/feedback` with service_role. Re-running `schema.sql` or 006 re-grants anon: run the revoke again afterwards. Migration 010 run, owner Delete verified on production (2026-12-18). Next DB change = migration 011.
 - **Google identity**: `contact@e-kudos.com` (account name e-Kudos) owns everything Google-side.
 - **Google Cloud project**: name/ID `e-kudos`, number `648376524961`, no organization.
 - **GBP access**: `contact@e-kudos.com` is Manager on a verified pilot Business Profile (RO barbershop, verified >60 days).
 - **GBP API Basic Access**: requested Dec 2026, under review (~7–10 business days); case ID is in the `contact@e-kudos.com` inbox. **Do not submit a duplicate request.**
 - **OAuth consent screen** (Google Auth Platform, project `e-kudos`): External, **Testing** (test users incl. `contact@e-kudos.com`); branding = e-Kudos, `contact@e-kudos.com`, privacy/terms URLs, authorized domain `e-kudos.com`. Web OAuth client created. To verify when implementing: redirect URI matches our callback route; `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` set in Vercel only (placeholders in `.env.example`). Scope `business.manage` **not added yet** (needs API approval).
 - **Not confirmed**: Supabase "Continue with Google" provider (separate from the GBP client; button hidden until `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`); in-app Google disconnect (doesn't exist yet).
+- **Open items**:
+  - [ ] Check that the 4 console errors / 3 DevTools issues on production all come from Turnstile, with no CSP blocks.
+  - [ ] Optional hygiene: Vercel 2FA; check Supabase Auth rate limits; check `business-logos` bucket MIME/size limits (block SVG); rotate the `x-webhook-secret` (Vercel `NOTIFY_WEBHOOK_SECRET` + Supabase webhook header together); confirm the Cloudflare `_dmarc` TXT record is saved; delete test feedback rows before the pilot; delete the old branch `claude/eloquent-mayer-bmb6gr`.
+  - [ ] Before paid plans: Vercel Pro, and the SRL legal details in `/privacy` and `/terms`.
 
 **Next steps (blocked on Google approval)**
 1. Wait for the approval email at `contact@e-kudos.com`.
