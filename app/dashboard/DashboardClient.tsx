@@ -67,12 +67,14 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   const sb = supabaseBrowser();
   const [biz, setBiz] = useState(business);
   const [items, setItems] = useState(initialItems);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [err, setErr] = useState<ErrKey | "">("");
   const [listErr, setListErr] = useState<ErrKey | "">("");
   const [creating, setCreating] = useState(false);
   const [copied, flashCopied] = useFlash();
   const [invited, flashInvited] = useFlash();
+  const [copyErr, setCopyErr] = useState(false);
   const [tab, setTab] = useState<Tab>("unread");
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const urlRef = useRef<HTMLInputElement>(null);
@@ -103,18 +105,36 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     }
   }
 
-  async function copyText(text: string) {
+  // true doar dacă textul chiar a ajuns în clipboard; altfel arătăm o eroare, nu „Copiat ✓”
+  async function copyText(text: string): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(text);
+      return true;
     } catch {
       // Fallback pentru browsere fără Clipboard API (ex. HTTP pe rețeaua locală)
-      const ta = document.createElement("textarea");
-      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch {
+        return false;
+      }
     }
   }
-  async function copyLink() { await copyText(urlRef.current?.value ?? ""); flashCopied(); }
-  async function copyInvite() { if (biz) { await copyText(t.inviteMsg(biz.name, `${origin}/r/${biz.slug}`)); flashInvited(); } }
+  async function copyLink() {
+    const ok = await copyText(urlRef.current?.value ?? "");
+    setCopyErr(!ok);
+    if (ok) flashCopied(); else urlRef.current?.select(); // linkul rămâne selectat pentru copiere manuală
+  }
+  async function copyInvite() {
+    if (!biz) return;
+    const ok = await copyText(t.inviteMsg(biz.name, `${origin}/r/${biz.slug}`));
+    setCopyErr(!ok);
+    if (ok) flashInvited();
+  }
 
   function downloadQr() {
     const canvas = qrRef.current;
@@ -123,6 +143,30 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     a.href = canvas.toDataURL("image/png");
     a.download = `qr-${biz.slug}.png`;
     a.click();
+  }
+
+  // Ștergere definitivă (2 pași), ex. la cererea clientului de a-i șterge mesajul / telefonul.
+  // Politica „owner delete” vine din migrarea 010; fără ea (sau fără sesiune) RLS șterge 0 rânduri.
+  async function remove(id: string) {
+    setListErr("");
+    setConfirmDel(null);
+    setLeaving((s) => new Set(s).add(id));
+    const started = Date.now();
+    let fail: ErrKey | "" = "";
+    try {
+      const { data, error } = await sb.from("feedback").delete().eq("id", id).select("id");
+      if (error) { console.error("feedback_delete", error.code, error.message); fail = isAuthExpiredError(error) ? "sessionExpired" : "deleteError"; }
+      else if (!data?.length) fail = "deleteError";
+    } catch (e) {
+      console.error("feedback_delete", e);
+      fail = "deleteError";
+    }
+    const done = () => {
+      setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
+      if (!fail) setItems((l) => l.filter((i) => i.id !== id));
+    };
+    if (fail) { setListErr(fail); return done(); }
+    setTimeout(done, Math.max(0, LEAVE_MS - (Date.now() - started)));
   }
 
   async function resolve(id: string) {
@@ -255,6 +299,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
                 <DownloadIcon /> {t.downloadQr}
               </button>
             </div>
+            {copyErr && <p role="alert" className="err copy-err">{t.copyFailed}</p>}
           </div>
         </div>
 
@@ -298,20 +343,33 @@ export default function DashboardClient({ business, initialItems, origin, stats 
                     {isSilent(i) && <span className="muted fb-nomsg">{t.noMessage}</span>}
                   </div>
                   {!isSilent(i) && <ClampedMessage text={i.message ?? ""} />}
-                  {(i.contact || isUnread(i)) && (
-                    <div className="fb-foot">
-                      {i.contact && (
-                        <a className="pill" href={`tel:${i.contact}`} aria-label={t.callPhone(i.contact)}>
-                          <PhoneIcon /> {i.contact}
-                        </a>
-                      )}
+                  <div className="fb-foot">
+                    {i.contact && (
+                      <a className="pill" href={`tel:${i.contact}`} aria-label={t.callPhone(i.contact)}>
+                        <PhoneIcon /> {i.contact}
+                      </a>
+                    )}
+                    <div className="fb-actions">
                       {isUnread(i) && (
                         <button className="btn alt btn-sm" disabled={leaving.has(i.id)} onClick={() => resolve(i.id)}>
                           <CheckIcon size={14} /> {t.markResolved}
                         </button>
                       )}
+                      {confirmDel === i.id ? (
+                        <>
+                          <button type="button" className="gl-text danger" disabled={leaving.has(i.id)} onClick={() => remove(i.id)}>
+                            {t.fbConfirmDelete}
+                          </button>
+                          <button type="button" className="gl-text" onClick={() => setConfirmDel(null)}>{t.glCancel}</button>
+                        </>
+                      ) : (
+                        <button type="button" className="gl-text" disabled={leaving.has(i.id)} aria-label={t.fbDeleteAria}
+                          onClick={() => setConfirmDel(i.id)}>
+                          {t.fbDelete}
+                        </button>
+                      )}
                     </div>
-                  )}
+                  </div>
                   {/* Faza 2: aici se poate pasa actions={...} cu butonul „Generează cu AI” */}
                   {i.contact && <WhatsAppReply rating={i.rating} phone={i.contact} businessName={biz.name} />}
                 </article>

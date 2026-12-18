@@ -78,6 +78,14 @@ create policy "owner update" on public.feedback
     select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
 revoke update on public.feedback from anon, authenticated;
 grant update (status) on public.feedback to authenticated;
+-- Proprietarul poate șterge feedbackul afacerilor lui (migrarea 010), ex. la o cerere GDPR de ștergere
+drop policy if exists "owner delete" on public.feedback;
+create policy "owner delete" on public.feedback
+  for delete to authenticated
+  using (exists (
+    select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
+revoke delete on public.feedback from anon;
+grant delete on public.feedback to authenticated;
 
 -- Alertele e-mail (app/api/notify) citesc afacerea cu service role: doar citire (migrarea 008)
 grant usage on schema public to service_role;
@@ -113,7 +121,8 @@ drop function if exists public.public_business(text);
 create function public.public_business(p_slug text)
 returns table (name text, google_review_url text, logo_url text, default_lang text)
 language sql stable security definer set search_path = public as $$
-  select b.name, b.google_review_url, b.logo_url, b.default_lang from public.businesses b where b.slug = p_slug;
+  select b.name, b.google_review_url, b.logo_url, b.default_lang
+    from public.businesses b where lower(b.slug) = lower(p_slug);
 $$;
 
 -- Clienții anonimi trimit nota fără acces direct la tabel.
@@ -140,29 +149,27 @@ begin
   if v_phone is not null and v_phone !~ '^[0-9]{9,15}$' then
     raise exception 'invalid_phone' using errcode = '22023';
   end if;
-
   if p_slug is null or length(p_slug) > 120 then
     raise exception 'business not found';
   end if;
 
-  select id into v_biz from public.businesses where slug = p_slug;
+  select id into v_biz from public.businesses where lower(slug) = lower(p_slug);
   if v_biz is null then raise exception 'business not found'; end if;
 
   if p_id is not null then
     update public.feedback
        set rating = p_rating,
-           message = coalesce(v_msg, message),
-           contact = coalesce(v_phone, contact)
+           message = coalesce(message, v_msg),
+           contact = coalesce(contact, v_phone)
      where id = p_id and business_id = v_biz and created_at > now() - interval '1 hour'
     returning id into v_id;
     if v_id is not null then return v_id; end if;
   end if;
 
-  -- Limită pe rânduri noi (migrarea 006): max 20/minut și 300/oră per afacere
   if (select count(*) from public.feedback
-       where business_id = v_biz and created_at > now() - interval '1 minute') >= 20
+       where business_id = v_biz and created_at > now() - interval '1 minute') >= 15
   or (select count(*) from public.feedback
-       where business_id = v_biz and created_at > now() - interval '1 hour') >= 300 then
+       where business_id = v_biz and created_at > now() - interval '1 hour') >= 150 then
     raise exception 'rate_limited' using errcode = '54000';
   end if;
 
@@ -176,7 +183,9 @@ $$;
 revoke all on function public.public_business(text) from public;
 revoke all on function public.submit_feedback(text, int, text, text, uuid) from public;
 grant execute on function public.public_business(text) to anon, authenticated;
-grant execute on function public.submit_feedback(text, int, text, text, uuid) to anon, authenticated;
+-- service_role: app/api/feedback (migrarea 009). anon / authenticated pot fi revocate după ce
+-- Turnstile e activ (pasul final din 009); dacă le-ai revocat, șterge-le și de aici înainte de a rula din nou.
+grant execute on function public.submit_feedback(text, int, text, text, uuid) to anon, authenticated, service_role;
 
 -- Statistici pentru dashboard (identic cu migrations/005_business_stats.sql).
 -- SECURITY DEFINER cu verificare explicită a proprietarului; doar utilizatori autentificați.

@@ -8,6 +8,10 @@ import AuthShell, { GoogleG, PasswordInput } from "@/components/AuthShell";
 import { AnimatedCheck } from "@/components/icons";
 import { authErrorKey, DEFAULT_NEXT, emailLooksValid, PASSWORD_MIN, passwordTooLong, type AuthErrorKey } from "@/lib/auth";
 
+// „Continue with Google” apare doar după ce providerul Google din Supabase a fost verificat
+// (NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true în Vercel; valoarea e inclusă la build).
+const GOOGLE_AUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
+
 export type Mode = "signin" | "signup" | "forgot";
 type View = "form" | "checkEmail" | "forgotDone";
 const RESEND_S = 60;
@@ -186,7 +190,7 @@ export default function LoginClient({ initialMode, next, initialError }: {
       {/* role="alert" se anunță singur; fără aria-live în jur (altfel ar fi citit de două ori) */}
       {alert}
 
-      {mode !== "forgot" && (
+      {GOOGLE_AUTH_ENABLED && mode !== "forgot" && (
         <>
           <button type="button" className="btn-google" onClick={google} disabled={!!busy} aria-busy={busy === "google"}>
             <GoogleG /> <span>{busy === "google" ? a.googleBusy : a.google}</span>

@@ -4,15 +4,17 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { ExternalIcon, PencilIcon } from "@/components/icons";
 import { isAuthExpiredError } from "@/lib/auth";
+import { isGoogleReviewUrl } from "@/lib/google-review-url";
 import ErrorLine from "./ErrorLine";
 
 const SAVED_MS = 2500; // cât stă afișat „Salvat ✓” după salvare
 
 type Check = "ok" | "generic" | "notGoogle";
-type ErrKey = "" | "glErrHttps" | "glErrInvalid" | "glErrSave" | "sessionExpired";
-type Parsed = { ok: true; url: string } | { ok: false; error: "https" | "invalid" };
+type ErrKey = "" | "glErrHttps" | "glErrInvalid" | "glErrNotGoogle" | "glErrSave" | "sessionExpired";
+type Parsed = { ok: true; url: string } | { ok: false; error: "https" | "invalid" | "notGoogle" };
 
-// Validare strictă: gol (= ștergere) sau un URL https:// complet
+// Validare strictă: gol (= ștergere) sau un URL https:// complet, pe o adresă Google
+// (aceeași listă ca baza de date, migrarea 009: lib/google-review-url.ts)
 export function parseReviewUrl(raw: string): Parsed {
   const v = raw.trim();
   if (!v) return { ok: true, url: "" };
@@ -21,19 +23,19 @@ export function parseReviewUrl(raw: string): Parsed {
   try {
     const u = new URL(v);
     if (u.protocol !== "https:" || !u.hostname.includes(".") || /\s/.test(v)) return { ok: false, error: "invalid" };
+    if (!isGoogleReviewUrl(v)) return { ok: false, error: "notGoogle" };
     return { ok: true, url: v };
   } catch {
     return { ok: false, error: "invalid" };
   }
 }
 
-// Avertisment soft: domeniu non-Google sau pagina generică Google Maps
+// Starea unui link deja salvat: „notGoogle” mai poate apărea doar la linkuri vechi, salvate înainte
+// de migrarea 009; „generic” = pagina generală Google Maps (avertisment soft, linkul se poate salva)
 export function checkReviewUrl(url: string): Check {
   let u: URL;
   try { u = new URL(url); } catch { return "notGoogle"; }
-  const h = u.hostname.toLowerCase();
-  const google = /(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(h) || h === "g.page" || h === "goo.gl" || h.endsWith(".goo.gl");
-  if (!google) return "notGoogle";
+  if (!isGoogleReviewUrl(url)) return "notGoogle";
   const path = u.pathname.replace(/\/+$/, "");
   if ((path === "" || path === "/maps") && !u.search) return "generic";
   return "ok";
@@ -74,7 +76,11 @@ export default function GoogleLinkEditor({ bizId, saved, onSaved }: { bizId: str
       // .select("id"): fără sesiune validă RLS nu dă eroare, doar nu modifică nimic (0 rânduri)
       const { data, error: dbErr } = await supabaseBrowser().from("businesses")
         .update({ google_review_url: url }).eq("id", bizId).select("id");
-      if (dbErr) { console.error("google_link_save", dbErr.code, dbErr.message); fail = isAuthExpiredError(dbErr) ? "sessionExpired" : "glErrSave"; }
+      if (dbErr) {
+        console.error("google_link_save", dbErr.code, dbErr.message);
+        // 23514 = verificarea din baza de date (adresă non-Google)
+        fail = isAuthExpiredError(dbErr) ? "sessionExpired" : dbErr.code === "23514" ? "glErrNotGoogle" : "glErrSave";
+      }
       else if (!data?.length) fail = "sessionExpired";
     } catch (e) {
       console.error("google_link_save", e);
@@ -90,7 +96,7 @@ export default function GoogleLinkEditor({ bizId, saved, onSaved }: { bizId: str
     e.preventDefault();
     if (busy) return;
     const p = parseReviewUrl(value);
-    if (!p.ok) { setError(p.error === "https" ? "glErrHttps" : "glErrInvalid"); inputRef.current?.focus(); return; }
+    if (!p.ok) { setError(p.error === "https" ? "glErrHttps" : p.error === "notGoogle" ? "glErrNotGoogle" : "glErrInvalid"); inputRef.current?.focus(); return; }
     if (p.url === (saved ?? "")) return;
     if (await persist(p.url || null)) {
       if (p.url) {

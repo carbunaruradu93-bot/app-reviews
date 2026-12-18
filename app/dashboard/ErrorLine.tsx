@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
 
-export type ErrKey = "createError" | "resolveError" | "sessionExpired";
+export type ErrKey = "createError" | "resolveError" | "deleteError" | "sessionExpired";
 
 // Mesaj de eroare tradus (EN/RO la randare); la sesiune expirată oferim direct drumul spre autentificare
 export default function ErrorLine({ k, id }: { k: ErrKey; id?: string }) {

@@ -5,7 +5,8 @@
 // ⚠ Recomandat: revizuire juridică înainte de lansarea comercială (entitate, DPA, limitarea răspunderii).
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useI18n, type LegalBlock } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
+import { LEGAL, type LegalBlock } from "@/lib/legal";
 import { useDocTitle } from "@/components/useDocTitle";
 import SiteNav, { SiteFooter } from "@/components/SiteNav";
 import { APP_DOMAIN, APP_NAME, COMPANY_LEGAL_NAME, COMPANY_LOCATION, CONTACT_EMAIL, LEGAL_UPDATED } from "@/lib/site-config";
@@ -47,7 +48,7 @@ function Block({ b }: { b: LegalBlock }) {
 
 export default function LegalPage({ kind, year }: { kind: "privacy" | "terms"; year: number }) {
   const { t, lang } = useI18n();
-  const doc = t[kind];
+  const doc = LEGAL[lang][kind];
   useDocTitle(doc.title);
   const company = COMPANY_LEGAL_NAME ? [COMPANY_LEGAL_NAME, COMPANY_LOCATION].filter(Boolean).join(", ") : null;
   return (

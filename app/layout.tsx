@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: APP_DESCRIPTION,
   applicationName: APP_NAME,
   openGraph: { siteName: APP_NAME, title: APP_NAME, description: APP_DESCRIPTION, type: "website", url: APP_DOMAIN },
-  twitter: { card: "summary", title: APP_NAME, description: APP_DESCRIPTION },
+  twitter: { card: "summary_large_image", title: APP_NAME, description: APP_DESCRIPTION },
 };
 
 // Rulează înainte de primul paint: aplică tema salvată, ca să nu apară „flash” de temă greșită

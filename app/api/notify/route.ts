@@ -8,14 +8,19 @@ import { renderFeedbackAlert, type AlertLang } from "@/lib/email/feedbackAlert";
 // De ce și UPDATE: pagina salvează întâi nota (INSERT fără mesaj), iar mesajul vine apoi
 // prin submit_feedback cu p_id (UPDATE pe același rând).
 //
-// Răspunsuri: 401 secret greșit/lipsă; 200 pentru rânduri ignorate (ca Supabase să nu le reîncerce);
-// 500 la erori reale (detaliile doar în log).
+// Răspunsuri: 401 secret greșit/lipsă; 200 pentru rânduri ignorate; 500 la erori reale (detaliile în log).
+// Supabase nu reîncearcă webhookul: trimiterea către Resend se reîncearcă aici, iar eșecurile
+// definitive se notează în alert_failures (migrarea 010).
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Până la 3 încercări × 8 s către Resend
+export const maxDuration = 30;
 
 const RESEND_URL = "https://api.resend.com/emails";
 const DEFAULT_FROM = "e-Kudos <noreply@mail.e-kudos.com>";
+// Plafon pe afacere: un val de feedback fals nu poate umple căsuța proprietarului sau cota Resend
+const ALERTS_PER_HOUR = 15;
 
 type FeedbackRow = {
   id?: string;
@@ -102,6 +107,23 @@ async function handle(req: NextRequest) {
   if (!biz) return ignored("business_not_found");
   if (!biz.owner_id || typeof biz.name !== "string") return failed("business_incomplete", { key_kind: keyKind });
 
+  // Plafon de emailuri pe afacere (tabelul alert_log, migrarea 009): cel mult o alertă pe rând de
+  // feedback și cel mult ALERTS_PER_HOUR pe oră. Dacă tabelul lipsește încă (009 nerulată), trimitem
+  // ca înainte: alerta e mai importantă decât plafonul.
+  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const [{ count: sentForRow, error: rowErr }, { count: sentLastHour, error: capErr }] = await Promise.all([
+    sb.from("alert_log").select("id", { count: "exact", head: true }).eq("feedback_id", rec.id),
+    sb.from("alert_log").select("id", { count: "exact", head: true })
+      .eq("business_id", rec.business_id).gte("created_at", since),
+  ]);
+  const capReady = !rowErr && !capErr;
+  if (!capReady) console.error("notify: alert_log unavailable, sending without cap", (rowErr ?? capErr)?.code);
+  if (capReady && (sentForRow ?? 0) > 0) return ignored("already_alerted");
+  if (capReady && (sentLastHour ?? 0) >= ALERTS_PER_HOUR) {
+    console.warn("notify: hourly alert cap reached", { business_id: rec.business_id });
+    return ignored("hourly_cap");
+  }
+
   const { data: owner, error: ownerErr } = await sb.auth.admin.getUserById(biz.owner_id);
   if (ownerErr) {
     const detail = { status: ownerErr.status, code: ownerErr.code, message: ownerErr.message, key_kind: keyKind };
@@ -123,28 +145,69 @@ async function handle(req: NextRequest) {
 
   // Aceeași cheie pentru același rând + mesaj: o reîncercare a webhookului nu trimite de două ori
   const idem = `feedback-alert/${rec.id}/${createHash("sha256").update(message).digest("hex").slice(0, 16)}`;
-  try {
-    const res = await fetch(RESEND_URL, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idem },
-      body: JSON.stringify({
-        from: process.env.RESEND_FROM_EMAIL || DEFAULT_FROM,
-        to: [to],
-        subject: mail.subject,
-        html: mail.html,
-        text: mail.text,
-        tags: [{ name: "kind", value: "feedback_alert" }],
-      }),
-    });
-    if (!res.ok) {
-      const body = (await res.text()).slice(0, 500);
-      console.error("notify: resend error", res.status, body);
-      return failed("send", { status: res.status, resend: body });
-    }
-    const sent = (await res.json().catch(() => ({}))) as { id?: string };
-    return NextResponse.json({ ok: true, sent: sent.id ?? true });
-  } catch (e) {
-    console.error("notify: resend request failed", e);
-    return failed("send");
+  const payload = JSON.stringify({
+    from: process.env.RESEND_FROM_EMAIL || DEFAULT_FROM,
+    to: [to],
+    subject: mail.subject,
+    html: mail.html,
+    text: mail.text,
+    tags: [{ name: "kind", value: "feedback_alert" }],
+  });
+  // Webhookul Supabase (pg_net) nu reîncearcă: reîncercăm aici la erori temporare (rețea, timeout,
+  // 429, 5xx). Aceeași Idempotency-Key, deci Resend nu trimite de două ori.
+  const result = await sendWithRetry(apiKey, idem, payload);
+  if (!result.ok) {
+    console.error("notify: resend failed", result.status ?? "network", result.detail);
+    await recordFailure(sb, rec.business_id, rec.id, result.status, result.detail);
+    return failed("send", { status: result.status, resend: result.detail });
   }
+  if (capReady) {
+    const { error: logErr } = await sb.from("alert_log").upsert(
+      { business_id: rec.business_id, feedback_id: rec.id },
+      { onConflict: "feedback_id", ignoreDuplicates: true },
+    );
+    if (logErr) console.error("notify: alert_log insert failed", logErr.code);
+  }
+  return NextResponse.json({ ok: true, sent: result.id ?? true });
+}
+
+const RETRY_DELAYS_MS = [0, 600, 2000];
+const SEND_TIMEOUT_MS = 8000;
+
+type SendResult = { ok: true; id?: string } | { ok: false; status?: number; detail: string };
+
+async function sendWithRetry(apiKey: string, idem: string, payload: string): Promise<SendResult> {
+  let last: SendResult = { ok: false, detail: "not_sent" };
+  for (const delay of RETRY_DELAYS_MS) {
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    try {
+      const res = await fetch(RESEND_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idem },
+        body: payload,
+        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      });
+      if (res.ok) {
+        const sent = (await res.json().catch(() => ({}))) as { id?: string };
+        return { ok: true, id: sent.id };
+      }
+      last = { ok: false, status: res.status, detail: (await res.text()).slice(0, 500) };
+      // 4xx (în afară de 429) = cerere greșită / adresă invalidă: o reîncercare nu ajută
+      if (res.status !== 429 && res.status < 500) return last;
+    } catch (e) {
+      last = { ok: false, detail: e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 200) : "fetch_failed" };
+    }
+  }
+  return last;
+}
+
+// Alertele care n-au plecat rămân în alert_failures (migrarea 010, doar service_role), ca să poată fi
+// văzute și retrimise; fără conținutul mesajului. Dacă tabelul lipsește, rămâne doar logul Vercel.
+async function recordFailure(
+  sb: ReturnType<typeof supabaseAdmin>, businessId: string, feedbackId: string, status: number | undefined, detail: string,
+) {
+  const { error } = await sb.from("alert_failures").insert({
+    business_id: businessId, feedback_id: feedbackId, http_status: status ?? null, reason: detail.slice(0, 300),
+  });
+  if (error) console.error("notify: alert_failures insert failed", error.code);
 }

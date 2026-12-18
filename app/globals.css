@@ -277,6 +277,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .fb-nomsg{font-size:.85rem;font-style:italic}
 .list-note{margin:-4px 0 12px;font-size:.85rem;overflow-wrap:anywhere}
 .fb-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
+.fb-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}
 .stars-row{display:inline-flex;gap:1px;line-height:0}
 .stars-row svg path{fill:var(--star-off);stroke:var(--star-off)}
 .stars-row svg.on path{fill:var(--star);stroke:var(--star-edge)}
@@ -488,6 +489,12 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 /* ---------- Anti-spam ---------- */
 /* Honeypot: în afara ecranului (nu display:none, pe care unii boți îl sar) */
 .hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+/* Cloudflare Turnstile: gol cât timp e invizibil; centrat dacă cere o confirmare */
+.turnstile{display:flex;justify-content:center}
+.turnstile:not(:empty){margin:4px 0 8px}
+.load-error{text-align:center}
+.load-error .btn{margin-top:14px}
+.copy-err{margin:8px 0 0}
 .google-missing{margin:10px 0 0}
 .notice{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--warn-50);color:var(--warn);font-size:.9rem;font-weight:500}
 
@@ -847,3 +854,14 @@ html[data-theme=dark] .btn-google svg{background:#fff;border-radius:50%;padding:
 }
 .pw-eye:hover{color:var(--ink);background:var(--green-50)}
 @media (max-width:480px){.auth-wrap{padding:20px 12px 40px}.auth-card{padding:22px 18px 20px}}
+
+/* Pagini de eroare și schelet de încărcare (app/error.tsx, loading.tsx) */
+.error-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.error-actions .btn{margin-top:0}
+.skeleton{display:flex;flex-direction:column;align-items:center;gap:12px;min-height:220px}
+.sk{display:block;border-radius:8px;background:var(--line);animation:sk-pulse 1.2s ease-in-out infinite}
+.sk-title{width:60%;height:26px;margin-top:6px}
+.sk-line{width:80%;height:14px}
+.sk-btn{width:100%;max-width:320px;height:44px;margin-top:10px;border-radius:12px}
+@keyframes sk-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
