@@ -87,8 +87,4 @@ export const emailLooksValid = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
 export const isAuthExpiredError = (e: { code?: string; message?: string } | null | undefined) =>
   !!e && (e.code === "PGRST301" || e.code === "PGRST302" || /jwt|expired/i.test(e.message ?? ""));
 
-// Setat de /auth/callback doar după un link real de resetare (valoare = id-ul utilizatorului, httpOnly,
-// 15 minute). /reset-password arată formularul doar cu acest cookie: o sesiune obișnuită (ex. un
-// laptop lăsat deschis) nu poate schimba parola fără linkul din email. Șters la deconectare.
-export const RECOVERY_COOKIE = "ek_recovery";
-export const RECOVERY_MAX_AGE_S = 15 * 60;
+// Cookie-ul de resetare a parolei (RECOVERY_COOKIE): vezi lib/recovery.ts

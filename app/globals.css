@@ -851,6 +851,8 @@ html[data-theme=dark] .btn-google svg{background:#fff;border-radius:50%;padding:
 .auth-done .btn-block{margin-top:20px}
 .auth-done .link-btn{margin-top:8px}
 .auth-done .auth-alert{margin:14px 0 0;width:100%}
+.auth-notice{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:var(--green-50);color:var(--green-600);font-size:.92rem;font-weight:500;overflow-wrap:anywhere}
+.auth-cancel{display:block;margin:12px auto 0}
 .auth-small{font-size:.86rem}
 .auth-checking{text-align:center;margin:8px 0}
 .pw-wrap{position:relative}
