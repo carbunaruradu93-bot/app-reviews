@@ -1,3 +1,6 @@
+-- ⚠ DO NOT RE-RUN after 009/011; superseded by supabase/migrations/011_consolidate_and_lock_businesses.sql
+--   (recreates public_business with a case-sensitive slug lookup and without default_lang). Kept for history / fresh installs only.
+--   If it is ever re-run, run 011 again right after it.
 -- Business logos: column, public_business() with logo_url, Storage bucket + policies.
 -- Run once in Supabase > SQL Editor. Safe to re-run (idempotent).
 

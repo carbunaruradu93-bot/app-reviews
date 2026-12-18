@@ -1,3 +1,6 @@
+-- ⚠ DO NOT RE-RUN after 009/011; superseded by supabase/migrations/011_consolidate_and_lock_businesses.sql
+--   (recreates track_event with a case-sensitive slug lookup and no flood limit). Kept for history / fresh installs only.
+--   If it is ever re-run, run 011 again right after it.
 -- Mini-funnel: page views and Google review clicks per business.
 -- Ratings are counted from public.feedback, so they are not duplicated here.
 -- Run once in Supabase > SQL Editor. Safe to re-run (idempotent).

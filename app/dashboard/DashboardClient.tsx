@@ -16,6 +16,7 @@ import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
 import { isAuthExpiredError } from "@/lib/auth";
 import ErrorLine, { type ErrKey } from "./ErrorLine";
 import { dialNumber, telHref } from "@/lib/phone";
+import { makeSlug } from "@/lib/slug";
 
 type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null; default_lang?: Lang | null };
 type Item = { id: string; rating: number; message: string | null; contact: string | null; status: string; created_at: string };
@@ -26,11 +27,6 @@ const FLASH_MS = 1800; // cât stă afișat „Copiat ✓” / „Salvat ✓”
 export const NAME_MAX = 80; // aceeași limită ca businesses_name_len (migrarea 006)
 const SLUG_TRIES = 3;     // slug deja folosit (23505): încă o încercare cu alt sufix
 
-const slugify = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-// Nume fără litere latine (ex. „☕”, chirilică) → „business-xxxx”, nu „-xxxx”
-const makeSlug = (name: string) =>
-  `${slugify(name).slice(0, 40).replace(/-+$/, "") || "business"}-${Math.random().toString(36).slice(2, 6)}`;
 
 // Data și ora (ex. „16 Dec 2026 · 14:32”), în fus orar fix, ca serverul și browserul să afișeze la fel.
 // Ora ajută proprietarul să-și amintească ce client a fost.
@@ -100,6 +96,11 @@ export default function DashboardClient({ business, initialItems, origin, stats,
         const { data, error } = await sb.from("businesses")
           .insert({ owner_id: user.id, name: name.trim().slice(0, NAME_MAX), slug: makeSlug(name) }).select().single();
         if (!error) return setBiz(data);
+        // O afacere pe cont (migrarea 011, businesses_owner_id_key): dacă alt tab a creat-o deja, o arătăm pe aceea
+        if (error.code === "23505" && /businesses_owner_id_key/.test(`${error.message} ${error.details ?? ""}`)) {
+          const { data: existing } = await sb.from("businesses").select("*").order("created_at").limit(1).maybeSingle();
+          if (existing) return setBiz(existing);
+        }
         if (error.code === "23505" && i < SLUG_TRIES - 1) continue;
         console.error("business_create", error.code, error.message);
         return setErr(isAuthExpiredError(error) ? "sessionExpired" : "createError");

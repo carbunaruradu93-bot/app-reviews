@@ -1,5 +1,11 @@
 -- Schema pentru e-Kudos (aplicația de recenzii). Rulează în Supabase > SQL Editor.
 -- Se poate rula din nou oricând (nu șterge date), ca să aplici schimbările.
+--
+-- BAZA, nu starea finală. Proiect nou: rulează acest fișier, apoi migrările 003–011 în ordine.
+-- Migrarea 011 (supabase/migrations/011_consolidate_and_lock_businesses.sql) are ultimul cuvânt pentru
+-- public_business / submit_feedback / track_event, coloanele pe care proprietarul le poate modifica,
+-- formatul slug-ului, o afacere pe cont și lista linkurilor Google. După ce rulezi din nou acest fișier
+-- (sau 003 / 004 / 006 / 007) pe un proiect existent, rulează din nou 011.
 
 create table if not exists public.businesses (
   id uuid primary key default gen_random_uuid(),
@@ -183,9 +189,9 @@ $$;
 revoke all on function public.public_business(text) from public;
 revoke all on function public.submit_feedback(text, int, text, text, uuid) from public;
 grant execute on function public.public_business(text) to anon, authenticated;
--- service_role: app/api/feedback (migrarea 009). anon / authenticated pot fi revocate după ce
--- Turnstile e activ (pasul final din 009); dacă le-ai revocat, șterge-le și de aici înainte de a rula din nou.
-grant execute on function public.submit_feedback(text, int, text, text, uuid) to anon, authenticated, service_role;
+-- Doar ruta app/api/feedback (service_role) salvează note (migrările 009 și 011); anon / authenticated NU.
+revoke execute on function public.submit_feedback(text, int, text, text, uuid) from anon, authenticated;
+grant execute on function public.submit_feedback(text, int, text, text, uuid) to service_role;
 
 -- Statistici pentru dashboard (identic cu migrations/005_business_stats.sql).
 -- SECURITY DEFINER cu verificare explicită a proprietarului; doar utilizatori autentificați.
@@ -240,7 +246,9 @@ $$;
 revoke execute on function public.business_stats(uuid) from public, anon;
 grant execute on function public.business_stats(uuid) to authenticated;
 
--- Rulează și migrările din supabase/migrations/ (003 logouri, 004 funnel, 005 statistici, 006 întărire, 007 limba paginii), în ordine.
+-- Rulează și migrările din supabase/migrations/ (003 logouri, 004 funnel, 005 statistici, 006 întărire,
+-- 007 limba paginii, 008 citire service_role, 009 întărire faza 1, 010 ștergere + alert_failures,
+-- 011 consolidare + blocarea coloanelor), în ordine. 011 la final, de fiecare dată.
 
 -- Supabase reîncarcă imediat lista de funcții (altfel API-ul poate vedea încă versiunea veche)
 notify pgrst, 'reload schema';
