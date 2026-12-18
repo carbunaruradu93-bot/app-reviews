@@ -5,9 +5,11 @@
 --
 -- Migration 012 (F07): funnel events only through the server route app/api/track (service_role).
 --   1) track_event: execute for service_role only (revoked from anon / authenticated / public).
---   2) funnel_events: no direct table access for anon; authenticated keeps only SELECT, which RLS
---      ("owner select", migration 004) limits to the owner's own rows. Writes happen only inside
---      track_event (SECURITY DEFINER). The dashboard reads the numbers through business_stats (005).
+--   2) funnel_events: no direct table access for anon; this file leaves authenticated at most SELECT,
+--      which RLS ("owner select", migration 004) limits to the owner's own rows. Writes happen only
+--      inside track_event (SECURITY DEFINER). The dashboard reads the numbers through business_stats (005).
+--      Production (verified 2026-12-18) is stricter: authenticated has no privileges on funnel_events
+--      at all, and nothing in the app reads it directly. Both states are fine; this file never grants.
 -- Requires migration 011 (track_event as defined there). Safe to re-run. One transaction.
 --
 -- Re-running 004, 006, 009 or 011 grants track_event to anon again: run this file again afterwards.
