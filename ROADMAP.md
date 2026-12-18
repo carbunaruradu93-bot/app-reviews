@@ -35,7 +35,7 @@
 - Multi-location, staff and table QR tags (`/r/<slug>?src=table-4`), with funnel stats per tag
 - Feedback CRM statuses `New` / `Contacted` / `Resolved` + internal notes
 - AI monthly trend summary
-- ~~IP-based server-side rate limiting for `submit_feedback`~~ Done in Phase 1 hardening (`/api/feedback` + Turnstile); `track_event` still has only the per-business flood drop
+- ~~IP-based server-side rate limiting for `submit_feedback`~~ Done in Phase 1 hardening (`/api/feedback` + Turnstile); funnel events go through `/api/track` (per-IP limit, same-origin check; `track_event` service_role only after migration 012)
 - Custom `.com` domain setup
 - Google Business Profile API: read public reviews and publish approved replies
 

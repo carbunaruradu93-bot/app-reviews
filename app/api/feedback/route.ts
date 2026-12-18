@@ -2,6 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
 import { signVisit, turnstileEnabled, verifyTurnstile, verifyVisit } from "@/lib/turnstile";
+import { clientIp } from "@/lib/client-ip";
+import { windowLimiter } from "@/lib/rate-limit";
+import { cpLength, hasLoneSurrogate, stripLoneSurrogates } from "@/lib/text";
 
 // Salvarea notei / mesajului de pe /r/<slug>. Înlocuiește apelul direct al RPC-ului din browser:
 // validează pe server, limitează mărimea cererii și ritmul per IP, verifică Cloudflare Turnstile
@@ -20,28 +23,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type ErrorKey = "invalid" | "captcha" | "not_found" | "too_large" | "rate_limited" | "save";
 const fail = (error: ErrorKey, status: number) => NextResponse.json({ ok: false, error }, { status });
 
-// Limită simplă per IP, în memoria instanței (fiecare instanță serverless are propria hartă).
-// E doar o primă barieră; verificarea Turnstile și limita per afacere din submit_feedback rămân
-// protecțiile principale. 40 de cereri/minut ajung și pentru o cafenea cu Wi-Fi comun (același IP).
-const WINDOW_MS = 60_000;
-const PER_IP = 40;
-const hits = new Map<string, { n: number; reset: number }>();
-function ipLimited(ip: string): boolean {
-  const now = Date.now();
-  if (hits.size > 5000) {
-    for (const [k, v] of hits) if (v.reset <= now) hits.delete(k);
-    if (hits.size > 5000) hits.clear();
-  }
-  const h = hits.get(ip);
-  if (!h || h.reset <= now) { hits.set(ip, { n: 1, reset: now + WINDOW_MS }); return false; }
-  h.n += 1;
-  return h.n > PER_IP;
-}
-
-function clientIp(req: NextRequest): string | null {
-  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return fwd || req.headers.get("x-real-ip")?.trim() || null;
-}
+// Limită simplă per IP, în memoria instanței (lib/rate-limit.ts). E doar o primă barieră; verificarea
+// Turnstile și limita per afacere din submit_feedback rămân protecțiile principale.
+// 40 de cereri/minut ajung și pentru o cafenea cu Wi-Fi comun (același IP).
+const ipLimited = windowLimiter(40, 60_000);
 
 type Input = { slug: string; rating: number; message: string | null; contact: string | null; id: string | null; visit: unknown; captcha: unknown };
 
@@ -49,15 +34,16 @@ function parse(body: unknown): Input | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   const slug = typeof b.slug === "string" ? b.slug.trim() : "";
-  if (!slug || slug.length > 120 || /[\u0000-\u001f\u007f]/.test(slug)) return null;
+  if (!slug || slug.length > 120 || /[\u0000-\u001f\u007f]/.test(slug) || hasLoneSurrogate(slug)) return null;
   const rating = b.rating;
   if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) return null;
 
   let message: string | null = null;
   if (b.message !== null && b.message !== undefined) {
     if (typeof b.message !== "string") return null;
-    message = b.message.trim() || null;
-    if (message && [...message].length > MSG_MAX) return null;
+    // Surogatele fără pereche ar da eroare 500 în Postgres: le scoatem (restul mesajului rămâne)
+    message = stripLoneSurrogates(b.message).trim() || null;
+    if (message && cpLength(message) > MSG_MAX) return null;
   }
   let contact: string | null = null;
   if (b.contact !== null && b.contact !== undefined) {
@@ -101,7 +87,7 @@ export async function POST(req: NextRequest) {
 
 async function handle(req: NextRequest) {
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return fail("too_large", 413);
-  const ip = clientIp(req);
+  const ip = clientIp(req.headers);
   if (ipLimited(ip ?? "unknown")) return fail("rate_limited", 429);
 
   const raw = await req.text();

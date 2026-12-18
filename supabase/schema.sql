@@ -1,11 +1,14 @@
 -- Schema pentru e-Kudos (aplicația de recenzii). Rulează în Supabase > SQL Editor.
 -- Se poate rula din nou oricând (nu șterge date), ca să aplici schimbările.
 --
--- BAZA, nu starea finală. Proiect nou: rulează acest fișier, apoi migrările 003–011 în ordine.
+-- BAZA, nu starea finală. Proiect nou: rulează acest fișier, apoi migrările 003–011 în ordine, deploy, apoi 012.
 -- Migrarea 011 (supabase/migrations/011_consolidate_and_lock_businesses.sql) are ultimul cuvânt pentru
 -- public_business / submit_feedback / track_event, coloanele pe care proprietarul le poate modifica,
 -- formatul slug-ului, o afacere pe cont și lista linkurilor Google. După ce rulezi din nou acest fișier
 -- (sau 003 / 004 / 006 / 007) pe un proiect existent, rulează din nou 011.
+-- Migrarea 012 (după deploy-ul cu app/api/track) lasă track_event doar pentru service_role; după
+-- 004 / 006 / 009 / 011 rulate din nou, rulează și 012 din nou. Acest fișier nu dă execute pe
+-- submit_feedback / track_event lui anon (doar public_business e public).
 
 create table if not exists public.businesses (
   id uuid primary key default gen_random_uuid(),
