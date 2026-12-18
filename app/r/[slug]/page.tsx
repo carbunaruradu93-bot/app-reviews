@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   };
 }
 
-// Doar linkuri https:// către Google ajung pe pagina clientului (migrarea 009 le impune și în DB);
+// Doar linkuri https:// către Google ajung pe pagina clientului (migrarea 011 le impune și în DB);
 // orice altă valoare veche (alt site, http:, data:, javascript:) e tratată ca „fără link”.
 function safeGoogleUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;

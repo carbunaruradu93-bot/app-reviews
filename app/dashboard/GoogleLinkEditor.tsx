@@ -14,7 +14,8 @@ type ErrKey = "" | "glErrHttps" | "glErrInvalid" | "glErrNotGoogle" | "glErrSave
 type Parsed = { ok: true; url: string } | { ok: false; error: "https" | "invalid" | "notGoogle" };
 
 // Validare strictă: gol (= ștergere) sau un URL https:// complet, pe o adresă Google
-// (aceeași listă ca baza de date, migrarea 009: lib/google-review-url.ts)
+// (aceeași listă ca baza de date, migrarea 011: lib/google-review-url.ts). Se verifică și se salvează
+// forma normalizată de browser (u.href): litere non-ASCII din numele locului devin %XX, ca în DB.
 export function parseReviewUrl(raw: string): Parsed {
   const v = raw.trim();
   if (!v) return { ok: true, url: "" };
@@ -23,15 +24,15 @@ export function parseReviewUrl(raw: string): Parsed {
   try {
     const u = new URL(v);
     if (u.protocol !== "https:" || !u.hostname.includes(".") || /\s/.test(v)) return { ok: false, error: "invalid" };
-    if (!isGoogleReviewUrl(v)) return { ok: false, error: "notGoogle" };
-    return { ok: true, url: v };
+    if (u.username || u.password || !isGoogleReviewUrl(u.href)) return { ok: false, error: "notGoogle" };
+    return { ok: true, url: u.href };
   } catch {
     return { ok: false, error: "invalid" };
   }
 }
 
 // Starea unui link deja salvat: „notGoogle” mai poate apărea doar la linkuri vechi, salvate înainte
-// de migrarea 009; „generic” = pagina generală Google Maps (avertisment soft, linkul se poate salva)
+// de migrarea 011; „generic” = pagina generală Google Maps (avertisment soft, linkul se poate salva)
 export function checkReviewUrl(url: string): Check {
   let u: URL;
   try { u = new URL(url); } catch { return "notGoogle"; }

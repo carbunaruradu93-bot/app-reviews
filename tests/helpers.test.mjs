@@ -4,7 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { safeNext, DEFAULT_NEXT, emailLooksValid, passwordTooLong } from "../lib/auth.ts";
 import { toWhatsAppNumber, whatsAppLink, toE164, dialNumber, telHref } from "../lib/phone.ts";
-import { isGoogleReviewUrl } from "../lib/google-review-url.ts";
+import { isGoogleReviewUrl, GOOGLE_REVIEW_URL_MAX, GOOGLE_REVIEW_URL_SOURCE } from "../lib/google-review-url.ts";
+import { makeSlug, SLUG_PATTERN, SLUG_PATTERN_SOURCE } from "../lib/slug.ts";
+import { readFileSync } from "node:fs";
 import { isLang, langFromAcceptLanguage } from "../lib/lang.ts";
 import { checkSiteverify } from "../lib/turnstile-check.ts";
 
@@ -44,15 +46,82 @@ test("whatsAppLink encodes the message", () => {
   assert.equal(decodeURIComponent(link.split("text=")[1]), "Bună ziua & mulțumim? 😊");
 });
 
-test("isGoogleReviewUrl allowlist (same pattern as migration 009)", () => {
-  for (const ok of ["https://g.page/r/CabcXYZ/review", "https://maps.app.goo.gl/AbC123", "https://goo.gl/maps/x",
-    "https://search.google.com/local/writereview?placeid=ChIJ123", "https://www.google.ro/maps/place/X",
-    "https://maps.google.com/?cid=1", "https://google.co.uk/search?q=x", "https://g.co/kgs/abc"]) {
+test("isGoogleReviewUrl accepts real Google review / Maps links (BUG-04)", () => {
+  for (const ok of [
+    "https://g.page/r/CabcXYZ-123_q/review", "https://g.page/r/CabcXYZ", "https://g.page/r/CabcXYZ/review/",
+    "https://g.page/frizeria-stefan/review", "https://g.page/r/CabcXYZ/review?rc",
+    "https://search.google.com/local/writereview?placeid=ChIJ123abc_-XYZ",
+    "https://search.google.com/local/writereview?placeid=ChIJ123&source=g.page.m",
+    "https://maps.app.goo.gl/AbC123xyz", "https://maps.app.goo.gl/AbC123xyz?g_st=ic",
+    "https://goo.gl/maps/AbC123", "https://g.co/kgs/abc123",
+    "https://www.google.ro/maps/place/Frizeria+%C8%98tefan/@44.4268,26.1025,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x1!8m2!3d44.42!4d26.10",
+    "https://www.google.co.uk/maps/place/Some+Barber/@51.5,-0.12,17z",
+    "https://www.google.com/maps?cid=1234567890", "https://google.com/maps/place/X",
+    "https://maps.google.com/?cid=1", "https://maps.google.ro/maps?cid=1", "https://maps.google.com.au/?cid=1",
+    "https://www.google.de/maps/place/X", "https://www.google.fr/maps/place/X", "https://www.google.it/maps/place/X",
+    "https://www.google.es/maps/place/X", "https://www.google.hu/maps/place/X", "https://www.google.bg/maps/place/X",
+    "https://www.google.nl/maps/place/X", "https://www.google.pl/maps/place/X", "https://www.google.com.au/maps/place/X",
+    "https://WWW.GOOGLE.RO/maps/place/X", "https://www.google.com/maps/place/X#reviews",
+  ]) {
     assert.ok(isGoogleReviewUrl(ok), ok);
   }
-  for (const bad of ["https://evil.com", "https://google.com.evil.com/x", "https://google.com@evil.com/",
-    "http://g.page/r/x", "javascript:alert(1)", "https://evilgoogle.com/x", "https://g.page.evil.com/", "https://g.page/r/x y"]) {
-    assert.ok(!isGoogleReviewUrl(bad), bad);
+});
+
+test("isGoogleReviewUrl rejects lookalikes, redirects and unsafe URLs (BUG-04)", () => {
+  const long = "https://www.google.com/maps/place/" + "a".repeat(2115 - 34);
+  assert.equal(long.length, 2115);
+  for (const bad of [
+    // not Google / lookalike hosts
+    "https://evil.com", "https://google.com.evil.com/maps", "https://evilgoogle.com/maps", "https://g.page.evil.com/r/x",
+    "https://google.biz.ng/maps/place/X", "https://www.google.xyz.ab/maps/place/X", "https://www.google.zz/maps/x",
+    "https://www.google.evil/maps", "https://xn--ggle-0nda.com/maps", "https://mail.google.com/maps",
+    // open redirects and other Google paths
+    "https://www.google.com/url?q=https://evil.com", "https://www.google.ro/url?sa=t&url=https%3A%2F%2Fevil.com",
+    "https://www.google.com/amp/s/evil.com/page", "https://www.google.com/search?q=x", "https://google.co.uk/search?q=x",
+    "https://www.google.com/maps/../url?q=https://evil.com", "https://www.google.com/maps/%2e%2e/url?q=https://evil.com",
+    "https://www.google.com/maps/%2E%2E/amp/s/evil.com", "https://www.google.com/mapsevil", "https://www.google.com/",
+    "https://goo.gl/AbC123", "https://goo.gl/maps/../x", "https://g.co/abc", "https://g.page/r/x/../../evil",
+    "https://search.google.com/local/writereview", "https://search.google.com/url?q=https://evil.com",
+    // schemes, credentials, ports, whitespace, characters
+    "http://g.page/r/x", "javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "//g.page/r/x",
+    "https://user:pass@google.com/maps", "https://google.com@evil.com/maps", "https://g.page@evil.com/r/x",
+    "https://www.google.com:8443/maps", "https://g.page/r/x y", "https://g.page/r/x\n", " https://g.page/r/x",
+    "https://www.google.com/maps/place/<script>", "https://www.google.com/maps/place/a\\b",
+    "https://www.google.ro/maps/place/Frizeria Ștefan", "https://www.google.ro/maps/place/Ștefan",
+    // length
+    long, "", "https://",
+  ]) {
+    assert.ok(!isGoogleReviewUrl(bad), JSON.stringify(bad).slice(0, 120));
+  }
+  // limita de 500: exact 500 trece, 501 nu
+  const at = (n) => "https://www.google.com/maps/place/" + "a".repeat(n - 34);
+  assert.ok(isGoogleReviewUrl(at(500)));
+  assert.ok(!isGoogleReviewUrl(at(501)));
+  assert.equal(GOOGLE_REVIEW_URL_MAX, 500);
+});
+
+test("Google allowlist and slug pattern are copied verbatim into migration 011", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/011_consolidate_and_lock_businesses.sql", import.meta.url), "utf8");
+  // de două ori: în garda din pasul 0 și în CHECK
+  assert.equal(sql.split(`$re$${GOOGLE_REVIEW_URL_SOURCE}$re$`).length - 1, 2);
+  assert.match(sql, /char_length\(google_review_url\) <= 500/);
+  assert.equal(sql.split(`'${SLUG_PATTERN_SOURCE}'`).length - 1, 2);
+});
+
+test("makeSlug always produces a slug the DB check accepts", () => {
+  const names = ["Frizeria Ștefan", "☕", "", "   ", "---", "Café & Bistro — Brașov!!", "A", "Привет мир",
+    "x".repeat(200), "a-".repeat(60), "Ăîâșț ĂÎÂȘȚ", "123", "-lead-and-trail-"];
+  for (const n of names) {
+    for (const r of [Math.random, () => 0, () => 0.5, () => 0.999999999]) {
+      const s = makeSlug(n, r);
+      assert.ok(SLUG_PATTERN.test(s), `${JSON.stringify(n)} → ${s}`);
+      assert.ok(s.length <= 45, s);
+    }
+  }
+  assert.equal(makeSlug("Frizeria Ștefan", () => 0.5), "frizeria-stefan-i000");
+  assert.equal(makeSlug("☕", () => 0), "business-0000");
+  for (const bad of ["ab", "-abc", "abc-", "ABC-1234", "a_b-1234", "a b-1234", "ș-1234", "a".repeat(61)]) {
+    assert.ok(!SLUG_PATTERN.test(bad), bad);
   }
 });
 

@@ -1,3 +1,6 @@
+-- ⚠ DO NOT RE-RUN after 009/011; superseded by supabase/migrations/011_consolidate_and_lock_businesses.sql
+--   (re-grants submit_feedback to anon/authenticated and restores the older 20/300 limits, case-sensitive slugs and editable messages). Kept for history / fresh installs only.
+--   If it is ever re-run, run 011 again right after it.
 -- Hardening after the QA audit (2026-12-17):
 --   1) businesses: google_review_url must be https://, name max 80 characters
 --   2) feedback: owners may only change `status` (not rating, message, contact or dates)

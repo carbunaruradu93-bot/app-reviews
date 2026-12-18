@@ -1,3 +1,6 @@
+-- ⚠ DO NOT RE-RUN after 009/011; superseded by supabase/migrations/011_consolidate_and_lock_businesses.sql
+--   (recreates public_business with a case-sensitive slug lookup). Kept for history / fresh installs only.
+--   If it is ever re-run, run 011 again right after it.
 -- Customer page language: each business can choose the language of its public page
 -- (/r/<slug>). NULL = automatic (the visitor's browser language, English otherwise).
 -- A visitor who picks EN/RO on the page keeps their own choice.
