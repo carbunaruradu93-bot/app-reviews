@@ -17,8 +17,8 @@ type View = "form" | "checkEmail" | "forgotDone";
 const RESEND_S = 60;
 type FieldKey = "errEmail" | "errPassword" | "errShort" | "errLong";
 
-export default function LoginClient({ initialMode, next, initialError }: {
-  initialMode: Mode; next: string | null; initialError: AuthErrorKey | null;
+export default function LoginClient({ initialMode, next, initialError, resetDone = false }: {
+  initialMode: Mode; next: string | null; initialError: AuthErrorKey | null; resetDone?: boolean;
 }) {
   const { t } = useI18n();
   useDocTitle(t.docTitle.signIn);
@@ -36,13 +36,15 @@ export default function LoginClient({ initialMode, next, initialError }: {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const dest = next ?? DEFAULT_NEXT;
 
-  // Codul de eroare din URL (?error=) l-am afișat deja; îl scoatem ca să nu reapară la refresh
+  // Codul de eroare (?error=) sau confirmarea resetării (?reset=done) le-am afișat deja;
+  // le scoatem din URL ca să nu reapară la refresh
   useEffect(() => {
-    if (!initialError) return;
+    if (!initialError && !resetDone) return;
     const u = new URL(window.location.href);
     u.searchParams.delete("error");
+    u.searchParams.delete("reset");
     window.history.replaceState(null, "", u.pathname + u.search);
-  }, [initialError]);
+  }, [initialError, resetDone]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -153,7 +155,9 @@ export default function LoginClient({ initialMode, next, initialError }: {
     } catch (e) { fail(e); } finally { setBusy(null); }
   }
 
-  const alert = err && <p role="alert" className="auth-alert">{a.errors[err]}</p>;
+  const alert = err
+    ? <p role="alert" className="auth-alert">{a.errors[err]}</p>
+    : resetDone && mode === "signin" && <p role="status" className="auth-notice">{a.resetDoneNotice}</p>;
 
   if (view === "checkEmail" || view === "forgotDone") {
     const check = view === "checkEmail";

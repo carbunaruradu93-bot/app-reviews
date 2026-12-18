@@ -1,14 +1,14 @@
-import { NextResponse, type NextRequest } from "next/server";
-import type { EmailOtpType } from "@supabase/supabase-js";
+import type { NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
-import { cookies } from "next/headers";
-import { RECOVERY_COOKIE, RECOVERY_MAX_AGE_S, safeNext } from "@/lib/auth";
+import { safeNext } from "@/lib/auth";
+import { parseOtpType, tokenHashOk } from "@/lib/recovery";
+import { authFail, landAfterAuth } from "@/lib/auth-landing";
 
 // Întoarcerea din Google OAuth, din emailul de confirmare și din linkul de resetare a parolei.
 // PKCE (?code=) → exchangeCodeForSession; link cu ?token_hash=&type= → verifyOtp.
 // `next` acceptă doar căi interne (safeNext), ca să nu poată fi folosit pentru redirect extern.
-const OTP_TYPES: EmailOtpType[] = ["signup", "invite", "magiclink", "recovery", "email_change", "email"];
-
+// Emailurile noi pot trimite la /auth/confirm (cere un clic, ca scannerele de linkuri să nu
+// consume tokenul); acest GET rămâne pentru OAuth și pentru emailurile deja trimise.
 export async function GET(req: NextRequest) {
   const url = req.nextUrl;
   const code = url.searchParams.get("code");
@@ -22,19 +22,7 @@ export async function GET(req: NextRequest) {
   // `next=/reset-password` singur nu dă permisiunea de a schimba parola
   if (!otpRecovery && next === "/reset-password") next = "/dashboard";
   const expectRecovery = otpRecovery || url.searchParams.get("next") === "/reset-password";
-
-  const to = (path: string) => NextResponse.redirect(new URL(path, url.origin));
-  // Cookie-ul (de scurtă durată) care permite setarea parolei noi: doar după o recuperare reală
-  const ok = async (userId: string | undefined, recovery: boolean) => {
-    if (recovery && userId) {
-      (await cookies()).set(RECOVERY_COOKIE, userId, {
-        httpOnly: true, sameSite: "lax", secure: url.protocol === "https:", path: "/", maxAge: RECOVERY_MAX_AGE_S,
-      });
-      return to("/reset-password");
-    }
-    return to(next);
-  };
-  const fail = (code: string) => to(`/login?error=${code}`);
+  const fail = (c: string) => authFail(url.origin, c);
 
   if (providerError) {
     console.error("auth_callback provider error", providerError, url.searchParams.get("error_description"));
@@ -48,14 +36,15 @@ export async function GET(req: NextRequest) {
     if (!error) {
       // auth-js întoarce redirectType ("recovery" după resetPasswordForEmail), dar tipul nu-l declară
       const redirectType = (data as { redirectType?: string | null }).redirectType;
-      return ok(data.user?.id, redirectType === "recovery");
+      return landAfterAuth(url.origin, data.session?.access_token, redirectType === "recovery", next);
     }
     console.error("auth_callback exchange", error.code, error.message);
     return fail(expectRecovery ? "link_expired" : "auth_callback");
   }
-  if (tokenHash && rawType && (OTP_TYPES as string[]).includes(rawType)) {
-    const { data, error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type: rawType as EmailOtpType });
-    if (!error) return ok(data.user?.id, otpRecovery);
+  const type = parseOtpType(rawType);
+  if (tokenHashOk(tokenHash) && type) {
+    const { data, error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type });
+    if (!error) return landAfterAuth(url.origin, data.session?.access_token, otpRecovery, next);
     console.error("auth_callback verifyOtp", error.code, error.message);
     return fail("link_expired");
   }

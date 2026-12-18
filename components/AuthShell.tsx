@@ -4,18 +4,21 @@ import Link from "next/link";
 import { useI18n, LangToggle } from "@/lib/i18n";
 import ThemeToggle from "./ThemeToggle";
 import { GoogleG } from "./icons";
-import { Wordmark } from "./SiteNav";
+import BrandMark from "./BrandMark";
 
 // Cadrul comun pentru /login și /reset-password: bara ca pe „/”, card centrat, notă legală.
 // Rădăcina .site ascunde bara .top a aplicației (vezi globals.css).
-export default function AuthShell({ children }: { children: React.ReactNode }) {
+// onBrandClick: /reset-password închide întâi sesiunea de resetare, apoi merge la „/”.
+export default function AuthShell({ children, onBrandClick }: {
+  children: React.ReactNode; onBrandClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+}) {
   const { t } = useI18n();
   const a = t.auth;
   return (
     <div className="site auth-page">
       <header className="site-nav">
         <div className="site-wrap site-nav-in">
-          <Wordmark />
+          <BrandMark onClick={onBrandClick} />
           <div className="site-nav-end">
             <ThemeToggle />
             <LangToggle />

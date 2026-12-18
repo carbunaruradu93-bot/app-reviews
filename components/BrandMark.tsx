@@ -28,9 +28,11 @@ export function BrandName() {
   );
 }
 
-// Semn + nume, ca link spre „/” (sau text simplu cu href={null})
-export default function BrandMark({ href = "/", size = 28 }: { href?: string | null; size?: number }) {
+// Semn + nume, ca link spre „/” (sau text simplu cu href={null}); onClick poate opri navigarea
+export default function BrandMark({ href = "/", size = 28, onClick }: {
+  href?: string | null; size?: number; onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+}) {
   const inner = <><BrandGlyph size={size} /><BrandName /></>;
   if (href === null) return <span className="wordmark" aria-label={APP_NAME}>{inner}</span>;
-  return <Link href={href} className="wordmark" aria-label={APP_NAME}>{inner}</Link>;
+  return <Link href={href} className="wordmark" aria-label={APP_NAME} onClick={onClick}>{inner}</Link>;
 }

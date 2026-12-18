@@ -6,7 +6,7 @@ import LoginClient, { type Mode } from "./LoginClient";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: true } };
 
-type SP = Promise<{ mode?: string; next?: string; error?: string }>;
+type SP = Promise<{ mode?: string; next?: string; error?: string; reset?: string }>;
 
 export default async function LoginPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
@@ -17,5 +17,6 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
   const mode: Mode = sp.mode === "signup" || sp.mode === "forgot" ? sp.mode : "signin";
   const error = sp.error && CALLBACK_ERRORS[sp.error] ? CALLBACK_ERRORS[sp.error] : null;
   // `next` merge mai departe doar dacă e o cale internă diferită de cea implicită
-  return <LoginClient initialMode={mode} next={next !== DEFAULT_NEXT ? next : null} initialError={error} />;
+  return <LoginClient initialMode={mode} next={next !== DEFAULT_NEXT ? next : null} initialError={error}
+    resetDone={sp.reset === "done" && mode === "signin"} />;
 }
