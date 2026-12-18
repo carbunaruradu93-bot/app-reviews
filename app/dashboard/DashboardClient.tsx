@@ -17,6 +17,7 @@ import { isAuthExpiredError } from "@/lib/auth";
 import ErrorLine, { type ErrKey } from "./ErrorLine";
 import { dialNumber, telHref } from "@/lib/phone";
 import { makeSlug } from "@/lib/slug";
+import { feedbackView, isSortOrder, isStarFilter, STAR_VALUES, type SortOrder, type StarFilter } from "@/lib/feedback-list";
 
 type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null; default_lang?: Lang | null };
 type Item = { id: string; rating: number; message: string | null; contact: string | null; status: string; created_at: string };
@@ -79,6 +80,11 @@ export default function DashboardClient({ business, initialItems, origin, stats,
   const [invited, flashInvited] = useFlash();
   const [copyErr, setCopyErr] = useState(false);
   const [tab, setTab] = useState<Tab>("unread");
+  // Filtrul pe stele și sortarea rămân la schimbarea filei; pagina revine la 1 (vezi pickTab / setStars / setSort)
+  const [stars, setStars] = useState<StarFilter>("all");
+  const [sort, setSort] = useState<SortOrder>("newest");
+  const [page, setPage] = useState(1);
+  const listCardRef = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const urlRef = useRef<HTMLInputElement>(null);
   const qrRef = useRef<HTMLCanvasElement>(null);
@@ -272,8 +278,20 @@ export default function DashboardClient({ business, initialItems, origin, stats,
   };
   const silentCount = Math.max(0, counts.all - counts.unread - counts.resolved);
   const listLimited = counts.all > items.length; // încă nu sunt încărcate toate rândurile
-  const visible = items.filter((i) =>
-    tab === "all" ? true : tab === "resolved" ? isResolved(i) : isUnread(i) || leaving.has(i.id));
+  const inTab = (k: Tab) => items.filter((i) =>
+    k === "all" ? true : k === "resolved" ? isResolved(i) : isUnread(i) || (k === tab && leaving.has(i.id)));
+  // Pagina se limitează la fiecare randare: dacă „Rezolvat” / „Șterge” golește ultima pagină,
+  // se afișează automat ultima pagină validă (niciodată o pagină goală)
+  const view = feedbackView(inTab(tab), { stars, sort, page });
+  const visible = view.items;
+  // Filtrul nu găsește nimic aici, dar găsește în „Toate”: o spunem și oferim trecerea acolo
+  const elsewhere = stars !== "all" && view.total === 0 && tab !== "all" ? inTab("all").filter((i) => i.rating === stars).length : 0;
+  const pickTab = (k: Tab) => { setTab(k); setPage(1); };
+  const goPage = (p: number) => {
+    setPage(p);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    listCardRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  };
   const tabs: [Tab, string][] = [["unread", t.tabUnread], ["resolved", t.tabResolved], ["all", t.tabAll]];
   // Model ARIA „tabs”: un singur Tab în listă, săgețile / Home / End schimbă fila și mută focusul
   function onTabKey(e: React.KeyboardEvent<HTMLButtonElement>, i: number) {
@@ -283,7 +301,7 @@ export default function DashboardClient({ business, initialItems, origin, stats,
       : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
     if (to < 0) return;
     e.preventDefault();
-    setTab(tabs[to][0]);
+    pickTab(tabs[to][0]);
     document.getElementById(`fb-tab-${tabs[to][0]}`)?.focus();
   }
   const empty = tab === "unread" ? t.emptyUnread : tab === "resolved" ? t.emptyResolved : t.noFeedback;
@@ -355,14 +373,14 @@ export default function DashboardClient({ business, initialItems, origin, stats,
           onSaved={(v) => setBiz((b) => (b ? { ...b, default_lang: v } : b))} />
       </div>
 
-      <div className="card">
+      <div className="card fb-card" ref={listCardRef}>
         <div className="list-head">
           <h2>{t.feedback}</h2>
           <div className="tabs" role="tablist" aria-label={t.tabsLabel}>
             {tabs.map(([k, label], idx) => (
               <button key={k} id={`fb-tab-${k}`} type="button" role="tab" aria-selected={tab === k}
                 aria-controls="fb-panel" tabIndex={tab === k ? 0 : -1} onKeyDown={(e) => onTabKey(e, idx)}
-                className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+                className={tab === k ? "on" : ""} onClick={() => pickTab(k)}>
                 <span>{label}</span> <span className="count">{counts[k]}</span>
               </button>
             ))}
@@ -375,9 +393,45 @@ export default function DashboardClient({ business, initialItems, origin, stats,
             {listLimited && t.showingLatest(items.length, counts.all)}
           </p>
         )}
+        {counts.all > 0 && (
+          <div className="fb-controls">
+            <div className="fb-control">
+              <label htmlFor="fb-stars">{t.fbStarsLabel}</label>
+              <select id="fb-stars" className="pt-select" value={String(stars)} aria-controls="fb-panel"
+                onChange={(e) => { const v = e.target.value === "all" ? "all" : Number(e.target.value); if (isStarFilter(v)) { setStars(v); setPage(1); } }}>
+                <option value="all">{t.fbStarsAll(view.counts.reduce((a, b) => a + b, 0))}</option>
+                {STAR_VALUES.map((s) => <option key={s} value={s}>{t.fbStarsOne(s, view.counts[s - 1])}</option>)}
+              </select>
+            </div>
+            <div className="fb-control">
+              <label htmlFor="fb-sort">{t.fbSortLabel}</label>
+              <select id="fb-sort" className="pt-select" value={sort} aria-controls="fb-panel"
+                onChange={(e) => { if (isSortOrder(e.target.value)) { setSort(e.target.value); setPage(1); } }}>
+                <option value="newest">{t.fbSortNewest}</option>
+                <option value="oldest">{t.fbSortOldest}</option>
+                <option value="rating_asc">{t.fbSortRatingAsc}</option>
+                <option value="rating_desc">{t.fbSortRatingDesc}</option>
+              </select>
+            </div>
+          </div>
+        )}
+        {(view.total > 0 && (view.pages > 1 || stars !== "all")) && (
+          <p className="muted fb-range" aria-live="polite">
+            <span>{t.fbRange(view.start, view.end, view.total)}</span>
+            {stars !== "all" && <button type="button" className="gl-text" onClick={() => { setStars("all"); setPage(1); }}>{t.fbClearFilter}</button>}
+          </p>
+        )}
         {listErr && <ErrorLine k={listErr} />}
         <div className="fb-list" role="tabpanel" id="fb-panel" aria-labelledby={`fb-tab-${tab}`}>
-          {visible.length === 0 && <p className="muted empty">{empty}</p>}
+          {visible.length === 0 && (stars === "all" ? <p className="muted empty">{empty}</p> : (
+            <div className="muted empty fb-filter-empty" role="status">
+              <p>{t.fbFilterEmpty(stars)}</p>
+              <div className="fb-filter-actions">
+                <button type="button" className="btn alt btn-sm" onClick={() => { setStars("all"); setPage(1); }}>{t.fbClearFilter}</button>
+                {elsewhere > 0 && <button type="button" className="gl-text" onClick={() => pickTab("all")}>{t.fbFilterInAll(elsewhere, t.tabAll)}</button>}
+              </div>
+            </div>
+          ))}
           {visible.map((i) => (
             <div key={i.id} className={`fb-wrap${leaving.has(i.id) ? " leaving" : ""}`}>
               <div className="fb-clip">
@@ -424,7 +478,15 @@ export default function DashboardClient({ business, initialItems, origin, stats,
             </div>
           ))}
         </div>
-        {hasMore && items.length > 0 && (
+        {view.pages > 1 && (
+          <nav className="fb-pager" aria-label={t.fbPagerLabel}>
+            <button type="button" className="btn alt btn-sm" disabled={view.page <= 1} onClick={() => goPage(view.page - 1)}>← {t.fbPrev}</button>
+            <span className="fb-page" aria-current="page">{t.fbPageOf(view.page, view.pages)}</span>
+            <button type="button" className="btn alt btn-sm" disabled={view.page >= view.pages} onClick={() => goPage(view.page + 1)}>{t.fbNext} →</button>
+          </nav>
+        )}
+        {/* Rânduri mai vechi decât cele 200 încărcate: butonul apare doar pe ultima pagină a listei */}
+        {hasMore && items.length > 0 && view.page === view.pages && (
           <div className="load-more">
             <button type="button" className="btn alt btn-sm" onClick={loadMore} disabled={loadingMore} aria-busy={loadingMore}>
               {loadingMore ? t.loading : t.loadMore}
