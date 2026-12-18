@@ -7,15 +7,17 @@ import { useDocTitle } from "@/components/useDocTitle";
 import { APP_NAME } from "@/lib/site-config";
 import BusinessLogo from "@/components/BusinessLogo";
 import { PrinterIcon } from "@/components/icons";
+import { ACCENTS, ACCENT_IDS, DEFAULT_ACCENT, cardVars, type AccentId, type Look, type LogoShape } from "@/lib/print-card";
 
 type Paper = "A5" | "A4" | "2A5";
-type Look = "classic" | "dark" | "mono";
 
 // Formatul ales devine @page. 2×A5 = o foaie A4 așezată orizontal cu două carduri A5 alăturate.
 const PAGE: Record<Paper, string> = { A5: "A5 portrait", A4: "A4 portrait", "2A5": "A4 landscape" };
 
 // Numele lungi primesc un corp de literă mai mic (pe trepte), ca QR-ul să nu se micșoreze
 const nameSize = (name: string) => (name.length > 48 ? "xs" : name.length > 28 ? "sm" : "md");
+// La fel pentru titlu: cele lungi („Cum ți s-a părut experiența?”) rămân pe un rând, ca QR-ul să fie mare
+const headSize = (h: string) => ([...h].length > 22 ? "sm" : "md");
 
 // Iconuri mici, doar contur (fără stele aurii pline: cardul nu cere o anumită notă)
 const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -30,47 +32,65 @@ const StepIcons = [
   () => (<svg viewBox="0 0 24 24" aria-hidden="true" {...stroke}><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z" /><path d="M8 10h8M8 13h5" /></svg>),
 ];
 
-// Colțuri de vizor: stau în marginea cutiei, în afara SVG-ului QR (deci în afara zonei liniștite)
+// Colțuri de vizor: stau în marginea cutiei, în afara SVG-ului QR (deci în afara zonei liniștite de 4 module)
 function Corners() {
   return (
     <>
       {["tl", "tr", "bl", "br"].map((c) => (
-        <svg key={c} className={`qc-corner ${c}`} viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M1 9V2a1 1 0 0 1 1-1h7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        <svg key={c} className={`qc-corner ${c}`} viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M1 11V4a3 3 0 0 1 3-3h7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       ))}
     </>
   );
 }
 
-type CardProps = { copy?: boolean; lang: Lang; name: string; logoUrl: string | null; url: string; look: Look; headline: number; showLink: boolean; showBadge: boolean };
+// Rândul de 5 stele de lângă titlu: semnal vizual „recenzii”, decorativ (nu cere o anumită notă)
+const STAR_PATH = "M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z";
+function StarsLine() {
+  return (
+    <div className="qc-stars" aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((i) => <svg key={i} viewBox="0 0 24 24"><path d={STAR_PATH} /></svg>)}
+    </div>
+  );
+}
 
-function Card({ copy, lang, name, logoUrl, url, look, headline, showLink, showBadge }: CardProps) {
+type CardProps = {
+  copy?: boolean; lang: Lang; name: string; logoUrl: string | null; url: string; look: Look; headline: number;
+  showLink: boolean; showBadge: boolean; accent: AccentId; logoShape: LogoShape;
+};
+
+function Card({ copy, lang, name, logoUrl, url, look, headline, showLink, showBadge, accent, logoShape }: CardProps) {
   // Cardul e în limba aleasă pentru card (implicit limba paginii clientului), nu în limba interfeței
   const t = dictFor(lang);
   const display = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
   return (
     // A doua copie (2× A5) e identică: ascunsă pentru cititoarele de ecran
-    <div className="qc" data-look={look} lang={lang} aria-hidden={copy || undefined}>
+    <div className="qc" data-look={look} data-logo={logoShape} lang={lang} aria-hidden={copy || undefined}
+      style={cardVars(look, accent) as React.CSSProperties}>
       <div className="qc-frame">
         <div className="qc-top">
           {logoUrl && (
             <div className="qc-logo">
-              <BusinessLogo name={name} url={logoUrl} alt={t.logoAlt(name)} maxWidth={320} maxHeight={120} fallback="none" />
+              <BusinessLogo name={name} url={logoUrl} alt={t.logoAlt(name)} maxWidth={360} maxHeight={140} fallback="none" />
             </div>
           )}
-          {logoUrl && <span className="qc-divider" aria-hidden="true" />}
           <p className="qc-name" data-size={nameSize(name)}>{name}</p>
-          <h1 className="qc-headline">{t.printHeadlines[headline]}</h1>
+          <StarsLine />
+          <h1 className="qc-headline" data-size={headSize(t.printHeadlines[headline])}>{t.printHeadlines[headline]}</h1>
         </div>
 
         <div className="qc-body">
           <p className="qc-sub">{t.printCta2}</p>
-          <div className="qc-qrbox">
-            <Corners />
-            {/* Strict negru pe alb, zonă liniștită de 4 module, corecție M: scanare sigură la print */}
-            <QRCodeSVG value={url} size={512} level="M" marginSize={4} bgColor="#ffffff" fgColor="#000000" title={url} />
-            <span className="qc-pill"><CameraIcon /> {t.printScanPill}</span>
+          {/* Locul QR-ului ocupă înălțimea rămasă: codul e cât de mare permite cardul (max 48% din lățime),
+              se micșorează puțin la nume lungi / logo rotund, dar nu iese niciodată din card */}
+          <div className="qc-qrslot">
+            <div className="qc-qrbox">
+              <Corners />
+              {/* Strict negru pe alb, zonă liniștită de 4 module, corecție M: scanare sigură la print */}
+              <QRCodeSVG value={url} size={512} level="M" marginSize={4} bgColor="#ffffff" fgColor="#000000" title={url} />
+              <span className="qc-pill"><CameraIcon /> {t.printScanPill}</span>
+            </div>
           </div>
 
           <ol className="qc-steps">
@@ -104,10 +124,14 @@ export default function PrintCard({ name, logoUrl, url, bizLang }: { name: strin
   const [headline, setHeadline] = useState(0);
   const [showLink, setShowLink] = useState(true);
   const [showBadge, setShowBadge] = useState(true);
+  const [accent, setAccent] = useState<AccentId>(DEFAULT_ACCENT);
+  const [logoShape, setLogoShape] = useState<LogoShape>("rounded");
 
   const papers: [Paper, string][] = [["A5", "A5"], ["A4", "A4"], ["2A5", t.paper2A5]];
   const looks: [Look, string][] = [["classic", t.lookClassic], ["dark", t.lookDark], ["mono", t.lookMono]];
-  const card = { lang: cardLang, name, logoUrl, url, look, headline, showLink, showBadge };
+  const shapes: [LogoShape, string][] = [["rounded", t.printLogoRounded], ["circle", t.printLogoCircle]];
+  const card = { lang: cardLang, name, logoUrl, url, look, headline, showLink, showBadge, accent, logoShape };
+  const mono = look === "mono";
 
   return (
     <div className="print-page">
@@ -149,6 +173,31 @@ export default function PrintCard({ name, logoUrl, url, bizLang }: { name: strin
               ))}
             </div>
           </div>
+          {/* Culoarea de accent: doar pentru Clasic / Antet închis; la alb-negru rămâne vizibilă, dar oprită */}
+          <div className="pt-field">
+            <span className="pt-label" id={`${uid}-a`}>{t.printAccent}</span>
+            <div className="pt-swatches" role="group" aria-labelledby={`${uid}-a`} aria-describedby={mono ? `${uid}-am` : undefined}
+              data-off={mono || undefined}>
+              {ACCENT_IDS.map((id) => (
+                <button key={id} type="button" className="pt-swatch" aria-pressed={accent === id} aria-label={t.accentNames[id]}
+                  title={t.accentNames[id]} disabled={mono} onClick={() => setAccent(id)}
+                  style={{ "--sw": ACCENTS[id].accent } as React.CSSProperties} />
+              ))}
+            </div>
+            {mono && <span className="pt-note" id={`${uid}-am`}>{t.printAccentMono}</span>}
+          </div>
+          {logoUrl && (
+            <div className="pt-field">
+              <span className="pt-label" id={`${uid}-o`}>{t.printLogoShape}</span>
+              <div className="tabs" role="radiogroup" aria-labelledby={`${uid}-o`}>
+                {shapes.map(([k, label]) => (
+                  <button key={k} type="button" role="radio" aria-checked={logoShape === k} className={logoShape === k ? "on" : ""}
+                    onClick={() => setLogoShape(k)}>{label}</button>
+                ))}
+              </div>
+              {logoShape === "circle" && <span className="pt-note">{t.printLogoCircleHint}</span>}
+            </div>
+          )}
           <div className="pt-field">
             <label className="pt-label" htmlFor={`${uid}-h`}>{t.printHeadlineLabel}</label>
             <select id={`${uid}-h`} className="pt-select" value={headline} onChange={(e) => setHeadline(Number(e.target.value))}>
