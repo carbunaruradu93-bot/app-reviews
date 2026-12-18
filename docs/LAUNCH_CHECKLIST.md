@@ -72,6 +72,14 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 - [x] Migration 009 run, then its commented FINAL STEP (`revoke execute on submit_feedback from anon, authenticated`). Ratings are saved only through `/api/feedback` with the service-role key.
 - [ ] If `schema.sql` or migration 006 is ever re-run, they grant `submit_feedback` to anon again: run the FINAL STEP of 009 again afterwards.
 
+## 3d. Phase 1 RC: migrations 011 and 012 (order matters)
+
+- [ ] Read-only pre-flight queries (slugs, duplicate owners, Google links, grants), then **migration 011** (`011_consolidate_and_lock_businesses.sql`). Its guards stop it, changing nothing, if a row would fail. Note: `unique(owner_id)` = one business per account (pilot guard; drop it when multi-location ships).
+- [ ] **Deploy** the version with `/api/track` (funnel events go through the server with the service-role key). Test: open `/r/<slug>` in a private window, click the Google button; the dashboard Results count the view and the click.
+- [ ] Only then **migration 012** (`012_lock_track_event.sql`): `track_event` for service_role only. Run before the deploy, it would silently stop counting scans and clicks.
+- [ ] Re-running 004 / 006 / 009 / 011 re-grants `track_event` to anon: run 012 again afterwards. Re-running `schema.sql` / 003 / 004 / 006 / 007: run 011 (and 012) again.
+- [ ] Optional `ALERTS_DAILY_CAP` in Vercel (default 70 alert emails per 24 h across all businesses).
+
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 
 - [ ] Create a dedicated Google Cloud project with the `contact@e-kudos.com` Google account. Write down the numeric **Project Number** (not the Project ID).

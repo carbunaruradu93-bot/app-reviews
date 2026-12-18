@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
 import { renderFeedbackAlert, type AlertLang } from "@/lib/email/feedbackAlert";
+import { ALERTS_PER_HOUR, capDecision, dailyCap } from "@/lib/alert-cap";
 
 // Webhook Supabase (Database → Webhooks) pe tabelul `feedback`, la INSERT și UPDATE.
 // Trimite proprietarului un e-mail (Resend) când un client lasă un mesaj la o notă de 1–3★.
@@ -19,8 +20,6 @@ export const maxDuration = 30;
 
 const RESEND_URL = "https://api.resend.com/emails";
 const DEFAULT_FROM = "e-Kudos <noreply@mail.e-kudos.com>";
-// Plafon pe afacere: un val de feedback fals nu poate umple căsuța proprietarului sau cota Resend
-const ALERTS_PER_HOUR = 15;
 
 type FeedbackRow = {
   id?: string;
@@ -107,21 +106,30 @@ async function handle(req: NextRequest) {
   if (!biz) return ignored("business_not_found");
   if (!biz.owner_id || typeof biz.name !== "string") return failed("business_incomplete", { key_kind: keyKind });
 
-  // Plafon de emailuri pe afacere (tabelul alert_log, migrarea 009): cel mult o alertă pe rând de
-  // feedback și cel mult ALERTS_PER_HOUR pe oră. Dacă tabelul lipsește încă (009 nerulată), trimitem
-  // ca înainte: alerta e mai importantă decât plafonul.
-  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const [{ count: sentForRow, error: rowErr }, { count: sentLastHour, error: capErr }] = await Promise.all([
-    sb.from("alert_log").select("id", { count: "exact", head: true }).eq("feedback_id", rec.id),
-    sb.from("alert_log").select("id", { count: "exact", head: true })
-      .eq("business_id", rec.business_id).gte("created_at", since),
+  // Plafoane (tabelul alert_log, migrarea 009; regulile în lib/alert-cap.ts): o alertă pe rând de
+  // feedback, ALERTS_PER_HOUR pe oră per afacere și ALERTS_DAILY_CAP (implicit 70) în 24 h pentru toate
+  // afacerile, ca să rămână loc în cota Resend pentru emailurile Supabase Auth. Dacă tabelul lipsește
+  // încă (009 nerulată), trimitem ca înainte: alerta e mai importantă decât plafonul.
+  const now = Date.now();
+  const hourAgo = new Date(now - 60 * 60 * 1000).toISOString();
+  const dayAgo = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+  const head = { count: "exact" as const, head: true };
+  const [rowQ, hourQ, dayQ] = await Promise.all([
+    sb.from("alert_log").select("id", head).eq("feedback_id", rec.id),
+    sb.from("alert_log").select("id", head).eq("business_id", rec.business_id).gte("created_at", hourAgo),
+    sb.from("alert_log").select("id", head).gte("created_at", dayAgo),
   ]);
-  const capReady = !rowErr && !capErr;
-  if (!capReady) console.error("notify: alert_log unavailable, sending without cap", (rowErr ?? capErr)?.code);
-  if (capReady && (sentForRow ?? 0) > 0) return ignored("already_alerted");
-  if (capReady && (sentLastHour ?? 0) >= ALERTS_PER_HOUR) {
-    console.warn("notify: hourly alert cap reached", { business_id: rec.business_id });
-    return ignored("hourly_cap");
+  const capErr = rowQ.error ?? hourQ.error ?? dayQ.error;
+  const capReady = !capErr;
+  if (!capReady) console.error("notify: alert_log unavailable, sending without cap", capErr?.code);
+  if (capReady) {
+    const skip = capDecision(
+      { forRow: rowQ.count ?? 0, businessLastHour: hourQ.count ?? 0, allLastDay: dayQ.count ?? 0 },
+      { perHour: ALERTS_PER_HOUR, perDay: dailyCap(process.env.ALERTS_DAILY_CAP) },
+    );
+    if (skip === "hourly_cap") console.warn("notify: hourly alert cap reached", { business_id: rec.business_id });
+    if (skip === "daily_cap") console.warn("notify: daily alert cap reached (all businesses)");
+    if (skip) return ignored(skip);
   }
 
   const { data: owner, error: ownerErr } = await sb.auth.admin.getUserById(biz.owner_id);

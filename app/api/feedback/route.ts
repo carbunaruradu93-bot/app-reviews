@@ -4,6 +4,7 @@ import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
 import { signVisit, turnstileEnabled, verifyTurnstile, verifyVisit } from "@/lib/turnstile";
 import { clientIp } from "@/lib/client-ip";
 import { windowLimiter } from "@/lib/rate-limit";
+import { cpLength, hasLoneSurrogate, stripLoneSurrogates } from "@/lib/text";
 
 // Salvarea notei / mesajului de pe /r/<slug>. Înlocuiește apelul direct al RPC-ului din browser:
 // validează pe server, limitează mărimea cererii și ritmul per IP, verifică Cloudflare Turnstile
@@ -33,15 +34,16 @@ function parse(body: unknown): Input | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   const slug = typeof b.slug === "string" ? b.slug.trim() : "";
-  if (!slug || slug.length > 120 || /[\u0000-\u001f\u007f]/.test(slug)) return null;
+  if (!slug || slug.length > 120 || /[\u0000-\u001f\u007f]/.test(slug) || hasLoneSurrogate(slug)) return null;
   const rating = b.rating;
   if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) return null;
 
   let message: string | null = null;
   if (b.message !== null && b.message !== undefined) {
     if (typeof b.message !== "string") return null;
-    message = b.message.trim() || null;
-    if (message && [...message].length > MSG_MAX) return null;
+    // Surogatele fără pereche ar da eroare 500 în Postgres: le scoatem (restul mesajului rămâne)
+    message = stripLoneSurrogates(b.message).trim() || null;
+    if (message && cpLength(message) > MSG_MAX) return null;
   }
   let contact: string | null = null;
   if (b.contact !== null && b.contact !== undefined) {
