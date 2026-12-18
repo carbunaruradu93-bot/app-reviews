@@ -1,11 +1,12 @@
 import "server-only";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { APP_DOMAIN } from "@/lib/site-config";
+import { checkSiteverify, type SiteverifyResponse } from "@/lib/turnstile-check";
 
 // Cloudflare Turnstile (verificare anti-bot) pentru app/api/feedback.
 // Se aplică doar când AMBELE chei sunt setate: cheia publică (inclusă în pagină la build) și secretul
 // (doar pe server). Cu una singură, verificarea ar bloca toți clienții, deci o lăsăm oprită și o spunem în log.
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-export const TURNSTILE_ACTION = "feedback";
 
 const secret = () => process.env.TURNSTILE_SECRET_KEY?.trim() ?? "";
 const siteKey = () => process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? "";
@@ -27,9 +28,15 @@ export async function verifyTurnstile(token: unknown, ip: string | null): Promis
   if (ip) form.set("remoteip", ip);
   try {
     const res = await fetch(VERIFY_URL, { method: "POST", body: form, signal: AbortSignal.timeout(5000) });
-    const data = (await res.json()) as { success?: boolean; action?: string; "error-codes"?: string[] };
-    if (!data.success) { console.warn("turnstile: rejected", data["error-codes"]); return false; }
-    return !data.action || data.action === TURNSTILE_ACTION;
+    const data = (await res.json()) as SiteverifyResponse;
+    // success + action „feedback” + hostname permis (vezi lib/turnstile-check.ts)
+    const check = checkSiteverify(data, APP_DOMAIN, process.env);
+    if (!check.ok) {
+      // Doar coduri și hostname-ul paginii, fără token sau IP
+      console.warn("turnstile:", check.reason, check.reason === "rejected" ? data["error-codes"] : data.hostname ?? data.action);
+      return false;
+    }
+    return true;
   } catch (e) {
     console.error("turnstile: verify request failed", e);
     return false;

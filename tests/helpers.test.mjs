@@ -3,9 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { safeNext, DEFAULT_NEXT, emailLooksValid, passwordTooLong } from "../lib/auth.ts";
-import { toWhatsAppNumber, whatsAppLink } from "../lib/phone.ts";
+import { toWhatsAppNumber, whatsAppLink, toE164, dialNumber, telHref } from "../lib/phone.ts";
 import { isGoogleReviewUrl } from "../lib/google-review-url.ts";
 import { isLang, langFromAcceptLanguage } from "../lib/lang.ts";
+import { checkSiteverify } from "../lib/turnstile-check.ts";
 
 test("safeNext keeps internal paths", () => {
   assert.equal(safeNext("/dashboard/print"), "/dashboard/print");
@@ -61,4 +62,65 @@ test("language helpers", () => {
   assert.equal(langFromAcceptLanguage("de-DE,en;q=0.5,ro;q=0.7"), "ro");
   assert.equal(langFromAcceptLanguage("de-DE"), null);
   assert.equal(langFromAcceptLanguage(""), null);
+});
+
+// Numerele ajung salvate doar ca cifre (câmpul de pe /r/[slug] elimină „+”, spațiile, cratimele)
+const digits = (s) => s.replace(/\D/g, "");
+
+test("phone numbers: Romanian mobile and landline in every common format", () => {
+  for (const raw of ["0722 123 456", "+40 722 123 456", "0040 722 123 456", "722123456", "40722123456"]) {
+    assert.equal(toWhatsAppNumber(digits(raw)), "40722123456", raw);
+    assert.equal(toE164(digits(raw)), "+40722123456", raw);
+    assert.equal(telHref(digits(raw)), "tel:+40722123456", raw);
+  }
+  // Fix: Brașov (0268…) și București (021…), cu sau fără 0, cu sau fără +40
+  for (const raw of ["0268 123 456", "+40 268 123 456", "268123456"]) assert.equal(toE164(digits(raw)), "+40268123456", raw);
+  for (const raw of ["021 234 5678", "0040 21 234 5678", "212345678"]) assert.equal(toE164(digits(raw)), "+40212345678", raw);
+});
+
+test("phone numbers: non-Romanian international numbers keep their country code", () => {
+  assert.equal(toE164(digits("+44 7911 123456")), "+447911123456");
+  assert.equal(toE164(digits("0044 7911 123456")), "+447911123456");
+  assert.equal(toE164(digits("+49 30 1234567")), "+49301234567");
+  assert.equal(toE164(digits("+1 (555) 123-4567")), "+15551234567");
+  assert.equal(toE164(digits("+373 69 123 456")), "+37369123456");
+});
+
+test("phone numbers: ambiguous local foreign numbers are dialled as typed, never as +0…", () => {
+  // UK local (11 cifre cu 0) și Moldova locală (9 cifre cu 0): țara nu se poate deduce
+  assert.equal(toE164("07911123456"), null);
+  assert.equal(telHref("07911123456"), "tel:07911123456");
+  assert.equal(toE164("069123456"), null);
+  assert.equal(dialNumber("069123456"), "069123456");
+  // Niciodată „+0…” și niciodată mai mult de 15 cifre
+  for (const raw of ["0722123456", "07911123456", "069123456", "447911123456", "123456789012345"]) {
+    const d = dialNumber(raw);
+    assert.ok(!d.startsWith("+0") && d.replace("+", "").length <= 15, `${raw} → ${d}`);
+  }
+});
+
+test("Turnstile siteverify: action and hostname are enforced in production", () => {
+  const prod = { VERCEL_ENV: "production" };
+  const ok = { success: true, action: "feedback", hostname: "e-kudos.com" };
+  assert.deepEqual(checkSiteverify(ok, "https://e-kudos.com", prod), { ok: true });
+  assert.ok(checkSiteverify({ ...ok, hostname: "www.e-kudos.com" }, "https://e-kudos.com", prod).ok);
+  assert.equal(checkSiteverify({ ...ok, success: false }, "https://e-kudos.com", prod).reason, "rejected");
+  assert.equal(checkSiteverify({ ...ok, action: "login" }, "https://e-kudos.com", prod).reason, "action");
+  assert.equal(checkSiteverify({ ...ok, action: undefined }, "https://e-kudos.com", prod).reason, "action");
+  assert.equal(checkSiteverify({ ...ok, hostname: "evil.com" }, "https://e-kudos.com", prod).reason, "hostname");
+  assert.equal(checkSiteverify({ ...ok, hostname: "app-reviews-zeta.vercel.app" }, "https://e-kudos.com", prod).reason, "hostname");
+  // Production ignores the preview-only extras
+  assert.equal(checkSiteverify({ ...ok, hostname: "localhost" }, "https://e-kudos.com", prod).reason, "hostname");
+});
+
+test("Turnstile siteverify: env override and non-production deployments", () => {
+  const ok = { success: true, action: "feedback", hostname: "app-reviews-zeta.vercel.app" };
+  const prod = { VERCEL_ENV: "production", TURNSTILE_ALLOWED_HOSTNAMES: "e-kudos.com, app-reviews-zeta.vercel.app" };
+  assert.ok(checkSiteverify(ok, "https://e-kudos.com", prod).ok);
+  assert.ok(checkSiteverify({ ...ok, hostname: "anything.example" }, "https://e-kudos.com", { VERCEL_ENV: "production", TURNSTILE_ALLOWED_HOSTNAMES: "*" }).ok);
+  const preview = { VERCEL_ENV: "preview", VERCEL_URL: "app-reviews-git-x.vercel.app" };
+  assert.ok(checkSiteverify({ ...ok, hostname: "app-reviews-git-x.vercel.app" }, "https://e-kudos.com", preview).ok);
+  // Cloudflare test keys (hostname example.com, no action) work locally
+  assert.ok(checkSiteverify({ success: true, hostname: "example.com" }, "https://e-kudos.com", {}).ok);
+  assert.equal(checkSiteverify({ ...ok, hostname: "evil.com" }, "https://e-kudos.com", preview).reason, "hostname");
 });

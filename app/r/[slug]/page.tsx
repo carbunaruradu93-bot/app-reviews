@@ -9,27 +9,49 @@ import { isLang, langFromAcceptLanguage, type Lang } from "@/lib/lang";
 import ThemeToggle from "@/components/ThemeToggle";
 import { isGoogleReviewUrl } from "@/lib/google-review-url";
 import RatingFlow from "./RatingFlow";
+import Unavailable from "./Unavailable";
 
 type Params = { params: Promise<{ slug: string }> };
 
-// O singură cerere per randare, folosită și de metadate și de pagină
-const getBusiness = cache(async (slug: string) => {
-  const sb = await supabaseServer();
-  const { data } = await sb.rpc("public_business", { p_slug: slug });
-  return data?.[0] ?? null;
+type Biz = { name: string; google_review_url: string | null; logo_url: string | null; default_lang: string | null };
+
+// O singură cerere per randare, folosită și de metadate și de pagină.
+// failed = baza de date nu a răspuns (eroare / rețea): pagina arată „indisponibil temporar”, nu 404,
+// fiindcă un cod QR printat e valid. În log doar codul erorii (fără date ale vizitatorului).
+const getBusiness = cache(async (slug: string): Promise<{ biz: Biz | null; failed: boolean }> => {
+  try {
+    const sb = await supabaseServer();
+    const { data, error } = await sb.rpc("public_business", { p_slug: slug });
+    if (error) {
+      console.error("r: public_business failed", error.code || "network");
+      return { biz: null, failed: true };
+    }
+    return { biz: (data?.[0] as Biz | undefined) ?? null, failed: false };
+  } catch (e) {
+    console.error("r: public_business threw", e instanceof Error ? e.name : "unknown");
+    return { biz: null, failed: true };
+  }
 });
+
+// Previzualizarea linkului (WhatsApp, SMS) e pentru clientul afacerii, nu reclama e-Kudos pentru proprietari.
+// Texte pe server: dicționarele din lib/i18n.tsx sunt într-un modul de client.
+const SHARE_TEXT: Record<Lang, (name: string) => string> = {
+  en: (name) => `Rate your visit to ${name}. It takes 10 seconds.`,
+  ro: (name) => `Spune-ne cum a fost vizita ta la ${name}. Durează 10 secunde.`,
+};
 
 // Numele afacerii primul; pagina clientului nu se indexează (link privat, primit prin QR)
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const biz = await getBusiness(slug);
+  const { biz } = await getBusiness(slug);
   const robots = { index: false, follow: false };
   if (!biz) return { robots };
-  const title = biz.name as string;
+  const title = biz.name;
+  const description = SHARE_TEXT[await pageLang(biz.default_lang)](title);
   return {
-    title, robots,
-    openGraph: { siteName: APP_NAME, title: `${title} · ${APP_NAME}` },
-    twitter: { card: "summary_large_image", title: `${title} · ${APP_NAME}` },
+    title, description, robots,
+    openGraph: { siteName: APP_NAME, title: `${title} · ${APP_NAME}`, description, type: "website" },
+    twitter: { card: "summary_large_image", title: `${title} · ${APP_NAME}`, description },
   };
 }
 
@@ -54,7 +76,21 @@ async function pageLang(bizLang: unknown): Promise<Lang> {
 
 export default async function Page({ params }: Params) {
   const { slug } = await params;
-  const biz = await getBusiness(slug);
+  const { biz, failed } = await getBusiness(slug);
+  if (failed) {
+    // Next 15 (App Router) nu poate trimite 503 dintr-o pagină: răspunsul e 200, dar dinamic
+    // (Cache-Control no-store) și cu noindex (next.config.ts), deci nu e păstrat în cache și nici indexat.
+    const lang = await pageLang(null);
+    return (
+      <I18nProvider initialLang={lang} scope="page">
+        <script dangerouslySetInnerHTML={{ __html: `document.documentElement.lang=${JSON.stringify(lang)}` }} />
+        <header className="top">
+          <div className="top-end"><ThemeToggle /><LangToggle /></div>
+        </header>
+        <Unavailable />
+      </I18nProvider>
+    );
+  }
   if (!biz) notFound();
   const lang = await pageLang(biz.default_lang);
   return (

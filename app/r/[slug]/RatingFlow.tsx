@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
+import { APP_NAME } from "@/lib/site-config";
 import { AnimatedCheck, ExternalIcon, GoogleG, StarIcon } from "@/components/icons";
 import BusinessLogo from "@/components/BusinessLogo";
 import { trackOnce } from "@/lib/track";
@@ -12,8 +14,10 @@ const PHONE_MIN = 9;   // E.164: număr național fără prefix, minim uzual
 const PHONE_MAX = 15;  // E.164: maxim 15 cifre
 const COUNTER_WARN = 100;
 const COOLDOWN_MS = 45_000; // pauză între două trimiteri de feedback pe același link
+const KEY_DEBOUNCE_MS = 500; // săgețile pe stele: interfața se schimbă imediat, salvarea după o pauză
 
-const digitsOnly = (v: string) => v.replace(/\D/g, "").slice(0, PHONE_MAX);
+// O cifră peste maxim rămâne în câmp, ca eroarea „9–15 cifre” să apară în loc să tăiem numărul în tăcere
+const digitsOnly = (v: string) => v.replace(/\D/g, "").slice(0, PHONE_MAX + 1);
 const phoneValid = (v: string) => v === "" || (v.length >= PHONE_MIN && v.length <= PHONE_MAX);
 
 // Bara de sub textarea: teal până la 60% folosit, apoi trece lin spre chihlimbar și roșu
@@ -29,7 +33,13 @@ type SaveOk = { id: string; visit: string | null };
 
 export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   const { t } = useI18n();
-  const turnstile = useTurnstile();
+  // Cloudflare cere o verificare vizibilă: o aducem în ecran și spunem ce e de făcut
+  const [challenge, setChallenge] = useState(false);
+  const turnstile = useTurnstile({ onInteractive: setChallenge });
+  // Așteptăm tokenul anti-bot (în loc de „Se salvează…”)
+  const [verifying, setVerifying] = useState(false);
+  // Unde arătăm eroarea: sub stele (o notă nesalvată) sau lângă „Trimite” (mesajul), ca să fie în ecran
+  const [errAtForm, setErrAtForm] = useState(false);
   const [rating, setRating] = useState(0);
   const [msg, setMsg] = useState("");
   const [contact, setContact] = useState("");
@@ -48,6 +58,11 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   // deci nu mai arătăm formularul, doar confirmarea că mesajul a ajuns la proprietar
   const [msgSent, setMsgSent] = useState(false);
   const honeypot = useRef<HTMLInputElement>(null);
+  const sentHeading = useRef<HTMLHeadingElement>(null);
+  const focusSent = useRef(false);
+  // „Încearcă din nou” după o eroare: reface ultima acțiune eșuată (nota sau mesajul)
+  const retryRef = useRef<(() => void) | null>(null);
+  const ratingRef = useRef(0);
   const cooldownKey = `feedback-sent:${slug}`;
 
   // O scanare/vizualizare per tab (sessionStorage), după montare: fără efecte în SSR
@@ -81,17 +96,29 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
     const send = async (captcha: string | null) => {
       const res = await fetch("/api/feedback", {
         method: "POST",
+        keepalive: true, // o notă salvată chiar când pagina se închide (body < 8 KB, același domeniu)
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug, rating: r, message, contact: ct, id: fid.current, visit: visit.current, captcha }),
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: string; visit?: string | null; error?: string };
       return { res, body };
     };
+    // Fără token nu are rost să trimitem (serverul ar refuza): eroare imediată, cu „Încearcă din nou”
+    const getToken = async () => {
+      if (!turnstile.ready()) setVerifying(true);
+      try { return await turnstile.token(); } finally { setVerifying(false); }
+    };
+    const noToken = () => Object.assign(new Error("captcha_unavailable"), { key: "captcha" });
     const needToken = turnstile.enabled && !(fid.current && visit.current);
-    let { res, body } = await send(needToken ? await turnstile.token() : null);
+    const first = needToken ? await getToken() : null;
+    if (needToken && !first) throw noToken();
+    let { res, body } = await send(first);
     if (res.status === 403 && body.error === "captcha" && turnstile.enabled) {
+      // ex. biletul vizitei a expirat: un singur token nou și încă o încercare
       visit.current = null;
-      ({ res, body } = await send(await turnstile.token()));
+      const fresh = await getToken();
+      if (!fresh) throw noToken();
+      ({ res, body } = await send(fresh));
     }
     if (!res.ok || !body.ok || !body.id) throw Object.assign(new Error(body.error ?? `http_${res.status}`), { key: body.error });
     return { id: body.id, visit: body.visit ?? null };
@@ -146,7 +173,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   }
 
   const phoneOk = phoneValid(contact);
-  const showPhoneErr = phoneTouched && !phoneOk;
+  const showPhoneErr = (phoneTouched || contact.length > PHONE_MAX) && !phoneOk;
   const left = MSG_MAX - msg.length;
 
   async function submit() {
@@ -154,12 +181,13 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
     if (!phoneOk) { setPhoneTouched(true); document.getElementById("c")?.focus(); return; }
     // Honeypot: câmpul e invizibil pentru oameni; dacă e completat, e un bot.
     // Afișăm succesul ca de obicei, dar nu trimitem nimic.
-    if (honeypot.current?.value) { setSent(true); return; }
+    if (honeypot.current?.value) { focusSent.current = true; setSent(true); return; }
     let last = 0;
     try { last = Number(localStorage.getItem(cooldownKey)) || 0; } catch {}
     const wait = COOLDOWN_MS - (Date.now() - last);
     if (wait > 0) { setCooldownLeft(Math.ceil(wait / 1000)); return; }
     setSending(true);
+    flushPending(); // o notă aleasă cu săgețile, încă nesalvată, pleacă înaintea mesajului
     try {
       await save(rating, msg.trim(), contact || null);
       try {
@@ -168,9 +196,15 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
       } catch {}
       setMsgSent(true);
       setCooldownLeft(0);
+      focusSent.current = true;
       setSent(true);
-    } catch {} finally { setSending(false); }
+    } catch {
+      setErrAtForm(true);
+      retryRef.current = () => submitRef.current();
+    } finally { setSending(false); }
   }
+  const submitRef = useRef(submit);
+  useEffect(() => { submitRef.current = submit; });
 
   // Numărătoare inversă pentru mesajul de pauză
   useEffect(() => {
@@ -179,15 +213,57 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
     return () => clearTimeout(id);
   }, [cooldownLeft]);
 
-  function pick(n: number) {
+  // p_message / p_contact = null: serverul le păstrează pe cele deja trimise (coalesce)
+  function commit(n: number, tap: number) {
+    save(n, null, null, tap).catch(() => { setErrAtForm(false); retryRef.current = retryRating; });
+  }
+  function retryRating() {
+    const n = ratingRef.current;
+    if (!n) return;
+    const tap = ++seq.current;
+    setPendingFor(n);
+    commit(n, tap);
+  }
+
+  // Săgețile pe stele: o salvare după KEY_DEBOUNCE_MS de la ultima apăsare (1★ → 5★ = o cerere, nu cinci)
+  const pending = useRef<{ n: number; tap: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  function flushPending() {
+    const p = pending.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pending.current = null;
+    commit(p.n, p.tap);
+  }
+  // Nota nu se pierde: plecarea de pe pagină / ascunderea filei / demontarea trimit salvarea în așteptare
+  const flushRef = useRef(flushPending);
+  useEffect(() => { flushRef.current = flushPending; });
+  useEffect(() => {
+    const onHide = () => flushRef.current();
+    const onVis = () => { if (document.visibilityState === "hidden") flushRef.current(); };
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onVis);
+      flushRef.current();
+    };
+  }, []);
+
+  function pick(n: number, { debounce = false } = {}) {
     if (sent) return; // după trimitere stelele sunt blocate până la „Modifică nota”
     setHover(0); // stelele și eticheta arată imediat nota aleasă (și pe touch)
     setRating(n);
+    ratingRef.current = n;
     setPop((p) => ({ n, k: p.k + 1 }));
     const tap = ++seq.current;
     setPendingFor(n);
-    // p_message / p_contact = null: serverul le păstrează pe cele deja trimise (coalesce)
-    save(n, null, null, tap).catch(() => {});
+    // O atingere nouă înlocuiește salvarea amânată (aceeași vizită, doar ultima notă contează)
+    if (pending.current) { clearTimeout(pending.current.timer); pending.current = null; }
+    if (debounce) {
+      pending.current = { n, tap, timer: setTimeout(() => flushRef.current(), KEY_DEBOUNCE_MS) };
+      return;
+    }
+    commit(n, tap);
   }
 
   const starsRef = useRef<HTMLDivElement>(null);
@@ -200,7 +276,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
     else if (e.key === "End") to = 5;
     else return;
     e.preventDefault();
-    pick(to);
+    pick(to, { debounce: true });
     starsRef.current?.querySelectorAll<HTMLButtonElement>("button[role=radio]")[to - 1]?.focus();
   }
   const focusStar = useRef(false);
@@ -209,6 +285,24 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
     setSent(false);
     setNote(null);
   }
+  // După trimitere: focus pe titlul de mulțumire (butonul „Trimite” dispare, focusul nu cade pe <body>)
+  useEffect(() => {
+    if (!sent || !focusSent.current) return;
+    focusSent.current = false;
+    sentHeading.current?.focus();
+  }, [sent]);
+  // Verificare vizibilă cerută de Cloudflare: o aducem în ecran (poate fi deasupra formularului)
+  useEffect(() => {
+    if (challenge) turnstile.box.current?.scrollIntoView({ block: "center" });
+  }, [challenge, turnstile.box]);
+
+  function retry() {
+    const run = retryRef.current ?? retryRating;
+    retryRef.current = null;
+    setErr(null);
+    run();
+  }
+
   // După „Modifică nota”: focus pe steaua aleasă (după ce stelele sunt din nou active)
   useEffect(() => {
     if (sent || !focusStar.current) return;
@@ -218,12 +312,21 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
 
   const shown = sent ? rating : hover || rating;
   const saving = !sent && pendingFor > 0 && pendingFor === rating;
-  const noteText = sent ? "" : saving ? t.ratingSaving
+  const noteText = sent ? "" : verifying ? t.verifying : saving ? t.ratingSaving
     : note && note.r === rating ? (note.kind === "saved" ? t.ratingSaved : t.ratingUpdated(rating)) : "";
   // 4–5★: mulțumire; 3★: întrebare neutră; 1–2★: scuze; după trimitere: confirmare
   const group = rating === 0 ? "none" : rating >= 4 ? "high" : sent ? "sent" : rating === 3 ? "mid" : "low";
 
+  const errLine = (
+    <p role="alert" className="err">
+      {err === "rate" ? t.rateLimited : err === "captcha" ? t.captchaError : t.saveError}
+      {/* Limita de ritm cere doar răbdare; la celelalte erori vizitatorul poate reîncerca imediat */}
+      {err !== "rate" && <>{" "}<button type="button" className="link-btn retry-btn" onClick={retry}>{t.retryNow}</button></>}
+    </p>
+  );
+
   return (
+    <>
     <div className="card review-card">
       {/* Rămâne vizibil în toate stările: formular, mulțumire, recenzie Google */}
       <div className="review-logo">
@@ -254,8 +357,10 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
       <p className={`saved-note${noteText ? " on" : ""}${saving ? " busy" : ""}`} role="status" aria-live="polite">
         <span key={saving ? "s" : note?.k ?? 0} className={noteText && !saving ? "flash" : undefined}>{noteText}</span>
       </p>
+      {err && !errAtForm && errLine}
       {/* Cloudflare Turnstile (anti-bot): invizibil, apare doar dacă e nevoie de o confirmare */}
       {turnstile.enabled && <div ref={turnstile.box} className="turnstile" />}
+      {challenge && <p className="muted hint verify-hint" role="status">{t.verifyHint}</p>}
 
       {/* Politica Google (fără filtrare de recenzii): aceeași invitație neutră și același buton plin,
           în același loc și cu aceeași formulare pentru orice notă (1–5★). Stă în afara panoului de mai jos,
@@ -293,17 +398,23 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
               <span style={{ width: `${(msg.length / MSG_MAX) * 100}%`, background: meterColor(msg.length) }} />
             </span>
           </div>
-          <p id="m-count" className={`counter${left < COUNTER_WARN ? " low" : ""}`} aria-live="polite">
+          {/* Anunțat doar aproape de limită: altfel cititorul de ecran ar citi numărul la fiecare tastă */}
+          <p id="m-count" className={`counter${left < COUNTER_WARN ? " low" : ""}`} aria-live={left < COUNTER_WARN ? "polite" : "off"}>
             {t.charsLeft(left)}
           </p>
           <label htmlFor="c">{t.phoneOptional}</label>
           <input id="c" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="tel"
             value={contact}
-            aria-invalid={showPhoneErr} aria-describedby={showPhoneErr ? "c-hint c-err" : "c-hint"}
+            aria-invalid={showPhoneErr} aria-describedby={showPhoneErr ? "c-hint c-privacy c-err" : "c-hint c-privacy"}
             onChange={(e) => setContact(digitsOnly(e.target.value))}
             onPaste={onPhonePaste}
             onBlur={() => setPhoneTouched(true)} />
-          <p id="c-hint" className="muted hint">{t.phoneHint}</p>
+          <p id="c-hint" className="muted hint">{t.phoneHint(name)}</p>
+          {/* Informarea de la colectare (art. 13 GDPR): cine primește datele și unde e politica */}
+          <p id="c-privacy" className="muted hint privacy-note">
+            {t.privacyNote(name, APP_NAME)}{" "}
+            <Link href="/privacy" target="_blank" rel="noopener">{t.privacyLink}</Link>
+          </p>
           {showPhoneErr && <p id="c-err" role="alert" className="err field-err">{t.phoneInvalid}</p>}
           {/* Honeypot anti-spam: ascuns vizual și pentru cititoarele de ecran, sărit de Tab */}
           <div className="hp" aria-hidden="true">
@@ -312,7 +423,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
           </div>
           <button className="btn btn-block" disabled={!msg.trim() || sending} aria-busy={sending} onClick={submit}
             aria-describedby={msg.trim() ? undefined : "m-req"}>
-            {sending ? t.sending : t.sendFeedback}
+            {verifying && sending ? t.verifying : sending ? t.sending : t.sendFeedback}
           </button>
           {/* De ce e dezactivat butonul: fără mesaj nu e nimic de trimis (nota e deja salvată) */}
           {!msg.trim() && <p id="m-req" className="muted hint send-hint">{t.msgRequired}</p>}
@@ -324,13 +435,18 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
       {group === "sent" && (
         <div key="sent" className="panel reveal success" role="status">
           <AnimatedCheck />
-          <h2>{t.sentTitle}</h2>
+          <h2 ref={sentHeading} tabIndex={-1}>{t.sentTitle}</h2>
           <p className="muted">{t.sentText}</p>
           <button type="button" className="link-btn" onClick={changeRating}>{t.changeRating}</button>
         </div>
       )}
 
-      {err && <p role="alert" className="err">{err === "rate" ? t.rateLimited : err === "captcha" ? t.captchaError : t.saveError}</p>}
+      {err && errAtForm && errLine}
     </div>
+    {/* Discret, sub card: politica de confidențialitate (filă nouă, ca nota să nu se piardă) */}
+    <p className="r-foot">
+      <Link href="/privacy" target="_blank" rel="noopener">{t.privacyLink}</Link>
+    </p>
+    </>
   );
 }

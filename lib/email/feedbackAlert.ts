@@ -1,6 +1,6 @@
 import "server-only";
 import { APP_DOMAIN, APP_NAME } from "@/lib/site-config";
-import { toWhatsAppNumber } from "@/lib/phone";
+import { dialNumber, telHref, toWhatsAppNumber } from "@/lib/phone";
 
 // E-mailul trimis proprietarului la un feedback de 1–3★ cu mesaj (app/api/notify).
 // Textele stau aici, nu în lib/i18n.tsx: acela e modul de client, iar e-mailul se generează pe server.
@@ -91,11 +91,11 @@ ${row(t.rating, `<span style="color:#d99a00;font-size:18px;letter-spacing:1px">$
 ${row(t.message, `<div style="white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere">${msg}</div>`)}
 ${row(t.received, escapeHtml(when))}
 ${row(t.phone, phone
-    ? `${escapeHtml(phone)}<br><a href="${escapeHtml(wa!)}" style="color:#1f6f5c;font-weight:600">${escapeHtml(t.whatsapp)}</a>`
+    ? `<a href="${escapeHtml(telHref(phone))}" style="color:#102028">${escapeHtml(dialNumber(phone))}</a><br><a href="${escapeHtml(wa!)}" style="color:#1f6f5c;font-weight:600">${escapeHtml(t.whatsapp)}</a>`
     : `<span style="color:#5b6b66">${escapeHtml(t.noPhone)}</span>`)}
 </table></td></tr>
 <tr><td style="padding-top:22px"><a href="${escapeHtml(dashboard)}" style="display:inline-block;background:#1f6f5c;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">${escapeHtml(t.cta)}</a></td></tr>
-<tr><td style="padding-top:22px;font-size:12px;color:#7a8a85">${escapeHtml(t.footer(APP_NAME))}</td></tr>
+<tr><td style="padding-top:22px;font-size:12px;color:#5b6b66">${escapeHtml(t.footer(APP_NAME))}</td></tr>
 </table></td></tr></table></body></html>`;
 
   const text = [
@@ -107,7 +107,7 @@ ${row(t.phone, phone
     a.message,
     "",
     `${t.received}: ${when}`,
-    `${t.phone}: ${phone ?? t.noPhone}`,
+    `${t.phone}: ${phone ? dialNumber(phone) : t.noPhone}`,
     ...(wa ? [`${t.whatsapp}: ${wa}`] : []),
     "",
     `${t.cta}: ${dashboard}`,
