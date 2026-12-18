@@ -549,10 +549,12 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 @media (prefers-reduced-motion:reduce){.gl-pill{transition:none}}
 
 /* ---------- Card QR printabil ---------- */
-/* Bara de unelte (doar pe ecran) */
+/* Bara de unelte (doar pe ecran). În fluxul normal al paginii, NU sticky/fixed: are 280–530 px
+   înălțime (mai mult pe telefon, unde controalele trec pe mai multe rânduri) și, lipită sus, acoperea
+   jumătatea de sus a previzualizării la derulare. Acum se derulează odată cu pagina, deasupra cardului. */
 .print-toolbar{
-  position:sticky;top:0;z-index:10;margin:8px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;
-  background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:var(--shadow-sm);
+  margin:8px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;
+  background:var(--card);box-shadow:var(--shadow-sm);
 }
 .pt-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pt-row .spacer{flex:1}
@@ -574,7 +576,7 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 /* Foaia: pe ecran e o previzualizare la scară; la print are dimensiunile fizice exacte.
    Culorile cardului sunt fixe (hârtie), nu variabile de temă: modul întunecat nu le inversează. */
 .print-sheet{
-  position:relative;display:grid;margin:16px auto 0;width:100%;max-width:440px;aspect-ratio:148/210;
+  position:relative;display:grid;margin:24px auto 0;width:100%;max-width:440px;aspect-ratio:148/210;
   background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);overflow:hidden;color-scheme:light;
 }
 .print-sheet[data-paper=A4]{aspect-ratio:210/297;max-width:480px}
