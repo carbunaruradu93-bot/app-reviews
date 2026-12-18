@@ -6,6 +6,7 @@ import { APP_NAME } from "@/lib/site-config";
 import { AnimatedCheck, ExternalIcon, GoogleG, StarIcon } from "@/components/icons";
 import BusinessLogo from "@/components/BusinessLogo";
 import { trackOnce } from "@/lib/track";
+import { cpLength, cpSlice } from "@/lib/text";
 import { useTurnstile } from "./useTurnstile";
 
 // Limite comune cu supabase/schema.sql și app/api/feedback
@@ -28,7 +29,7 @@ const meterColor = (used: number) => {
 };
 
 type Props = { slug: string; name: string; googleUrl: string | null; logoUrl: string | null };
-type ErrKey = "save" | "rate" | "captcha";
+type ErrKey = "save" | "msg" | "rate" | "captcha";
 type SaveOk = { id: string; visit: string | null };
 
 export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
@@ -134,7 +135,8 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
         const key = (e as { key?: string }).key;
         console.error("feedback save", key ?? e);
         // Limita de pe server și verificarea anti-bot au mesaje proprii; restul: eroarea generică
-        setErr(key === "rate_limited" ? "rate" : key === "captcha" ? "captcha" : "save");
+        // (alt text când pică trimiterea mesajului, ex. offline: nota poate fi deja salvată)
+        setErr(key === "rate_limited" ? "rate" : key === "captcha" ? "captcha" : message ? "msg" : "save");
         if (latest()) setPendingFor(0);
         throw e;
       }
@@ -174,10 +176,33 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
 
   const phoneOk = phoneValid(contact);
   const showPhoneErr = (phoneTouched || contact.length > PHONE_MAX) && !phoneOk;
-  const left = MSG_MAX - msg.length;
+  // Puncte de cod, ca serverul (un emoji = 1); fără maxLength, care numără unități UTF-16
+  const used = cpLength(msg);
+  const left = MSG_MAX - used;
+
+  // Lipire peste limită: inserăm doar cât încape (fără să tăiem un emoji în două),
+  // păstrând textul deja scris; sub limită lipirea rămâne cea nativă (cu Undo).
+  function onMsgPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? msg.length;
+    const end = el.selectionEnd ?? msg.length;
+    const before = msg.slice(0, start);
+    const after = msg.slice(end);
+    const clip = e.clipboardData.getData("text");
+    const room = MSG_MAX - cpLength(before) - cpLength(after);
+    if (cpLength(clip) <= room) return;
+    e.preventDefault();
+    const ins = cpSlice(clip, room);
+    setMsg(cpSlice(before + ins + after, MSG_MAX));
+    const caret = before.length + ins.length;
+    requestAnimationFrame(() => { try { el.setSelectionRange(caret, caret); } catch {} });
+  }
+  // Tastare la limită: ignorată (ca maxLength); text mare venit altfel (drag & drop, completare): tăiat
+  const onMsgChange = (v: string) =>
+    setMsg((prev) => (cpLength(v) <= MSG_MAX ? v : cpLength(prev) >= MSG_MAX ? prev : cpSlice(v, MSG_MAX)));
 
   async function submit() {
-    if (sending || msgSent) return;
+    if (sending || msgSent || used > MSG_MAX) return;
     if (!phoneOk) { setPhoneTouched(true); document.getElementById("c")?.focus(); return; }
     // Honeypot: câmpul e invizibil pentru oameni; dacă e completat, e un bot.
     // Afișăm succesul ca de obicei, dar nu trimitem nimic.
@@ -319,7 +344,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
 
   const errLine = (
     <p role="alert" className="err">
-      {err === "rate" ? t.rateLimited : err === "captcha" ? t.captchaError : t.saveError}
+      {err === "rate" ? t.rateLimited : err === "captcha" ? t.captchaError : err === "msg" ? t.msgSendError : t.saveError}
       {/* Limita de ritm cere doar răbdare; la celelalte erori vizitatorul poate reîncerca imediat */}
       {err !== "rate" && <>{" "}<button type="button" className="link-btn retry-btn" onClick={retry}>{t.retryNow}</button></>}
     </p>
@@ -392,10 +417,10 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
           <p className="muted">{group === "mid" ? t.midText : t.tellUs}</p>
           <label htmlFor="m">{group === "mid" ? t.yourMessage : t.whatBetter}</label>
           <div className="textarea-wrap">
-            <textarea id="m" rows={4} maxLength={MSG_MAX} aria-describedby="m-count" value={msg}
-              onChange={(e) => setMsg(e.target.value.slice(0, MSG_MAX))} />
+            <textarea id="m" rows={4} aria-describedby="m-count" value={msg}
+              onChange={(e) => onMsgChange(e.target.value)} onPaste={onMsgPaste} />
             <span className="meter" aria-hidden="true">
-              <span style={{ width: `${(msg.length / MSG_MAX) * 100}%`, background: meterColor(msg.length) }} />
+              <span style={{ width: `${(used / MSG_MAX) * 100}%`, background: meterColor(used) }} />
             </span>
           </div>
           {/* Anunțat doar aproape de limită: altfel cititorul de ecran ar citi numărul la fiecare tastă */}

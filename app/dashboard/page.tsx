@@ -3,7 +3,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { requestOrigin } from "@/lib/origin";
 import DashboardClient from "./DashboardClient";
 import LoadError from "./LoadError";
-import type { Stats } from "./stats";
+import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
 
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false, follow: false } };
 
@@ -19,14 +19,33 @@ export default async function Dashboard() {
     return <LoadError />;
   }
   const { data: items, error: itemsErr } = biz
-    ? await sb.from("feedback").select("*").eq("business_id", biz.id).order("created_at", { ascending: false }).limit(200)
+    ? await sb.from("feedback").select("*").eq("business_id", biz.id)
+        .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(FEEDBACK_PAGE)
     : { data: [], error: null };
   if (itemsErr) {
     console.error("dashboard: feedback load failed", itemsErr.code);
     return <LoadError />;
   }
-  const stats = biz ? await loadStats(sb, biz.id) : null;
-  return <DashboardClient business={biz} initialItems={items ?? []} origin={await requestOrigin()} stats={stats} />;
+  const [stats, counts] = biz ? await Promise.all([loadStats(sb, biz.id), loadCounts(sb, biz.id)]) : [null, null];
+  return <DashboardClient business={biz} initialItems={items ?? []} origin={await requestOrigin()} stats={stats} counts={counts} />;
+}
+
+// Numerele din file pentru TOATE rândurile, nu doar pentru cele încărcate (3 cereri HEAD count, RLS).
+// Fără mesaj = message null (submit_feedback salvează nullif(trim(...), '')).
+// La eroare: null, iar clientul numără lista încărcată (ca înainte); pagina nu cade din cauza asta.
+async function loadCounts(sb: Sb, id: string): Promise<FeedbackCounts | null> {
+  const base = () => sb.from("feedback").select("id", { count: "exact", head: true }).eq("business_id", id);
+  const [all, unread, resolved] = await Promise.all([
+    base(),
+    base().not("message", "is", null).eq("status", "new"),
+    base().not("message", "is", null).neq("status", "new"),
+  ]);
+  const err = all.error ?? unread.error ?? resolved.error;
+  if (err || all.count === null || unread.count === null || resolved.count === null) {
+    console.error("dashboard: feedback counts failed", err?.code ?? "no count");
+    return null;
+  }
+  return { all: all.count, unread: unread.count, resolved: resolved.count };
 }
 
 // RPC-ul business_stats (migrarea 005): un singur apel, SECURITY DEFINER care verifică proprietarul.

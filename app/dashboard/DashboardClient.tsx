@@ -12,7 +12,7 @@ import ImpactStats from "./ImpactStats";
 import GoogleLinkEditor from "./GoogleLinkEditor";
 import PageLangSetting from "./PageLangSetting";
 import ClampedMessage from "./ClampedMessage";
-import type { Stats } from "./stats";
+import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
 import { isAuthExpiredError } from "@/lib/auth";
 import ErrorLine, { type ErrKey } from "./ErrorLine";
 import { dialNumber, telHref } from "@/lib/phone";
@@ -62,12 +62,18 @@ function useFlash() {
   return [on, flash] as const;
 }
 
-export default function DashboardClient({ business, initialItems, origin, stats }: { business: Biz | null; initialItems: Item[]; origin: string; stats: Stats | null }) {
+export default function DashboardClient({ business, initialItems, origin, stats, counts: serverCounts }: {
+  business: Biz | null; initialItems: Item[]; origin: string; stats: Stats | null; counts: FeedbackCounts | null;
+}) {
   const { t } = useI18n();
   useDocTitle(t.docTitle.dashboard);
   const sb = supabaseBrowser();
   const [biz, setBiz] = useState(business);
   const [items, setItems] = useState(initialItems);
+  // Numerele de pe server (toate rândurile); null = n-au putut fi citite → numărăm lista încărcată
+  const [srvCounts, setSrvCounts] = useState(serverCounts);
+  const [hasMore, setHasMore] = useState(serverCounts ? serverCounts.all > initialItems.length : initialItems.length >= FEEDBACK_PAGE);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [err, setErr] = useState<ErrKey | "">("");
@@ -164,7 +170,15 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     }
     const done = () => {
       setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
-      if (!fail) setItems((l) => l.filter((i) => i.id !== id));
+      if (!fail) {
+        const gone = items.find((i) => i.id === id);
+        setItems((l) => l.filter((i) => i.id !== id));
+        if (gone) setSrvCounts((c) => c && {
+          all: c.all - 1,
+          unread: c.unread - (isUnread(gone) ? 1 : 0),
+          resolved: c.resolved - (isResolved(gone) ? 1 : 0),
+        });
+      }
     };
     if (fail) { setListErr(fail); return done(); }
     setTimeout(done, Math.max(0, LEAVE_MS - (Date.now() - started)));
@@ -187,11 +201,41 @@ export default function DashboardClient({ business, initialItems, origin, stats 
     }
     const done = () => {
       setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
-      if (!fail) setItems((l) => l.map((i) => (i.id === id ? { ...i, status: "resolved" } : i)));
+      if (!fail) {
+        const was = items.find((i) => i.id === id);
+        setItems((l) => l.map((i) => (i.id === id ? { ...i, status: "resolved" } : i)));
+        if (was && isUnread(was)) setSrvCounts((c) => c && { ...c, unread: c.unread - 1, resolved: c.resolved + 1 });
+      }
     };
     if (fail) { setListErr(fail); return done(); }
     // Așteaptă finalul animației înainte să scoată elementul din listă
     setTimeout(done, collapse ? Math.max(0, LEAVE_MS - (Date.now() - started)) : 0);
+  }
+
+  // Pagina următoare, după cel mai vechi rând încărcat. `lte` + eliminarea dublurilor: rândurile cu
+  // exact aceeași dată ca ultimul nu se pierd, iar un rând nou sosit între timp nu decalează lista.
+  async function loadMore() {
+    const last = items[items.length - 1];
+    if (!biz || !last || loadingMore) return;
+    setListErr("");
+    setLoadingMore(true);
+    try {
+      const { data, error } = await sb.from("feedback").select("*").eq("business_id", biz.id)
+        .lte("created_at", last.created_at)
+        .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(FEEDBACK_PAGE);
+      if (error) { console.error("feedback_load_more", error.code, error.message); setListErr(isAuthExpiredError(error) ? "sessionExpired" : "loadMoreError"); return; }
+      const rows = (data ?? []) as Item[];
+      setItems((l) => {
+        const seen = new Set(l.map((i) => i.id));
+        return [...l, ...rows.filter((r) => !seen.has(r.id))];
+      });
+      setHasMore(rows.length >= FEEDBACK_PAGE);
+    } catch (e) {
+      console.error("feedback_load_more", e);
+      setListErr("loadMoreError");
+    } finally {
+      setLoadingMore(false);
+    }
   }
 
   if (!biz) {
@@ -212,21 +256,21 @@ export default function DashboardClient({ business, initialItems, origin, stats 
   }
 
   const publicUrl = `${origin}/r/${biz.slug}`;
-  // KPI din statistici (toate notele, nu doar cele 200 încărcate); fallback la listă dacă lipsesc
+  // KPI din statistici (toate notele, nu doar cele încărcate); fallback la numărul de pe server / listă
   const dist = stats?.ranges.all?.dist;
   const distTotal = dist ? dist.reduce((a, b) => a + b, 0) : 0;
-  const totalRatings = stats?.ranges.all?.ratings ?? items.length;
+  const totalRatings = stats?.ranges.all?.ratings ?? srvCounts?.all ?? items.length;
   const googleClicks30 = stats?.ranges["30"]?.google ?? null;
   const avgNum = dist && distTotal
     ? dist.reduce((s, n, i) => s + n * (i + 1), 0) / distTotal
     : items.length ? items.reduce((s, i) => s + i.rating, 0) / items.length : null;
-  const counts = {
+  const counts: FeedbackCounts = srvCounts ?? {
     unread: items.filter(isUnread).length,
     resolved: items.filter(isResolved).length,
     all: items.length,
   };
-  const silentCount = items.filter(isSilent).length;
-  const listLimited = totalRatings > items.length; // lista încarcă doar ultimele 200
+  const silentCount = Math.max(0, counts.all - counts.unread - counts.resolved);
+  const listLimited = counts.all > items.length; // încă nu sunt încărcate toate rândurile
   const visible = items.filter((i) =>
     tab === "all" ? true : tab === "resolved" ? isResolved(i) : isUnread(i) || leaving.has(i.id));
   const tabs: [Tab, string][] = [["unread", t.tabUnread], ["resolved", t.tabResolved], ["all", t.tabAll]];
@@ -318,7 +362,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
               <button key={k} id={`fb-tab-${k}`} type="button" role="tab" aria-selected={tab === k}
                 aria-controls="fb-panel" tabIndex={tab === k ? 0 : -1} onKeyDown={(e) => onTabKey(e, idx)}
                 className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-                {label} <span className="count">{counts[k]}</span>
+                <span>{label}</span> <span className="count">{counts[k]}</span>
               </button>
             ))}
           </div>
@@ -327,7 +371,7 @@ export default function DashboardClient({ business, initialItems, origin, stats 
           <p className="muted list-note">
             {silentCount > 0 && t.listBreakdown(counts.unread, counts.resolved, silentCount, counts.all)}
             {silentCount > 0 && listLimited && " · "}
-            {listLimited && t.showingLatest(items.length, totalRatings)}
+            {listLimited && t.showingLatest(items.length, counts.all)}
           </p>
         )}
         {listErr && <ErrorLine k={listErr} />}
@@ -379,6 +423,13 @@ export default function DashboardClient({ business, initialItems, origin, stats 
             </div>
           ))}
         </div>
+        {hasMore && items.length > 0 && (
+          <div className="load-more">
+            <button type="button" className="btn alt btn-sm" onClick={loadMore} disabled={loadingMore} aria-busy={loadingMore}>
+              {loadingMore ? t.loading : t.loadMore}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
