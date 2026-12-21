@@ -83,6 +83,7 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
             {/* <a>, nu <Link>: fără prefetch spre o rută care pornește OAuth */}
             <a className="btn btn-sm" href="/api/google/connect">{g.connect}</a>
           </div>
+          <p className="muted hint">{g.connectTip}</p>
         </>
       )}
 
