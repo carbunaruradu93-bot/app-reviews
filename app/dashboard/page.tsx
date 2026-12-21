@@ -4,12 +4,14 @@ import { requestOrigin } from "@/lib/origin";
 import DashboardClient from "./DashboardClient";
 import LoadError from "./LoadError";
 import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
+import { loadGoogleConnection } from "@/lib/google-server";
+import { parseGoogleBanner } from "@/lib/google-status";
 
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false, follow: false } };
 
 type Sb = Awaited<ReturnType<typeof supabaseServer>>;
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sb = await supabaseServer();
   // O eroare la citire NU înseamnă „fără afacere” / „fără feedback”: arătăm ecranul de eroare cu Reîncearcă
   // (altfel proprietarul ar vedea formularul de creare și ar putea face o a doua afacere, cu alt cod QR).
@@ -26,8 +28,14 @@ export default async function Dashboard() {
     console.error("dashboard: feedback load failed", itemsErr.code);
     return <LoadError />;
   }
-  const [stats, counts] = biz ? await Promise.all([loadStats(sb, biz.id), loadCounts(sb, biz.id)]) : [null, null];
-  return <DashboardClient business={biz} initialItems={items ?? []} origin={await requestOrigin()} stats={stats} counts={counts} />;
+  const [stats, counts, google] = biz
+    ? await Promise.all([loadStats(sb, biz.id), loadCounts(sb, biz.id), loadGoogleConnection(biz.id)])
+    : [null, null, null];
+  // Rezultatul conectării Google (/api/google/callback → ?google=…): doar valori din listă
+  const sp = await searchParams;
+  const googleBanner = google ? parseGoogleBanner(sp.google, sp.reason) : null;
+  return <DashboardClient business={biz} initialItems={items ?? []} origin={await requestOrigin()} stats={stats} counts={counts}
+    google={google} googleBanner={googleBanner} />;
 }
 
 // Numerele din file pentru TOATE rândurile, nu doar pentru cele încărcate (3 cereri HEAD count, RLS).
