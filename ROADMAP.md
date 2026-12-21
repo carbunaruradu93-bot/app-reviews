@@ -26,6 +26,9 @@
 - **DB backlog**:
   - Done in migration 013 (Phase 2 PR 1, applied 2026-12-21): `ON DELETE CASCADE` FKs from the 4 Google tables to `businesses`, index on `reply_drafts.google_review_row`, `google_tokens` OAuth columns, service_role-only access to `google_tokens`. The 4 tables were created by hand in production; their full columns are still not in a repo migration (014, applied 2026-12-21, adds the `google_reviews` columns used by the sync; `reply_drafts` and `review_requests` are still unused).
   - Cleanup candidates (migration 015+): drop the redundant `businesses_google_url_https` (011 allowlist is stricter), `businesses_logo_url_http` (NOT VALID; `businesses_logo_url_storage` covers it) and `businesses_slug_key` (`lower(slug)` index + lowercase format check cover it); keep `businesses_owner_id_idx` if multi-location is planned; revoke the unused `INSERT` on `feedback` and `DELETE` on `businesses` from `authenticated` (no RLS policy allows them); re-scope the `{public}` policies on `businesses` / `feedback` to `authenticated`; add `feedback_contact_phone` (NOT VALID, then validate) after the F04 test-row cleanup.
+- **Google reviews backlog** (after PR 2, verified live 2026-12-21):
+  - Performance: publishing / deleting a reply feels slow (Google round trip, then `router.refresh()` reloads the whole dashboard). Update the review in place from the API response instead of a full refresh; consider an optimistic state.
+  - Reviews in another language come as `(Translated by Google) … (Original) …`: show only the original text (optionally a toggle for the translation).
 - **AI reply generator** in the WhatsApp reply drawer (`WhatsAppReply` already has an `actions` slot for the button)
   - Tone selector: Friendly / Professional / Short
   - Replies automatically in the customer's language
