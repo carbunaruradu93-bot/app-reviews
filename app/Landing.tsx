@@ -10,7 +10,7 @@ import {
 } from "@/components/icons";
 
 // Aceeași ordine ca t.site.features / t.site.roadmap în lib/i18n.tsx
-const featureIcons = [QrIcon, InboxIcon, ChartIcon, ChatIcon, BellIcon, GlobeIcon];
+const featureIcons = [QrIcon, InboxIcon, ChartIcon, ChatIcon, BellIcon, GlobeIcon, StarIcon];
 const roadmapIcons = [SparkIcon, LinkIcon];
 const trustIcons = [ExternalIcon, UserCheckIcon, ShieldIcon];
 

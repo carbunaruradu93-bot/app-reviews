@@ -47,6 +47,7 @@ export default function SiteNav({ home = false }: { home?: boolean }) {
           <a href={`${base}#how-it-works`}>{t.site.navHow}</a>
           <a href={`${base}#features`}>{t.site.navFeatures}</a>
           <a href={`${base}#roadmap`}>{t.site.navRoadmap}</a>
+          <Link href="/pricing">{t.site.navPricing}</Link>
         </nav>
         <div className="site-nav-end">
           <ThemeToggle />
@@ -74,6 +75,7 @@ export function SiteFooter({ year }: { year: number }) {
           </p>
         </div>
         <nav className="site-footer-links" aria-label={t.site.navLabel}>
+          <Link href="/pricing">{t.site.navPricing}</Link>
           <Link href="/privacy">{t.site.footerPrivacy}</Link>
           <Link href="/terms">{t.site.footerTerms}</Link>
           {/* Autentificat: „Sign in” ar trimite oricum în panou; oferim deconectarea, înapoi pe „/” */}

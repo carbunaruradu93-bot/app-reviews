@@ -962,3 +962,31 @@ html[data-theme=dark] .btn-google svg{background:#fff;border-radius:50%;padding:
 .sk-btn{width:100%;max-width:320px;height:44px;margin-top:10px;border-radius:12px}
 @keyframes sk-pulse{50%{opacity:.45}}
 @media (prefers-reduced-motion:reduce){.sk{animation:none}}
+
+/* /pricing — planuri din lib/plans.ts */
+.pricing{max-width:920px;padding-top:28px;padding-bottom:24px}
+.pricing h1{font-size:clamp(1.8rem,3.6vw,2.3rem);margin:0 0 8px;letter-spacing:-.02em}
+.pricing-pilot{margin:0 0 22px;padding:12px 14px;border-radius:var(--radius);background:var(--green-50);color:var(--ink);font-size:.93rem;max-width:70ch}
+.price-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.price-card{display:flex;flex-direction:column;gap:6px}
+.price-card h2{font-size:1.3rem;margin:0}
+.price{margin:10px 0 0!important;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.price strong{font-size:2rem;letter-spacing:-.02em;color:var(--ink)}
+.price span{font-size:.9rem}
+.price-loc{font-size:.88rem!important}
+.price-plus{margin-top:10px!important;font-weight:600}
+.price-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}
+.price-list li{display:flex;gap:9px;align-items:flex-start;min-width:0;overflow-wrap:anywhere;font-size:.95rem}
+.price-list .soon{display:inline-block;margin-left:2px;vertical-align:1px}
+.price-check{flex:none;display:inline-flex;margin-top:3px;color:var(--green-600)}
+.price-cta{margin-top:auto;padding-top:18px;display:grid;gap:8px}
+.price-cta .btn{justify-self:start;min-height:42px}
+.price-cta p{font-size:.85rem}
+.price-extra{margin-top:16px;display:grid;gap:6px}
+.price-extra h2{font-size:1.15rem;margin:0}
+.price-list.every{max-width:70ch}
+.faq{display:grid;gap:10px;max-width:760px}
+.faq details{padding:0}
+.faq summary{cursor:pointer;padding:15px 18px;font-weight:600;min-height:44px;list-style-position:inside;overflow-wrap:anywhere}
+.faq details p{padding:0 18px 16px}
+@media (max-width:640px){.price-grid{grid-template-columns:minmax(0,1fr)}.price-cta .btn{justify-self:stretch;text-align:center}}
