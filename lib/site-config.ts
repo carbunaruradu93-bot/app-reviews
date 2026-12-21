@@ -15,7 +15,7 @@ export const CONTACT_EMAIL = "contact@e-kudos.com";
 export const COMPANY_LEGAL_NAME: string | null = null;
 export const COMPANY_LOCATION: string | null = null;
 // Data ultimei actualizări a textelor legale (afișată pe /privacy și /terms)
-export const LEGAL_UPDATED = "2026-12-18";
+export const LEGAL_UPDATED = "2026-12-21";
 
 // Logo final (opțional): pune fișierul în public/brand/ și setează calea aici, ex. "/brand/logo.svg".
 // Cât timp e null, <BrandMark /> desenează semnul SVG provizoriu.

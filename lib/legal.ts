@@ -43,18 +43,19 @@ const en: LegalDocs = {
         { h3: "Customer feedback data" },
         "When a customer opens a business’s review page ({domain}/r/…) and chooses to rate their visit, we process the star rating (1–5), the date and time and, only if the customer chooses to add them, a written message and a phone number so the business can follow up. We do not ask customers for their name, email address or an account. The message and phone number are always optional.",
         "We also keep anonymous counts of page visits and of clicks on the “Leave a Google review” button: only the business, the type of event and the time. No IP address, name, device identifier or cookie is stored with these counts.",
-        { h3: "Google Business Profile data (planned integration, only after you connect it)" },
-        "The Google Business Profile integration is not live yet, and no Google Business Profile data is accessed today. When it becomes available, it will work only after a business user explicitly connects their own Google account through Google OAuth 2.0 and grants the https://www.googleapis.com/auth/business.manage scope. After that authorization, we will access:",
+        { h3: "Google Business Profile data (only after you connect it)" },
+        "The Google Business Profile integration works only after a business user explicitly connects their own Google account from the dashboard through Google OAuth 2.0 and grants the https://www.googleapis.com/auth/business.manage scope (and the email address of that Google account, to show which account is connected). After that authorization, we access:",
         { ul: [
-          "account and location information returned by the Google Business Profile API, such as account and location names, IDs, addresses and status;",
-          "public reviews of the connected locations: star rating, review comment, reviewer display name and review timestamps;",
-          "existing replies to those reviews;",
-          "the OAuth tokens needed to keep the connection working, stored server-side only.",
+          "the email address of the connected Google account;",
+          "the list of Business Profile accounts and locations you manage (names, IDs and addresses), shown so you can choose your location; we store only the ID and name of the location you choose;",
+          "the most recent public reviews of the chosen location (up to 200): star rating, review comment, reviewer display name and review timestamps;",
+          "existing owner replies to those reviews;",
+          "the OAuth tokens needed to keep the connection working, stored encrypted and server-side only.",
         ] },
-        "We will request only what is needed to show your reviews and to publish the replies you approve.",
+        "We request only what is needed to show your reviews and to publish, edit or delete the replies you approve. We never post, change or delete anything on Google without your explicit action in the dashboard.",
         { h3: "Technical data, cookies and browser storage" },
         { ul: [
-          "Essential cookies, for signed-in business users only: Supabase Auth session cookies that keep you signed in, and a short-lived cookie (15 minutes) set only after you open a password reset link. They are strictly necessary and are not used for tracking.",
+          "Essential cookies, for signed-in business users only: Supabase Auth session cookies that keep you signed in, a short-lived cookie (15 minutes) set only after you open a password reset link, and an encrypted security cookie (10 minutes) set only while you connect Google, to protect the connection step. They are strictly necessary and are not used for tracking.",
           "Browser storage (not cookies): your language and theme choice; on review pages, a per-tab marker so the same visit is not counted twice, the identifier of the rating just given so it can be changed during the same visit, and the time of the last feedback sent, to prevent repeated submissions.",
           "Server and security logs kept by our hosting and database providers (for example IP address, browser type, requested page and time), used for security, abuse prevention and troubleshooting.",
           "We do not use advertising cookies, analytics or tracking cookies, or third-party trackers.",
@@ -64,7 +65,7 @@ const en: LegalDocs = {
         { ul: [
           "To provide the service (performance of a contract, GDPR Art. 6(1)(b)): create and secure your account, show your feedback, statistics and QR materials in the dashboard, and let you follow up with customers who chose to leave a phone number.",
           "To send transactional email notifications (performance of a contract): when a customer leaves a written message with a rating that needs attention, we email the business owner so they can respond promptly. These emails are sent through Resend and contain the business name, the rating, the message, the time and any phone number the customer chose to give.",
-          "Once the Google Business Profile integration is live and you connect it (your consent, Art. 6(1)(a), and performance of a contract): show your Google reviews, help you prepare replies, and publish to Google only the replies you have reviewed and approved.",
+          "If you connect Google Business Profile (your consent, Art. 6(1)(a), and performance of a contract): show your Google reviews and rating summary in the dashboard, and publish, edit or delete on Google only the replies you have written or reviewed and explicitly confirmed.",
           "Optional AI-assisted reply drafts (planned, only when you ask for a draft; performance of a contract): the minimum text needed is used to generate a suggested reply. Drafts are never posted or sent automatically; you review, edit and approve every reply.",
           "Security, abuse prevention and reliability (legitimate interests, Art. 6(1)(f)): rate limits, spam protection, logs and troubleshooting.",
           "Legal obligations (Art. 6(1)(c)): for example answering lawful requests from authorities.",
@@ -74,7 +75,7 @@ const en: LegalDocs = {
       ] },
       { id: "google-limited-use", h: "5. Google API Services: Limited Use disclosure", body: [
         { quote: "{app}’s use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements." },
-        "This applies to data received through Google sign-in and, once live, through the Google Business Profile API. Google user data:",
+        "This applies to data received through Google sign-in and through the Google Business Profile API. Google user data:",
         { ul: [
           "is used only to provide the user-facing features described in this policy: signing you in, showing your reviews and publishing the replies you approve;",
           "is not sold to anyone;",
@@ -90,7 +91,7 @@ const en: LegalDocs = {
         { ul: [
           "All traffic to {domain} is encrypted in transit with HTTPS (TLS).",
           "Database access is controlled with Row Level Security in Supabase: each business user can read only their own business’s data. Anonymous visitors cannot read or change tables directly; they can only use narrow functions that validate their input.",
-          "Secrets such as service and API keys, and OAuth tokens once the Google integration is live, are kept server-side and are never sent to the browser.",
+          "Secrets such as service and API keys, and Google OAuth tokens, are kept server-side and are never sent to the browser. Google OAuth tokens are also encrypted at rest (AES-256-GCM).",
           "Each part of the service gets only the access it needs (least privilege). For example, the email notification service can read business details but cannot change them.",
           "Abuse protection on the public feedback form: server-side input checks and rate limits, bot verification by Cloudflare Turnstile, a single message per visit and a cap on notification emails per business.",
         ] },
@@ -102,7 +103,7 @@ const en: LegalDocs = {
           "[Supabase](https://supabase.com): database, authentication and file storage (business logos).",
           "[Resend](https://resend.com): delivery of transactional email notifications.",
           "[Cloudflare](https://www.cloudflare.com): domain name (DNS) services, forwarding of emails sent to {email} and bot protection on review pages (Cloudflare Turnstile, which checks technical data such as the IP address and browser characteristics to tell people from automated traffic).",
-          "Google: Google sign-in, if you choose it, and, once live, the Google Business Profile API you connect.",
+          "Google: Google sign-in, if you choose it, and the Google Business Profile API, if you connect it.",
         ] },
         "We do not currently use any AI provider, analytics service or advertising network. We will update this list before adding a new provider that processes personal data.",
         "These providers may process data outside your country and outside the European Economic Area, for example in the United States. Such transfers rely on appropriate safeguards, such as the European Commission’s Standard Contractual Clauses or an adequacy decision (for example the EU–U.S. Data Privacy Framework, where the provider is certified).",
@@ -112,7 +113,8 @@ const en: LegalDocs = {
           "Account, business profile and feedback data are kept while the account is active, unless you or the business ask us to delete them earlier, and longer only where the law requires it.",
           "Anonymous visit and click counts are kept as long as the business account exists.",
           "Server and security logs are kept for a limited period by our providers, under their own retention policies.",
-          "Google access: once the Google Business Profile integration is live, you can ask us to disconnect it by writing to [{email}](mailto:{email}) (until a disconnect option is available in the dashboard). You can also revoke {app}’s access at any time in your [Google Account permissions](https://myaccount.google.com/permissions). After disconnection or revocation we stop accessing your Google data and delete the stored tokens and Google review data.",
+          "Google data: Google review data is kept while Google is connected and is refreshed from Google; reviews removed on Google are deleted at the next complete refresh, and choosing another location deletes the previous location’s reviews.",
+          "Disconnecting Google: you can disconnect Google at any time from the dashboard (Disconnect), or revoke {app}’s access in your [Google Account permissions](https://myaccount.google.com/permissions). When you disconnect, we ask Google to revoke our access and immediately delete the stored tokens and Google review data; if access is revoked on Google’s side, we delete them the next time the connection is used.",
         ] },
         "Deletion requests: business users can ask us to delete their account by writing to [{email}](mailto:{email}) from the account’s email address. Customers who left feedback can ask for their rating, message or phone number to be deleted, by contacting the business or by writing to us with the business name and the approximate date and time. Business users can also delete an individual feedback entry themselves from the dashboard. We complete deletion within 30 days, including any connected Google data and tokens. Copies in our providers’ backups are removed as those backups expire, and we keep data longer only where the law requires it.",
       ] },
@@ -134,7 +136,7 @@ const en: LegalDocs = {
         "{app} is a service for businesses and is not directed to children under 16. We do not knowingly collect personal data from children. If you believe a child has given us personal data, contact us and we will delete it.",
       ] },
       { id: "changes", h: "11. Changes to this policy", body: [
-        "We may update this policy as the service evolves, for example when the Google Business Profile integration or AI-assisted drafts become available. We will update the “Last updated” date above and, for material changes, notify registered users by email or in the app before the change takes effect.",
+        "We may update this policy as the service evolves, for example when AI-assisted drafts become available. We will update the “Last updated” date above and, for material changes, notify registered users by email or in the app before the change takes effect.",
       ] },
     ],
     contactLabel: "Privacy questions and requests:",
@@ -144,7 +146,7 @@ const en: LegalDocs = {
     intro: "These Terms of Service (“Terms”) govern your use of {app} ([{domain}]({domain})). By creating an account or using the service you agree to these Terms. If you use {app} on behalf of a business, you accept them for that business.",
     sections: [
       { id: "service", h: "1. The service", body: [
-        "{app} helps local businesses collect customer feedback through a QR code or link, receive email notifications about new written feedback, follow their review activity and manage replies. Planned features include Google Business Profile review monitoring, publishing owner-approved replies to Google, and optional AI-assisted reply drafts.",
+        "{app} helps local businesses collect customer feedback through a QR code or link, receive email notifications about new written feedback, follow their review activity and manage replies. If you connect your Google Business Profile, you can also see your Google reviews in the dashboard and publish replies to them after you confirm each one. Optional AI-assisted reply drafts are planned.",
         "Every customer who uses a business’s {app} page sees the same, neutral invitation to leave a public Google review, whatever rating they give. Sending private feedback to the business is optional and never replaces or blocks access to Google reviews.",
         "Pilot: {app} is currently in a pilot phase and is offered free of charge. Features may change, be added or be removed. If we introduce paid plans or change pricing, we will tell you in advance, and nothing will be charged without your agreement.",
       ] },
@@ -152,7 +154,7 @@ const en: LegalDocs = {
         { ul: [
           "You must be at least 18 years old and act on behalf of a real, lawfully operating business.",
           "Give accurate information and keep your login credentials secure. You are responsible for activity under your account; tell us promptly at [{email}](mailto:{email}) if you suspect unauthorized access.",
-          "If you connect a Google Business Profile through Google OAuth 2.0 (once available), you confirm that you are its owner or an authorized manager and that you may grant {app} access to it.",
+          "If you connect a Google Business Profile through Google OAuth 2.0, you confirm that you are its owner or an authorized manager and that you may grant {app} access to it.",
         ] },
       ] },
       { id: "ai-drafts", h: "3. AI-assisted drafts and your responsibility for replies", body: [
@@ -186,7 +188,7 @@ const en: LegalDocs = {
         ] },
       ] },
       { id: "third-parties", h: "6. Third-party services and availability", body: [
-        "The service relies on third-party providers, including Vercel, Supabase, Resend and Google (including, once live, the Google Business Profile API). Their availability, terms, rate limits and features may change. We do not guarantee uninterrupted availability of the service or of any third-party API, and we are not responsible for changes, limits, suspensions or discontinuations decided by Google or other providers. Your use of Google services is also subject to Google’s own terms.",
+        "The service relies on third-party providers, including Vercel, Supabase, Resend and Google (including the Google Business Profile API). Their availability, terms, rate limits and features may change. We do not guarantee uninterrupted availability of the service or of any third-party API, and we are not responsible for changes, limits, suspensions or discontinuations decided by Google or other providers. Your use of Google services is also subject to Google’s own terms.",
       ] },
       { id: "ip", h: "7. Intellectual property and your content", body: [
         "{app} keeps all rights in the service, its software and design, and the {app} name and branding. We give you a limited, non-exclusive, non-transferable and revocable right to use the service for your business while your account is active.",
@@ -241,18 +243,19 @@ const ro: LegalDocs = {
         { h3: "Datele din feedbackul clienților" },
         "Când un client deschide pagina de recenzie a unei afaceri ({domain}/r/…) și alege să noteze vizita, prelucrăm nota (1–5 stele), data și ora și, doar dacă clientul alege să le adauge, un mesaj scris și un număr de telefon, ca afacerea să poată reveni la el. Nu le cerem clienților numele, adresa de email sau un cont. Mesajul și telefonul sunt întotdeauna opționale.",
         "Păstrăm și numărători anonime ale vizitelor pe pagină și ale clicurilor pe butonul „Lasă o recenzie pe Google”: doar afacerea, tipul evenimentului și ora. Nu se stochează adresa IP, nume, identificatorul dispozitivului sau vreun cookie împreună cu aceste numărători.",
-        { h3: "Datele Google Business Profile (integrare planificată, doar după ce o conectezi)" },
-        "Integrarea Google Business Profile nu este încă activă și în prezent nu accesăm nicio dată Google Business Profile. Când va fi disponibilă, va funcționa doar după ce un utilizator de business își conectează explicit propriul cont Google prin Google OAuth 2.0 și acordă permisiunea https://www.googleapis.com/auth/business.manage. După această autorizare vom accesa:",
+        { h3: "Datele Google Business Profile (doar după ce o conectezi)" },
+        "Integrarea Google Business Profile funcționează doar după ce un utilizator de business își conectează explicit propriul cont Google din panou, prin Google OAuth 2.0, și acordă permisiunea https://www.googleapis.com/auth/business.manage (și adresa de email a acelui cont Google, ca să arătăm ce cont este conectat). După această autorizare accesăm:",
         { ul: [
-          "informații despre cont și locații returnate de Google Business Profile API, cum ar fi numele și ID-urile conturilor și locațiilor, adresele și starea acestora;",
-          "recenziile publice ale locațiilor conectate: nota, comentariul, numele afișat al autorului și data recenziei;",
-          "răspunsurile existente la aceste recenzii;",
-          "tokenurile OAuth necesare pentru a menține conexiunea, stocate doar pe server.",
+          "adresa de email a contului Google conectat;",
+          "lista conturilor și locațiilor Business Profile pe care le administrezi (nume, ID-uri și adrese), afișată ca să îți alegi locația; păstrăm doar ID-ul și numele locației alese;",
+          "cele mai recente recenzii publice ale locației alese (cel mult 200): nota, comentariul, numele afișat al autorului și datele recenziei;",
+          "răspunsurile existente ale proprietarului la aceste recenzii;",
+          "tokenurile OAuth necesare pentru a menține conexiunea, stocate criptat și doar pe server.",
         ] },
-        "Vom cere doar ce este necesar pentru a-ți afișa recenziile și a publica răspunsurile pe care le aprobi.",
+        "Cerem doar ce este necesar pentru a-ți afișa recenziile și a publica, modifica sau șterge răspunsurile pe care le aprobi. Nu publicăm, nu modificăm și nu ștergem nimic pe Google fără o acțiune explicită a ta în panou.",
         { h3: "Date tehnice, cookie-uri și stocare în browser" },
         { ul: [
-          "Cookie-uri esențiale, doar pentru utilizatorii de business autentificați: cookie-urile de sesiune Supabase Auth care te mențin conectat și un cookie de scurtă durată (15 minute) setat doar după ce deschizi un link de resetare a parolei. Sunt strict necesare și nu sunt folosite pentru urmărire.",
+          "Cookie-uri esențiale, doar pentru utilizatorii de business autentificați: cookie-urile de sesiune Supabase Auth care te mențin conectat un cookie de scurtă durată (15 minute) setat doar după ce deschizi un link de resetare a parolei și un cookie de securitate criptat (10 minute) setat doar cât timp conectezi Google, pentru a proteja pasul de conectare. Sunt strict necesare și nu sunt folosite pentru urmărire.",
           "Stocare în browser (nu cookie-uri): limba și tema alese; pe paginile de recenzie, un marcaj per filă ca aceeași vizită să nu fie numărată de două ori, identificatorul notei date, ca să poată fi modificată în aceeași vizită, și ora ultimului feedback trimis, pentru a preveni trimiterile repetate.",
           "Jurnale de server și de securitate păstrate de furnizorii de găzduire și de bază de date (de exemplu adresa IP, tipul browserului, pagina accesată și ora), folosite pentru securitate, prevenirea abuzurilor și depanare.",
           "Nu folosim cookie-uri de publicitate, de analiză sau de urmărire și nici instrumente de urmărire ale terților.",
@@ -262,7 +265,7 @@ const ro: LegalDocs = {
         { ul: [
           "Pentru a furniza serviciul (executarea contractului, art. 6 alin. (1) lit. b) GDPR): crearea și securizarea contului, afișarea feedbackului, a statisticilor și a materialelor QR în panou și posibilitatea de a reveni la clienții care au ales să lase un număr de telefon.",
           "Pentru notificări tranzacționale prin email (executarea contractului): când un client lasă un mesaj scris la o notă care cere atenție, trimitem un email proprietarului afacerii, ca să poată răspunde repede. Emailurile sunt trimise prin Resend și conțin numele afacerii, nota, mesajul, ora și numărul de telefon, dacă clientul a ales să îl dea.",
-          "După ce integrarea Google Business Profile devine activă și o conectezi (consimțământul tău, art. 6 alin. (1) lit. a), și executarea contractului): afișarea recenziilor Google, ajutor la pregătirea răspunsurilor și publicarea pe Google doar a răspunsurilor pe care le-ai verificat și aprobat.",
+          "Dacă conectezi Google Business Profile (consimțământul tău, art. 6 alin. (1) lit. a), și executarea contractului): afișarea în panou a recenziilor Google și a notei medii și publicarea, modificarea sau ștergerea pe Google doar a răspunsurilor pe care le-ai scris sau verificat și le-ai confirmat explicit.",
           "Propuneri opționale de răspuns redactate cu ajutorul AI (planificate, doar când ceri o propunere; executarea contractului): se folosește textul minim necesar pentru a genera o sugestie. Propunerile nu sunt niciodată publicate sau trimise automat; tu verifici, editezi și aprobi fiecare răspuns.",
           "Securitate, prevenirea abuzurilor și fiabilitate (interes legitim, art. 6 alin. (1) lit. f)): limite de trimitere, protecție anti-spam, jurnale și depanare.",
           "Obligații legale (art. 6 alin. (1) lit. c)): de exemplu răspunsul la cererile legale ale autorităților.",
@@ -272,7 +275,7 @@ const ro: LegalDocs = {
       ] },
       { id: "google-limited-use", h: "5. Google API Services: declarația de utilizare limitată (Limited Use)", body: [
         { quote: "{app}’s use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements." },
-        "Pe românește: utilizarea de către {app} a informațiilor primite prin API-urile Google și transferul lor către orice altă aplicație respectă [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), inclusiv cerințele de utilizare limitată (Limited Use). Acest lucru se aplică datelor primite prin autentificarea cu Google și, după activare, prin Google Business Profile API. Datele utilizatorilor Google:",
+        "Pe românește: utilizarea de către {app} a informațiilor primite prin API-urile Google și transferul lor către orice altă aplicație respectă [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), inclusiv cerințele de utilizare limitată (Limited Use). Acest lucru se aplică datelor primite prin autentificarea cu Google și prin Google Business Profile API. Datele utilizatorilor Google:",
         { ul: [
           "sunt folosite doar pentru funcțiile descrise în această politică: autentificarea ta, afișarea recenziilor și publicarea răspunsurilor pe care le aprobi;",
           "nu sunt vândute nimănui;",
@@ -288,7 +291,7 @@ const ro: LegalDocs = {
         { ul: [
           "Tot traficul către {domain} este criptat în tranzit prin HTTPS (TLS).",
           "Accesul la baza de date este controlat prin Row Level Security în Supabase: fiecare utilizator de business poate citi doar datele propriei afaceri. Vizitatorii anonimi nu pot citi sau modifica tabelele direct; pot folosi doar funcții restrânse care le validează datele.",
-          "Secretele, cum ar fi cheile de serviciu și de API, iar după activarea integrării Google și tokenurile OAuth, sunt păstrate pe server și nu sunt trimise niciodată în browser.",
+          "Secretele, cum ar fi cheile de serviciu și de API și tokenurile OAuth Google, sunt păstrate pe server și nu sunt trimise niciodată în browser. Tokenurile OAuth Google sunt și criptate la stocare (AES-256-GCM).",
           "Fiecare parte a serviciului primește doar accesul de care are nevoie (principiul privilegiului minim). De exemplu, serviciul de notificări prin email poate citi detaliile afacerii, dar nu le poate modifica.",
           "Protecție împotriva abuzurilor pe formularul public de feedback: verificarea datelor pe server și limite de trimitere, verificare anti-bot prin Cloudflare Turnstile, un singur mesaj per vizită și o limită a emailurilor de notificare per afacere.",
         ] },
@@ -300,7 +303,7 @@ const ro: LegalDocs = {
           "[Supabase](https://supabase.com): bază de date, autentificare și stocare de fișiere (logourile afacerilor).",
           "[Resend](https://resend.com): livrarea notificărilor tranzacționale prin email.",
           "[Cloudflare](https://www.cloudflare.com): servicii de nume de domeniu (DNS), redirecționarea emailurilor trimise la {email} și protecție anti-bot pe paginile de recenzie (Cloudflare Turnstile, care verifică date tehnice precum adresa IP și caracteristicile browserului, ca să deosebească oamenii de traficul automat).",
-          "Google: autentificarea cu Google, dacă o alegi, și, după activare, Google Business Profile API pe care îl conectezi.",
+          "Google: autentificarea cu Google, dacă o alegi, și Google Business Profile API, dacă îl conectezi.",
         ] },
         "În prezent nu folosim niciun furnizor AI, serviciu de analiză sau rețea de publicitate. Vom actualiza această listă înainte de a adăuga un nou furnizor care prelucrează date personale.",
         "Acești furnizori pot prelucra date în afara țării tale și a Spațiului Economic European, de exemplu în Statele Unite. Astfel de transferuri se bazează pe garanții adecvate, cum ar fi clauzele contractuale standard ale Comisiei Europene sau o decizie de adecvare (de exemplu cadrul UE–SUA privind protecția datelor, dacă furnizorul este certificat).",
@@ -310,7 +313,8 @@ const ro: LegalDocs = {
           "Datele contului, ale profilului afacerii și feedbackul sunt păstrate cât timp contul este activ, cu excepția cazului în care tu sau afacerea ne cereți ștergerea mai devreme, și mai mult doar dacă legea o cere.",
           "Numărătorile anonime de vizite și clicuri sunt păstrate cât timp există contul afacerii.",
           "Jurnalele de server și de securitate sunt păstrate o perioadă limitată de furnizorii noștri, conform propriilor politici de păstrare.",
-          "Accesul Google: după activarea integrării Google Business Profile, ne poți cere deconectarea la [{email}](mailto:{email}) (până când opțiunea de deconectare va fi disponibilă în panou). Poți revoca oricând accesul {app} din [permisiunile contului Google](https://myaccount.google.com/permissions). După deconectare sau revocare nu mai accesăm datele tale Google și ștergem tokenurile și datele de recenzii Google stocate.",
+          "Datele Google: datele recenziilor Google sunt păstrate cât timp Google este conectat și sunt actualizate de la Google; recenziile șterse pe Google sunt șterse la următoarea actualizare completă, iar alegerea altei locații șterge recenziile locației anterioare.",
+          "Deconectarea Google: poți deconecta Google oricând din panou (Deconectează) sau poți revoca accesul {app} din [permisiunile contului Google](https://myaccount.google.com/permissions). La deconectare îi cerem lui Google să revoce accesul și ștergem imediat tokenurile și datele de recenzii Google stocate; dacă accesul este revocat din partea Google, le ștergem la următoarea folosire a conexiunii.",
         ] },
         "Cereri de ștergere: utilizatorii de business ne pot cere ștergerea contului scriind la [{email}](mailto:{email}) de pe adresa de email a contului. Clienții care au lăsat feedback pot cere ștergerea notei, a mesajului sau a numărului de telefon contactând afacerea sau scriindu-ne, cu numele afacerii și data și ora aproximative. Utilizatorii de business pot șterge și singuri un feedback din panou. Finalizăm ștergerea în cel mult 30 de zile, inclusiv a datelor și tokenurilor Google conectate. Copiile din backupurile furnizorilor sunt eliminate pe măsură ce aceste backupuri expiră, iar datele sunt păstrate mai mult doar dacă legea o cere.",
       ] },
@@ -332,7 +336,7 @@ const ro: LegalDocs = {
         "{app} este un serviciu pentru afaceri și nu se adresează copiilor sub 16 ani. Nu colectăm cu bună știință date personale de la copii. Dacă crezi că un copil ne-a transmis date personale, contactează-ne și le vom șterge.",
       ] },
       { id: "changes", h: "11. Modificări ale acestei politici", body: [
-        "Putem actualiza această politică pe măsură ce serviciul evoluează, de exemplu când integrarea Google Business Profile sau propunerile de răspuns cu AI devin disponibile. Vom actualiza data „Ultima actualizare” de mai sus și, pentru modificări importante, îi vom anunța pe utilizatorii înregistrați prin email sau în aplicație înainte ca schimbarea să intre în vigoare.",
+        "Putem actualiza această politică pe măsură ce serviciul evoluează, de exemplu când propunerile de răspuns cu AI devin disponibile. Vom actualiza data „Ultima actualizare” de mai sus și, pentru modificări importante, îi vom anunța pe utilizatorii înregistrați prin email sau în aplicație înainte ca schimbarea să intre în vigoare.",
       ] },
     ],
     contactLabel: "Întrebări și cereri privind datele:",
@@ -342,7 +346,7 @@ const ro: LegalDocs = {
     intro: "Acești Termeni și condiții („Termenii”) reglementează folosirea {app} ([{domain}]({domain})). Prin crearea unui cont sau folosirea serviciului ești de acord cu acești Termeni. Dacă folosești {app} în numele unei afaceri, îi accepți pentru acea afacere.",
     sections: [
       { id: "service", h: "1. Serviciul", body: [
-        "{app} ajută afacerile locale să colecteze feedback de la clienți printr-un cod QR sau un link, să primească notificări prin email despre feedbackul scris nou, să își urmărească activitatea de recenzii și să gestioneze răspunsurile. Funcțiile planificate includ monitorizarea recenziilor din Google Business Profile, publicarea pe Google a răspunsurilor aprobate de proprietar și propuneri opționale de răspuns redactate cu ajutorul AI.",
+        "{app} ajută afacerile locale să colecteze feedback de la clienți printr-un cod QR sau un link, să primească notificări prin email despre feedbackul scris nou, să își urmărească activitatea de recenzii și să gestioneze răspunsurile. Dacă îți conectezi profilul Google Business Profile, poți vedea și recenziile Google în panou și poți publica răspunsuri la ele după ce confirmi fiecare răspuns. Propunerile opționale de răspuns redactate cu ajutorul AI sunt planificate.",
         "Fiecare client care folosește pagina {app} a unei afaceri vede aceeași invitație neutră de a lăsa o recenzie publică pe Google, indiferent de nota pe care o dă. Trimiterea unui feedback privat către afacere este opțională și nu înlocuiește și nu blochează niciodată accesul la recenziile Google.",
         "Pilot: {app} este în prezent în faza pilot și este oferit gratuit. Funcțiile se pot schimba, pot fi adăugate sau eliminate. Dacă introducem planuri plătite sau modificăm prețurile, te anunțăm din timp și nu se va percepe nicio sumă fără acordul tău.",
       ] },
@@ -350,7 +354,7 @@ const ro: LegalDocs = {
         { ul: [
           "Trebuie să ai cel puțin 18 ani și să acționezi în numele unei afaceri reale, care funcționează legal.",
           "Oferă informații corecte și păstrează în siguranță datele de autentificare. Răspunzi pentru activitatea din contul tău; anunță-ne imediat la [{email}](mailto:{email}) dacă bănuiești un acces neautorizat.",
-          "Dacă conectezi un profil Google Business Profile prin Google OAuth 2.0 (după ce funcția devine disponibilă), confirmi că ești proprietarul sau un administrator autorizat al acestuia și că ai dreptul să acorzi acces {app}.",
+          "Dacă conectezi un profil Google Business Profile prin Google OAuth 2.0, confirmi că ești proprietarul sau un administrator autorizat al acestuia și că ai dreptul să acorzi acces {app}.",
         ] },
       ] },
       { id: "ai-drafts", h: "3. Propunerile redactate cu AI și răspunderea pentru răspunsuri", body: [
@@ -384,7 +388,7 @@ const ro: LegalDocs = {
         ] },
       ] },
       { id: "third-parties", h: "6. Servicii terțe și disponibilitate", body: [
-        "Serviciul se bazează pe furnizori terți, printre care Vercel, Supabase, Resend și Google (inclusiv, după activare, Google Business Profile API). Disponibilitatea, termenii, limitele și funcțiile acestora se pot schimba. Nu garantăm funcționarea neîntreruptă a serviciului sau a vreunui API terț și nu răspundem pentru modificările, limitările, suspendările sau întreruperile decise de Google sau de alți furnizori. Folosirea serviciilor Google este supusă și termenilor Google.",
+        "Serviciul se bazează pe furnizori terți, printre care Vercel, Supabase, Resend și Google (inclusiv Google Business Profile API). Disponibilitatea, termenii, limitele și funcțiile acestora se pot schimba. Nu garantăm funcționarea neîntreruptă a serviciului sau a vreunui API terț și nu răspundem pentru modificările, limitările, suspendările sau întreruperile decise de Google sau de alți furnizori. Folosirea serviciilor Google este supusă și termenilor Google.",
       ] },
       { id: "ip", h: "7. Proprietate intelectuală și conținutul tău", body: [
         "{app} păstrează toate drepturile asupra serviciului, software-ului și designului său, precum și asupra numelui și identității vizuale {app}. Îți acordăm un drept limitat, neexclusiv, netransferabil și revocabil de a folosi serviciul pentru afacerea ta cât timp contul este activ.",
