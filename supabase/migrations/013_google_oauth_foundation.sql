@@ -6,7 +6,8 @@
 --   * nu șterge nicio coloană, niciun rând, niciun tabel;
 --   * adaugă doar coloanele lipsă (add column if not exists);
 --   * cheile externe și indexurile se adaugă numai dacă coloana există și nu e deja acoperită.
--- Rulează ÎNAINTE verificarea din raportul PR-ului (SELECT-uri) și trimite rezultatul.
+-- Verificat înainte (2026-12-21, SELECT-uri): toate 4 există, 0 rânduri, fără orfani; google_tokens are
+-- coloana veche `refresh_token text not null` (în clar) și nicio cheie externă; reply_drafts nu are business_id.
 --
 -- Ce face:
 --   1. google_tokens: creat dacă lipsește (bază nouă); coloanele pentru tokenurile CRIPTATE
@@ -53,6 +54,23 @@ begin
   loop
     execute format('alter table public.google_tokens alter column %I drop not null', c.attname);
     raise notice 'google_tokens.%: NOT NULL dropped (legacy column)', c.attname;
+  end loop;
+end $$;
+
+-- Coloane vechi cu token în clar (producție: google_tokens.refresh_token text, gol): nu se șterg,
+-- dar o constrângere garantează că rămân goale. Tokenurile se scriu doar criptate, în *_enc.
+do $$
+declare col text;
+begin
+  foreach col in array array['refresh_token', 'access_token'] loop
+    continue when not exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'google_tokens' and column_name = col);
+    execute format('comment on column public.google_tokens.%I is %L', col, 'Legacy, unused. Must stay NULL: tokens are stored only encrypted in *_enc.');
+    if not exists (select 1 from pg_constraint
+                   where conrelid = 'public.google_tokens'::regclass and conname = 'google_tokens_no_plain_' || col) then
+      execute format('alter table public.google_tokens add constraint %I check (%I is null)', 'google_tokens_no_plain_' || col, col);
+    end if;
   end loop;
 end $$;
 
@@ -125,7 +143,8 @@ begin
   foreach t in array array['google_tokens', 'google_reviews', 'reply_drafts', 'review_requests'] loop
     continue when to_regclass('public.' || t) is null;
     execute format('alter table public.%I enable row level security', t);
-    execute format('revoke all on table public.%I from public, anon, authenticated', t);
+    -- În producție anon / authenticated / service_role mai aveau REFERENCES, TRIGGER, TRUNCATE (TRUNCATE ocolește RLS)
+    execute format('revoke all on table public.%I from public, anon, authenticated, service_role', t);
   end loop;
 end $$;
 

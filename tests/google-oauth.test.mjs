@@ -170,7 +170,8 @@ test("migration 013 locks google_tokens to service_role and destroys nothing", a
   const { readFile } = await import("node:fs/promises");
   const sql = (await readFile(new URL("../supabase/migrations/013_google_oauth_foundation.sql", import.meta.url), "utf8"))
     .split("\n").filter((l) => !l.trim().startsWith("--")).join("\n").toLowerCase();
-  assert.match(sql, /revoke all on table public\.%i from public, anon, authenticated/);
+  assert.match(sql, /revoke all on table public\.%i from public, anon, authenticated, service_role/);
+  assert.match(sql, /google_tokens_no_plain_/);
   assert.match(sql, /grant select, insert, update, delete on table public\.google_tokens to service_role;/);
   assert.doesNotMatch(sql, /grant [^;]* to [^;]*\b(anon|authenticated)\b/);
   assert.doesNotMatch(sql, /drop (table|column)|truncate|delete from/);
