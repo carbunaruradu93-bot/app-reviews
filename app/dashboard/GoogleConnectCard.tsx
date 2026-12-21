@@ -4,16 +4,45 @@ import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import type { GoogleBanner } from "@/lib/google-status";
 
+export type GoogleReviewItem = {
+  id: string; name: string | null; rating: number; comment: string | null; time: string | null;
+  reply: string | null; repliedAt: string | null;
+};
 export type GoogleConn =
-  | { state: "connected"; email: string | null; since: string | null }
+  | {
+      state: "connected"; email: string | null; since: string | null;
+      location: { name: string; title: string } | null;
+      syncedAt: string | null; total: number | null; average: number | null;
+      reviews: GoogleReviewItem[];
+    }
   | { state: "disconnected" }
   | { state: "unknown" };
 
 const TZ = "Europe/Bucharest";
+type Loc = { name: string; title: string; address: string };
 
-// Starea conexiunii Google Business Profile. Primește de la server doar: conectat / email / de când.
+// Cod de eroare de la /api/google/* → cheie de text (textul se traduce la randare)
+export type ApiErr = "reconnect" | "not_connected" | "no_access" | "rate_limited" | "not_found" | "no_location" | "timeout" | "generic";
+export const apiErr = (code: unknown): ApiErr =>
+  typeof code === "string" && ["reconnect", "not_connected", "no_access", "rate_limited", "not_found", "no_location", "timeout"].includes(code)
+    ? (code as ApiErr) : "generic";
+
+// Eroarea tradusă; pentru acces expirat / lipsă, și butonul de reconectare (refacerea conexiunii o repară)
+export function ApiErrorLine({ err }: { err: ApiErr }) {
+  const { t } = useI18n();
+  const g = t.gbp;
+  return (
+    <div role="alert" className="gbp-err">
+      <p className="err">{g.apiErrors[err]}</p>
+      {(err === "reconnect" || err === "not_connected") && <a className="btn btn-sm" href="/api/google/connect">{g.connect}</a>}
+    </div>
+  );
+}
+
+// Starea conexiunii Google Business Profile. Primește de la server doar: conectat / email / de când / locația.
 // „Conectează” e un link simplu (navigare completă, fără prefetch) spre /api/google/connect.
 // „Deconectează” are confirmare în 2 pași, apoi POST /api/google/disconnect și reîncărcarea datelor.
+// Locația: lista vine de la Google (GET /api/google/locations), alegerea se salvează cu POST.
 export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; banner: GoogleBanner | null }) {
   const { t } = useI18n();
   const g = t.gbp;
@@ -22,6 +51,7 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [msg, setMsg] = useState<GoogleBanner | "disconnected" | null>(banner);
+  const [picking, setPicking] = useState(false);
 
   // Rezultatul din URL se arată o dată: scoatem ?google=… ca reîncărcarea să nu-l repete
   useEffect(() => {
@@ -87,13 +117,27 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
         </>
       )}
 
-      {connected && (
+      {conn.state === "connected" && (
         <>
           <p className="muted gbp-text">{g.introOn}</p>
           <dl className="gbp-meta">
             {conn.email && <div><dt>{g.account}</dt><dd>{conn.email}</dd></div>}
             {since && <div><dt>{g.since}</dt><dd>{since}</dd></div>}
+            {conn.location && !picking && (
+              <div>
+                <dt>{g.location}</dt>
+                <dd>{conn.location.title || conn.location.name}{" "}
+                  <button type="button" className="gl-text" onClick={() => setPicking(true)}>{g.changeLocation}</button>
+                </dd>
+              </div>
+            )}
           </dl>
+
+          {(!conn.location || picking) && (
+            <LocationPicker current={conn.location?.name ?? null} onCancel={conn.location ? () => setPicking(false) : undefined}
+              onSaved={() => { setPicking(false); router.refresh(); }} />
+          )}
+
           <div className="gbp-actions">
             {confirm ? (
               <>
@@ -112,6 +156,70 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
       )}
 
       <p className="muted gbp-fine">{g.notAffiliated}</p>
+    </div>
+  );
+}
+
+// Lista locațiilor Business Profile ale contului conectat; alegerea se verifică din nou pe server
+function LocationPicker({ current, onSaved, onCancel }: { current: string | null; onSaved: () => void; onCancel?: () => void }) {
+  const { t } = useI18n();
+  const g = t.gbp;
+  const [locs, setLocs] = useState<Loc[] | null>(null);
+  const [pick, setPick] = useState(current ?? "");
+  const [err, setErr] = useState<ApiErr | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const r = await fetch("/api/google/locations", { cache: "no-store" });
+        const j = await r.json().catch(() => null);
+        if (!live) return;
+        if (!r.ok || !j?.ok || !Array.isArray(j.locations)) { setErr(apiErr(j?.error)); setLocs([]); return; }
+        setLocs(j.locations as Loc[]);
+        if (!current && j.locations.length === 1) setPick(j.locations[0].name);
+      } catch {
+        if (live) { setErr("generic"); setLocs([]); }
+      }
+    })();
+    return () => { live = false; };
+  }, [current]);
+
+  async function save() {
+    if (!pick || saving) return;
+    setSaving(true); setErr(null);
+    try {
+      const r = await fetch("/api/google/locations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ location: pick }) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j?.ok) { setErr(apiErr(j?.error)); return; }
+      onSaved();
+    } catch {
+      setErr("generic");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="gbp-picker">
+      <p className="muted gbp-text">{g.chooseLocationIntro}</p>
+      {locs === null && <p className="muted gbp-text" aria-live="polite">{g.loadingLocations}</p>}
+      {locs && locs.length === 0 && !err && <p className="gbp-note">{g.noLocations}</p>}
+      {locs && locs.length > 0 && (
+        <>
+          <label htmlFor="gbp-loc" className="sr-only">{g.locationSelect}</label>
+          <select id="gbp-loc" className="pt-select gbp-select" value={pick} onChange={(e) => setPick(e.target.value)} disabled={saving}>
+            {!pick && <option value="">{g.chooseLocation}</option>}
+            {locs.map((l) => <option key={l.name} value={l.name}>{l.address ? `${l.title} — ${l.address}` : l.title}</option>)}
+          </select>
+          <div className="gbp-actions">
+            <button type="button" className="btn btn-sm" onClick={save} disabled={!pick || saving}>{saving ? g.saving : g.useLocation}</button>
+            {onCancel && <button type="button" className="gl-text" onClick={onCancel} disabled={saving}>{g.cancel}</button>}
+          </div>
+        </>
+      )}
+      {err && <ApiErrorLine err={err} />}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import ImpactStats from "./ImpactStats";
 import GoogleLinkEditor from "./GoogleLinkEditor";
 import PageLangSetting from "./PageLangSetting";
 import GoogleConnectCard, { type GoogleConn } from "./GoogleConnectCard";
+import GoogleReviews from "./GoogleReviews";
 import type { GoogleBanner } from "@/lib/google-status";
 import ClampedMessage from "./ClampedMessage";
 import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
@@ -377,6 +378,9 @@ export default function DashboardClient({ business, initialItems, origin, stats,
       </div>
 
       {google && <GoogleConnectCard conn={google} banner={googleBanner} />}
+      {google?.state === "connected" && google.location && (
+        <GoogleReviews reviews={google.reviews} syncedAt={google.syncedAt} total={google.total} average={google.average} />
+      )}
 
       <div className="card fb-card" ref={listCardRef}>
         <div className="list-head">

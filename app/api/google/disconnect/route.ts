@@ -2,14 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { appOrigin, readOAuthEnv, revokeGoogleToken, sameOriginAs } from "@/lib/google-oauth";
-import { noStore, ownerBusiness, serverCrypto, tokenAad } from "@/lib/google-server";
+import { dropGoogleData, noStore, ownerBusiness, serverCrypto, tokenAad } from "@/lib/google-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const json = (body: Record<string, unknown>, status = 200) => noStore(NextResponse.json(body, { status }));
 
-// POST /api/google/disconnect: revocă accesul la Google (cât se poate) și șterge rândul din google_tokens.
+// POST /api/google/disconnect: revocă accesul la Google (cât se poate) și șterge rândul din google_tokens
+// împreună cu recenziile Google sincronizate (datele de la Google nu rămân după deconectare).
 // Doar de pe aceeași origine (Origin / Referer = originea redirect URI-ului), doar proprietarul afacerii.
 // Rândul se șterge și dacă revocarea la Google nu reușește (contul poate scoate accesul și din setările Google).
 export async function POST(req: NextRequest) {
@@ -49,8 +50,8 @@ export async function POST(req: NextRequest) {
     const revoked = token ? await revokeGoogleToken(token) : false;
     if (!revoked) console.error("google_disconnect", "revoke_not_confirmed");
 
-    const { error: delErr } = await admin.from("google_tokens").delete().eq("business_id", biz.id);
-    if (delErr) { console.error("google_disconnect", "token_row_delete", delErr.code); return json({ ok: false, error: "failed" }, 500); }
   }
+  // Conexiunea și tot ce am preluat de la Google (recenziile sincronizate)
+  if (!(await dropGoogleData({ admin, businessId: biz.id }))) return json({ ok: false, error: "failed" }, 500);
   return json({ ok: true });
 }
