@@ -63,6 +63,8 @@ export async function GET(req: NextRequest) {
   if (!ex.ok) { console.error("google_callback", ex.error); return go("error", "token_exchange_failed"); }
   const t = ex.tokens;
   if (!hasBusinessScope(t.scope)) {
+    // Doar numele permisiunilor acordate (publice, fără tokenuri), ca să se vadă ce a bifat utilizatorul
+    console.error("google_callback", "granted_scopes", t.scope.split(/\s+/).map((x) => x.replace(/^https:\/\/www\.googleapis\.com\/auth\//, "")).join(",") || "none");
     await revokeGoogleToken(t.refreshToken ?? t.accessToken); // nu păstrăm un acces parțial, inutil
     return fail("scope_missing");
   }
