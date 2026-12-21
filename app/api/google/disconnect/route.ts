@@ -1,0 +1,56 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { appOrigin, readOAuthEnv, revokeGoogleToken, sameOriginAs } from "@/lib/google-oauth";
+import { noStore, ownerBusiness, serverCrypto, tokenAad } from "@/lib/google-server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const json = (body: Record<string, unknown>, status = 200) => noStore(NextResponse.json(body, { status }));
+
+// POST /api/google/disconnect: revocă accesul la Google (cât se poate) și șterge rândul din google_tokens.
+// Doar de pe aceeași origine (Origin / Referer = originea redirect URI-ului), doar proprietarul afacerii.
+// Rândul se șterge și dacă revocarea la Google nu reușește (contul poate scoate accesul și din setările Google).
+export async function POST(req: NextRequest) {
+  let origin: string;
+  try { origin = appOrigin(readOAuthEnv().redirectUri); } catch (e) {
+    console.error("google_disconnect", (e as Error).message);
+    return json({ ok: false, error: "config" }, 503);
+  }
+  if (!sameOriginAs(req.headers, origin)) return json({ ok: false, error: "forbidden" }, 403);
+
+  const sb = await supabaseServer();
+  const { data: { user } } = await sb.auth.getUser().catch(() => ({ data: { user: null } }));
+  if (!user) return json({ ok: false, error: "unauthenticated" }, 401);
+
+  const biz = await ownerBusiness(sb, user.id);
+  if (biz.error) return json({ ok: false, error: "load_failed" }, 500);
+  if (!biz.id) return json({ ok: false, error: "no_business" }, 404);
+
+  let admin: ReturnType<typeof supabaseAdmin>;
+  try { admin = supabaseAdmin(); } catch { return json({ ok: false, error: "config" }, 503); }
+
+  const { data: row, error: readErr } = await admin.from("google_tokens")
+    .select("refresh_token_enc, access_token_enc").eq("business_id", biz.id).maybeSingle();
+  if (readErr) { console.error("google_disconnect", "token_row_read", readErr.code); return json({ ok: false, error: "failed" }, 500); }
+
+  if (row) {
+    // Revocarea refresh token-ului închide și tokenurile de acces emise din el
+    const aad = tokenAad(biz.id);
+    let token = "";
+    try {
+      const c = serverCrypto();
+      for (const enc of [row.refresh_token_enc, row.access_token_enc] as (string | null)[]) {
+        if (!enc) continue;
+        try { token = c.decrypt(enc, aad); break; } catch { /* următorul */ }
+      }
+    } catch (e) { console.error("google_disconnect", (e as Error).message); }
+    const revoked = token ? await revokeGoogleToken(token) : false;
+    if (!revoked) console.error("google_disconnect", "revoke_not_confirmed");
+
+    const { error: delErr } = await admin.from("google_tokens").delete().eq("business_id", biz.id);
+    if (delErr) { console.error("google_disconnect", "token_row_delete", delErr.code); return json({ ok: false, error: "failed" }, 500); }
+  }
+  return json({ ok: true });
+}

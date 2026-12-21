@@ -11,6 +11,8 @@ import WhatsAppReply from "./WhatsAppReply";
 import ImpactStats from "./ImpactStats";
 import GoogleLinkEditor from "./GoogleLinkEditor";
 import PageLangSetting from "./PageLangSetting";
+import GoogleConnectCard, { type GoogleConn } from "./GoogleConnectCard";
+import type { GoogleBanner } from "@/lib/google-status";
 import ClampedMessage from "./ClampedMessage";
 import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
 import { isAuthExpiredError } from "@/lib/auth";
@@ -59,8 +61,9 @@ function useFlash() {
   return [on, flash] as const;
 }
 
-export default function DashboardClient({ business, initialItems, origin, stats, counts: serverCounts }: {
+export default function DashboardClient({ business, initialItems, origin, stats, counts: serverCounts, google, googleBanner }: {
   business: Biz | null; initialItems: Item[]; origin: string; stats: Stats | null; counts: FeedbackCounts | null;
+  google: GoogleConn | null; googleBanner: GoogleBanner | null;
 }) {
   const { t } = useI18n();
   useDocTitle(t.docTitle.dashboard);
@@ -372,6 +375,8 @@ export default function DashboardClient({ business, initialItems, origin, stats,
         <PageLangSetting bizId={biz.id} value={biz.default_lang ?? null}
           onSaved={(v) => setBiz((b) => (b ? { ...b, default_lang: v } : b))} />
       </div>
+
+      {google && <GoogleConnectCard conn={google} banner={googleBanner} />}
 
       <div className="card fb-card" ref={listCardRef}>
         <div className="list-head">
