@@ -5,7 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   BUSINESS_SCOPE, CALLBACK_PATH, GOOGLE_SCOPES, STATE_AAD, STATE_TTL_S, buildGoogleAuthUrl, exchangeCodeForTokens,
   fetchGoogleUserEmail, hasBusinessScope, isValidRedirectUri, newOAuthState, openOAuthState, pickRefreshToken,
-  pkceChallenge, readOAuthEnv, revokeGoogleToken, safeAppUrl, sameOriginAs, sealOAuthState, statesMatch,
+  pkceChallenge, readOAuthEnv, redirectHostMatches, revokeGoogleToken, safeAppUrl, sameOriginAs, sealOAuthState, statesMatch,
 } from "../lib/google-oauth.ts";
 import { decryptSecret, encryptSecret } from "../lib/token-crypto.ts";
 import { GOOGLE_REASONS, dashboardPath, parseGoogleBanner } from "../lib/google-status.ts";
@@ -179,4 +179,13 @@ test("migration 013 locks google_tokens to service_role and destroys nothing", a
   assert.match(sql, /enable row level security/);
   assert.match(sql, /reply_drafts_google_review_row_idx/);
   assert.match(sql, /notify pgrst, 'reload schema';\s*$/);
+});
+
+test("redirect URI must be on the host that started the flow", () => {
+  assert.ok(redirectHostMatches(REDIRECT, "e-kudos.com"));
+  assert.ok(redirectHostMatches(REDIRECT, "E-Kudos.com "));
+  assert.ok(!redirectHostMatches(REDIRECT, "app-reviews-git-x-crb93.vercel.app"));
+  assert.ok(!redirectHostMatches(REDIRECT, "www.e-kudos.com"));
+  assert.ok(!redirectHostMatches(REDIRECT, null));
+  assert.ok(redirectHostMatches("http://localhost:3000/api/google/callback", "localhost:3000"));
 });

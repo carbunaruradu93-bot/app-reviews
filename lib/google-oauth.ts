@@ -54,6 +54,13 @@ export function isValidRedirectUri(raw: string): boolean {
 
 export const appOrigin = (redirectUri: string) => new URL(redirectUri).origin;
 
+// Redirect URI-ul trebuie să fie pe aceeași gazdă ca cererea: altfel Google întoarce utilizatorul pe alt
+// site (ex. producția în loc de preview), unde cookie-ul de stare nu există. Comparăm doar gazda.
+export function redirectHostMatches(redirectUri: string, requestHost: string | null | undefined): boolean {
+  if (!requestHost) return false;
+  try { return new URL(redirectUri).host.toLowerCase() === requestHost.trim().toLowerCase(); } catch { return false; }
+}
+
 // URL absolut pe aceeași origine ca redirect URI-ul. Doar căi interne: altfel /dashboard.
 export function safeAppUrl(redirectUri: string, path: string): URL {
   const origin = appOrigin(redirectUri);

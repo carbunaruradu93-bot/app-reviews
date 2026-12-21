@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import {
   CALLBACK_PATH, STATE_COOKIE, STATE_TTL_S, buildGoogleAuthUrl, newOAuthState, pkceChallenge,
-  readOAuthEnv, safeAppUrl, sealOAuthState, type OAuthEnv,
+  readOAuthEnv, redirectHostMatches, safeAppUrl, sealOAuthState, type OAuthEnv,
 } from "@/lib/google-oauth";
 import { dashboardPath, type GoogleReason } from "@/lib/google-status";
 import { noStore, ownerBusiness, serverCrypto } from "@/lib/google-server";
@@ -21,6 +21,14 @@ export async function GET(req: NextRequest) {
     return noStore(NextResponse.redirect(new URL(dashboardPath("error", "config"), req.url), 302));
   }
   const fail = (reason: GoogleReason) => noStore(NextResponse.redirect(safeAppUrl(env.redirectUri, dashboardPath("error", reason)), 302));
+
+  // GOOGLE_OAUTH_REDIRECT_URI pentru alt mediu (ex. valoarea de producție pe un preview): oprim aici,
+  // pe gazda curentă, și scriem în log ambele gazde (nu sunt secrete), ca greșeala să se vadă imediat.
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  if (!redirectHostMatches(env.redirectUri, host)) {
+    console.error("google_connect", "redirect_host_mismatch", `request=${host ?? "none"}`, `redirect_uri_host=${new URL(env.redirectUri).host}`);
+    return noStore(NextResponse.redirect(new URL(dashboardPath("error", "config"), req.url), 302));
+  }
 
   const sb = await supabaseServer();
   const { data: { user } } = await sb.auth.getUser().catch(() => ({ data: { user: null } }));
