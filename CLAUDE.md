@@ -92,7 +92,7 @@ Trust this section; don't re-verify done items or re-scan docs. Repo is **public
 1. ~~Wait for the approval email~~ (approved).
 2. Enable the Business Profile APIs (APIs & Services → Library) in project `e-kudos`.
 3. Add scope `https://www.googleapis.com/auth/business.manage` (Google Auth Platform → Data Access).
-4. OAuth connect/disconnect live on the preview (PR 1, merged). PR 2 (location choice, review sync, owner-approved replies) built, 014 applied: verify on the preview with the pilot profile, then update `/privacy` + `/terms` from "planned" to live before enabling on production.
+4. OAuth connect/disconnect live on the preview (PR 1, merged). PR 2 (location choice, review sync, owner-approved replies) built, 014 applied; location choice + review sync verified on the preview with the pilot profile (2026-12-21); publishing/deleting a reply was **not** tested live on purpose (it would be public on the pilot's listing; covered only by unit + Playwright tests with a fake Google): test it later on a profile we own, then update `/privacy` + `/terms` from "planned" to live before enabling on production.
 5. Before OAuth "In production": Google OAuth verification (+ Search Console domain verification if asked) and real legal entity (name, CUI, address) in `lib/site-config.ts` and the legal pages before billing.
 
 **Guardrails**: no review gating (same neutral Google invitation for every rating; never block, filter or discourage 1–3★ customers); AI replies are drafts only, never posted without explicit owner approval; keep updates to this file concise and in place.
