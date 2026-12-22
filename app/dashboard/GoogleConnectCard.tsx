@@ -23,9 +23,9 @@ const TZ = "Europe/Bucharest";
 type Loc = { name: string; title: string; address: string };
 
 // Cod de eroare de la /api/google/* → cheie de text (textul se traduce la randare)
-export type ApiErr = "reconnect" | "not_connected" | "no_access" | "rate_limited" | "not_found" | "no_location" | "timeout" | "generic";
+export type ApiErr = "reconnect" | "not_connected" | "no_access" | "rate_limited" | "not_found" | "no_location" | "timeout" | "google_failed" | "generic";
 export const apiErr = (code: unknown): ApiErr =>
-  typeof code === "string" && ["reconnect", "not_connected", "no_access", "rate_limited", "not_found", "no_location", "timeout"].includes(code)
+  typeof code === "string" && ["reconnect", "not_connected", "no_access", "rate_limited", "not_found", "no_location", "timeout", "google_failed"].includes(code)
     ? (code as ApiErr) : "generic";
 
 // Eroarea tradusă; pentru acces expirat / lipsă, și butonul de reconectare (refacerea conexiunii o repară)

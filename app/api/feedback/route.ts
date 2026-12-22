@@ -77,6 +77,27 @@ async function callSubmit(args: RpcArgs) {
   return createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } }).rpc("submit_feedback", args);
 }
 
+// O salvare cu bilet de vizită (fără Turnstile) poate doar să ACTUALIZEZE rândul vizitei, niciodată să creeze
+// unul (update_feedback_visit, migrarea 019). null = rândul nu mai există (ex. șters de proprietar).
+// Până la rularea migrării 019: submit_feedback, iar un bilet care a creat un rând nou e consumat
+// (în memoria instanței), deci reluarea lui cere din nou verificarea.
+const spentTickets = new Set<string>();
+async function callVisitUpdate(args: RpcArgs, ticket: string) {
+  const kind = adminKeyKind();
+  if (kind === "sb_secret" || kind === "jwt_service_role") {
+    const res = await supabaseAdmin().rpc("update_feedback_visit", args);
+    if (res.error?.code !== "PGRST202") return res;
+    console.warn("feedback: update_feedback_visit is missing (run migration 019); using submit_feedback");
+  }
+  if (spentTickets.has(ticket)) return { data: null, error: null };
+  const res = await callSubmit(args);
+  if (!res.error && res.data !== args.p_id) {
+    if (spentTickets.size >= 5000) spentTickets.clear();
+    spentTickets.add(ticket);
+  }
+  return res;
+}
+
 export async function POST(req: NextRequest) {
   try {
     return await handle(req);
@@ -100,12 +121,11 @@ async function handle(req: NextRequest) {
 
   // Bot check: o vizită nouă cere un token Turnstile; aceeași vizită continuă cu biletul semnat
   const bot = turnstileEnabled();
-  const visitOk = bot && verifyVisit(input.id, input.visit);
+  const visitOk = bot && verifyVisit(input.slug, input.id, input.visit);
   if (bot && !visitOk && !(await verifyTurnstile(input.captcha, ip))) return fail("captcha", 403);
 
-  const { data, error } = await callSubmit({
-    p_slug: input.slug, p_rating: input.rating, p_message: input.message, p_contact: input.contact, p_id: input.id,
-  });
+  const args: RpcArgs = { p_slug: input.slug, p_rating: input.rating, p_message: input.message, p_contact: input.contact, p_id: input.id };
+  const { data, error } = visitOk ? await callVisitUpdate(args, input.visit as string) : await callSubmit(args);
   if (error) {
     const m = error.message ?? "";
     if (/rate_limited/.test(m)) return fail("rate_limited", 429);
@@ -114,10 +134,12 @@ async function handle(req: NextRequest) {
     console.error("feedback: submit_feedback failed", error.code, m);
     return fail("save", 500);
   }
+  // Rândul biletului nu mai există: clientul cere un token nou și reîncearcă o dată (RatingFlow.tsx)
+  if (visitOk && data === null) return fail("captcha", 403);
   const id = typeof data === "string" ? data : null;
   if (!id) { console.error("feedback: submit_feedback returned no id"); return fail("save", 500); }
 
   // Bilet nou doar pentru un rând nou (nu se prelungește la actualizări); altfel clientul îl păstrează pe al lui
-  const visit = bot && id !== input.id ? signVisit(id) : null;
+  const visit = bot && id !== input.id ? signVisit(input.slug, id) : null;
   return NextResponse.json({ ok: true, id, visit });
 }

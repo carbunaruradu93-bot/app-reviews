@@ -102,6 +102,7 @@ const en = {
       not_found: "Google couldn't find this item. Refresh the reviews.",
       no_location: "Choose a location first.",
       timeout: "Google didn't answer in time. Try again.",
+      google_failed: "Google isn't available right now. Your connection and synced reviews are kept; try again in a few minutes.",
       generic: "Something went wrong. Please try again.",
     },
     banner: {
@@ -667,6 +668,7 @@ const ro: Dict = {
       not_found: "Google nu a găsit acest element. Reîmprospătează recenziile.",
       no_location: "Alege mai întâi o locație.",
       timeout: "Google nu a răspuns la timp. Încearcă din nou.",
+      google_failed: "Google nu e disponibil acum. Conexiunea și recenziile sincronizate rămân; încearcă din nou peste câteva minute.",
       generic: "Ceva n-a mers. Încearcă din nou.",
     },
     banner: {

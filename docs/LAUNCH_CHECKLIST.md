@@ -94,6 +94,10 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 - [ ] Vercel **Production**: `GOOGLE_BETA_ALLOWLIST` = the pilot owner's e-Kudos login email (same people as the "Test users" on the OAuth consent screen). Unset in production = nobody new can connect. Preview without it = open.
 - [ ] After the deploy: the pilot dashboard still shows the connected card with the Beta pill; publish + delete a test reply (it updates at once).
 
+## 3g. Audit fixes: migration 019
+
+- [ ] **Migration 019** (`019_update_feedback_visit.sql`): visit tickets can only update their own row. No deploy order; then run the verify query from the file header.
+
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 
 - [ ] Create a dedicated Google Cloud project with the `contact@e-kudos.com` Google account. Write down the numeric **Project Number** (not the Project ID).

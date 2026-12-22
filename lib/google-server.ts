@@ -196,7 +196,7 @@ export async function googleAccess(ctx: OwnerCtx): Promise<{ ok: true; token: st
   }
   const r = await refreshAccessToken({ refreshToken: refresh, clientId: ctx.env.clientId, clientSecret: ctx.env.clientSecret });
   if (!r.ok) {
-    console.error("google_access", "refresh", r.error);
+    console.error("google_access", "refresh", r.error, r.code ?? "-");
     if (r.error === "reconnect") await dropGoogleData(ctx);
     return { ok: false, error: r.error };
   }

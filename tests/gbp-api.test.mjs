@@ -111,7 +111,8 @@ test("refreshAccessToken: new token, invalid_grant means reconnect", async () =>
   assert.deepEqual(ok, { ok: true, data: { accessToken: "new", expiresIn: 3599 } });
   assert.deepEqual(Object.fromEntries(new URLSearchParams(seen[0].body)), { grant_type: "refresh_token", refresh_token: "rt", client_id: "cid", client_secret: "sec" });
   assert.deepEqual(await refreshAccessToken({ refreshToken: "rt", clientId: "c", clientSecret: "s", fetchImpl: fake([[() => true, json(400, { error: "invalid_grant" })]]) }), { ok: false, error: "reconnect" });
-  assert.deepEqual(await refreshAccessToken({ refreshToken: "rt", clientId: "c", clientSecret: "s", fetchImpl: fake([[() => true, json(503, {})]]) }), { ok: false, error: "google_failed" });
+  assert.deepEqual(await refreshAccessToken({ refreshToken: "rt", clientId: "c", clientSecret: "s", fetchImpl: fake([[() => true, json(503, {})]]) }), { ok: false, error: "google_failed", code: "http_503" });
+  assert.deepEqual(await refreshAccessToken({ refreshToken: "rt", clientId: "c", clientSecret: "s", fetchImpl: fake([[() => true, json(401, { error: "invalid_client" })]]) }), { ok: false, error: "google_failed", code: "http_401/invalid_client" });
 });
 
 test("access token is reused only with more than a minute left", () => {
