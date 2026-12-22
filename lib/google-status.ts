@@ -17,6 +17,7 @@ export const GOOGLE_REASONS = [
   "scope_missing",         // utilizatorul n-a bifat accesul la Business Profile
   "missing_refresh_token", // Google n-a dat refresh token și nu avem unul salvat
   "save_failed",           // salvarea în baza de date a eșuat
+  "not_invited",           // Beta: contul e-Kudos nu e pe GOOGLE_BETA_ALLOWLIST (lib/google-beta.ts)
 ] as const;
 export type GoogleReason = (typeof GOOGLE_REASONS)[number];
 

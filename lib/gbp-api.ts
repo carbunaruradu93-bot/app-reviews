@@ -115,22 +115,61 @@ export function mapLocation(account: string, l: RawLocation): GbpLocation | null
   return { name: `${account}/locations/${m[1]}`, title: str(l.title, 300) || loc, address };
 }
 
-// Toate locațiile din toate conturile la care are acces utilizatorul (cel mult 10 conturi × 100 de locații)
+// Limitele listei de locații (audit BUG-009: se urmează nextPageToken, conturile se citesc în paralel)
+export const ACCOUNT_MAX = 50;          // conturi (personal + grupuri de locații / organizații)
+export const ACCOUNT_PAGE_MAX = 5;      // 5 × 20 conturi pe pagină
+export const LOCATION_PAGE_MAX = 10;    // per cont: 10 × 100 de locații
+export const LOCATIONS_MAX = 1000;      // în total, pentru lista din panou
+const PARALLEL = 5;                     // cereri simultane spre Google
+
+const pageToken = (v: unknown) => (typeof v === "string" && v && v.length <= 2048 ? v : "");
+
+// Toate locațiile din toate conturile la care are acces utilizatorul, cu paginare
 export async function listLocations(accessToken: string, fetchImpl: Fetch = fetch): Promise<GbpResult<GbpLocation[]>> {
-  const acc = await call<{ accounts?: RawAccount[] }>(`${ACCOUNTS_URL}?pageSize=20`, accessToken, fetchImpl);
-  if (!acc.ok) return acc;
-  const accounts = (acc.data.accounts ?? []).map((a) => (typeof a?.name === "string" ? a.name : "")).filter((n) => /^accounts\/[0-9]{1,30}$/.test(n)).slice(0, 10);
-  const out: GbpLocation[] = [];
-  for (const account of accounts) {
-    const q = new URLSearchParams({ readMask: "name,title,storefrontAddress", pageSize: "100" });
-    const r = await call<{ locations?: RawLocation[] }>(`${INFO_BASE}/${account}/locations?${q}`, accessToken, fetchImpl);
-    if (!r.ok) {
-      if (r.error === "no_access" || r.error === "not_found") continue; // un cont fără drepturi nu oprește lista
-      return r;
+  const accounts: string[] = [];
+  let next = "";
+  for (let page = 0; page < ACCOUNT_PAGE_MAX && accounts.length < ACCOUNT_MAX; page++) {
+    const q = new URLSearchParams({ pageSize: "20" });
+    if (next) q.set("pageToken", next);
+    const acc = await call<{ accounts?: RawAccount[]; nextPageToken?: unknown }>(`${ACCOUNTS_URL}?${q}`, accessToken, fetchImpl);
+    if (!acc.ok) return acc;
+    for (const a of acc.data.accounts ?? []) {
+      const n = typeof a?.name === "string" ? a.name : "";
+      if (/^accounts\/[0-9]{1,30}$/.test(n) && !accounts.includes(n) && accounts.length < ACCOUNT_MAX) accounts.push(n);
     }
-    for (const l of r.data.locations ?? []) {
-      const m = mapLocation(account, l);
-      if (m && !out.some((x) => x.name === m.name)) out.push(m);
+    next = pageToken(acc.data.nextPageToken);
+    if (!next) break;
+  }
+
+  // Locațiile unui cont, toate paginile. null = contul nu are drepturi (nu oprește lista)
+  const ofAccount = async (account: string): Promise<GbpResult<GbpLocation[]> | null> => {
+    const out: GbpLocation[] = [];
+    let tok = "";
+    for (let page = 0; page < LOCATION_PAGE_MAX; page++) {
+      const q = new URLSearchParams({ readMask: "name,title,storefrontAddress", pageSize: "100" });
+      if (tok) q.set("pageToken", tok);
+      const r = await call<{ locations?: RawLocation[]; nextPageToken?: unknown }>(`${INFO_BASE}/${account}/locations?${q}`, accessToken, fetchImpl);
+      if (!r.ok) {
+        if (r.error === "no_access" || r.error === "not_found") return page === 0 ? null : { ok: true, data: out };
+        return r;
+      }
+      for (const l of r.data.locations ?? []) {
+        const m = mapLocation(account, l);
+        if (m) out.push(m);
+      }
+      tok = pageToken(r.data.nextPageToken);
+      if (!tok) break;
+    }
+    return { ok: true, data: out };
+  };
+
+  const out: GbpLocation[] = [];
+  for (let i = 0; i < accounts.length; i += PARALLEL) {
+    const results = await Promise.all(accounts.slice(i, i + PARALLEL).map(ofAccount));
+    for (const r of results) {
+      if (r === null) continue;
+      if (!r.ok) return r;
+      for (const m of r.data) if (out.length < LOCATIONS_MAX && !out.some((x) => x.name === m.name)) out.push(m);
     }
   }
   return { ok: true, data: out };
@@ -141,6 +180,7 @@ const STARS: Record<string, number> = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE:
 
 export type ReviewRow = {
   google_review_id: string; reviewer_name: string | null; rating: number; comment: string | null;
+  comment_translation: string | null;
   review_time: string | null; update_time: string | null; reply_text: string | null; replied_at: string | null;
 };
 
@@ -151,19 +191,49 @@ type RawReview = {
   comment?: unknown; createTime?: unknown; updateTime?: unknown; reviewReply?: { comment?: unknown; updateTime?: unknown };
 };
 
+// Textul unei recenzii din API-ul v4 poate conține și traducerea automată Google, în două forme:
+//   "(Translated by Google) <traducere>\n\n(Original)\n<original>"   sau
+//   "<original>\n\n(Translated by Google)\n<traducere>"
+// Le separăm (audit BUG-009): panoul arată originalul, iar traducerea doar la cerere.
+// Fără marcaje (sau o parte goală): textul rămâne întreg, fără traducere.
+const TR = "(Translated by Google)";
+const ORIG = "(Original)";
+export function splitTranslation(text: string): { original: string; translation: string | null } {
+  const t = text.trim();
+  if (t.startsWith(TR)) {
+    const i = t.indexOf(ORIG, TR.length);
+    if (i > 0) {
+      const translation = t.slice(TR.length, i).trim();
+      const original = t.slice(i + ORIG.length).trim();
+      if (original && translation) return { original, translation };
+    }
+    return { original: t, translation: null };
+  }
+  const j = t.indexOf(TR);
+  if (j > 0) {
+    const original = t.slice(0, j).trim();
+    const translation = t.slice(j + TR.length).trim();
+    if (original && translation) return { original, translation };
+  }
+  return { original: t, translation: null };
+}
+
 // Recenzia Google → rândul din google_reviews (null = nu o putem păstra: fără ID valid sau fără stele)
 export function mapReview(r: RawReview): ReviewRow | null {
   if (!isReviewId(r?.reviewId)) return null;
   const rating = typeof r.starRating === "string" ? STARS[r.starRating] : undefined;
   if (!rating) return null;
   const name = r.reviewer?.isAnonymous === true ? "" : str(r.reviewer?.displayName, 200);
-  const comment = str(r.comment, COMMENT_MAX);
+  const split = splitTranslation(typeof r.comment === "string" ? r.comment.replace(LONE_SURROGATE, "") : "");
+  const comment = str(split.original, COMMENT_MAX);
+  const translation = split.translation ? str(split.translation, COMMENT_MAX) : "";
   const reply = str(r.reviewReply?.comment, REPLY_MAX_BYTES);
   return {
     google_review_id: r.reviewId,
     reviewer_name: name || null,
     rating,
     comment: comment || null,
+    comment_translation: translation || null,
     review_time: iso(r.createTime),
     update_time: iso(r.updateTime),
     reply_text: reply || null,

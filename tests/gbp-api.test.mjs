@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   REPLY_MAX_BYTES, accessTokenFresh, cleanReply, deleteReply, isLocationName, isReviewId, listLocations,
-  listReviews, mapLocation, mapReview, putReply, refreshAccessToken,
+  listReviews, mapLocation, mapReview, putReply, refreshAccessToken, splitTranslation,
 } from "../lib/gbp-api.ts";
 
 const json = (status, body) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -55,7 +55,7 @@ test("errors become fixed codes with HTTP status and Google reason only", async 
 test("mapReview: stars, anonymous reviewers, missing text, reply", () => {
   const row = mapReview({ reviewId: "r1", reviewer: { displayName: "Ana" }, starRating: "FOUR", comment: " Super! ", createTime: "2026-12-01T10:00:00Z",
     updateTime: "2026-12-02T10:00:00.123456Z", reviewReply: { comment: "Mulțumim!", updateTime: "2026-12-03T09:00:00Z" } });
-  assert.deepEqual(row, { google_review_id: "r1", reviewer_name: "Ana", rating: 4, comment: "Super!", review_time: "2026-12-01T10:00:00.000Z",
+  assert.deepEqual(row, { google_review_id: "r1", reviewer_name: "Ana", rating: 4, comment: "Super!", comment_translation: null, review_time: "2026-12-01T10:00:00.000Z",
     update_time: "2026-12-02T10:00:00.123Z", reply_text: "Mulțumim!", replied_at: "2026-12-03T09:00:00.000Z" });
   const anon = mapReview({ reviewId: "r2", reviewer: { displayName: "Hidden", isAnonymous: true }, starRating: "ONE" });
   assert.equal(anon.reviewer_name, null); assert.equal(anon.comment, null); assert.equal(anon.reply_text, null); assert.equal(anon.replied_at, null);
@@ -134,4 +134,40 @@ test("migration 014: Google review data stays server-only", async () => {
   assert.ok(sql.includes("'^accounts/[0-9]{1,30}/locations/[0-9]{1,30}$'"));
   assert.ok(sql.includes("'^[a-za-z0-9_-]{1,200}$'"));
   assert.match(sql, /notify pgrst, 'reload schema';\s*$/);
+});
+
+test("splitTranslation / mapReview (BUG-009): original text shown, Google translation kept apart", () => {
+  assert.deepEqual(splitTranslation("(Translated by Google) Great place\n\n(Original)\nLoc grozav"), { original: "Loc grozav", translation: "Great place" });
+  assert.deepEqual(splitTranslation("Loc grozav, revin!\n\n(Translated by Google)\nGreat place, I'll be back!"),
+    { original: "Loc grozav, revin!", translation: "Great place, I'll be back!" });
+  assert.deepEqual(splitTranslation("Just text"), { original: "Just text", translation: null });
+  // marcaj fără cealaltă parte: textul rămâne întreg
+  assert.deepEqual(splitTranslation("(Translated by Google) only this"), { original: "(Translated by Google) only this", translation: null });
+  assert.deepEqual(splitTranslation("(Translated by Google)\n\n(Original)\nOrig"), { original: "(Translated by Google)\n\n(Original)\nOrig", translation: null });
+  assert.deepEqual(splitTranslation("(Translated by Google) x"), { original: "(Translated by Google) x", translation: null });
+  const row = mapReview({ reviewId: "t1", starRating: "FIVE", comment: "(Translated by Google) Very good\n\n(Original)\nFoarte bun 👍" });
+  assert.equal(row.comment, "Foarte bun 👍");
+  assert.equal(row.comment_translation, "Very good");
+  assert.equal(mapReview({ reviewId: "t2", starRating: "FIVE", comment: "Bun" }).comment_translation, null);
+});
+
+test("listLocations (BUG-009) follows nextPageToken for accounts and locations, accounts read in parallel", async () => {
+  const seen = [];
+  let inFlight = 0; let maxInFlight = 0;
+  const slow = (body) => async () => { inFlight++; maxInFlight = Math.max(maxInFlight, inFlight); await new Promise((r) => setTimeout(r, 20)); inFlight--; return json(200, body); };
+  const f = fake([
+    [(u) => u.startsWith("https://mybusinessaccountmanagement.googleapis.com/v1/accounts?") && !u.includes("pageToken"),
+      json(200, { accounts: [{ name: "accounts/1" }, { name: "accounts/2" }, { name: "accounts/3" }], nextPageToken: "acc2" })],
+    [(u) => u.includes("/v1/accounts?") && u.includes("pageToken=acc2"), json(200, { accounts: [{ name: "accounts/4" }, { name: "accounts/1" }] })],
+    [(u) => u.includes("/v1/accounts/1/locations") && !u.includes("pageToken"), json(200, { locations: [{ name: "locations/10", title: "A" }], nextPageToken: "p2" })],
+    [(u) => u.includes("/v1/accounts/1/locations") && u.includes("pageToken=p2"), json(200, { locations: [{ name: "locations/11", title: "B" }] })],
+    [(u) => u.includes("/v1/accounts/2/locations"), slow({ locations: [{ name: "locations/20", title: "C" }] })],
+    [(u) => u.includes("/v1/accounts/3/locations"), slow({ locations: [{ name: "locations/30", title: "D" }] })],
+    [(u) => u.includes("/v1/accounts/4/locations"), json(403, { error: { status: "PERMISSION_DENIED" } })],
+  ], seen);
+  const r = await listLocations("at", f);
+  assert.ok(r.ok);
+  assert.deepEqual(r.data.map((l) => l.name), ["accounts/1/locations/10", "accounts/1/locations/11", "accounts/2/locations/20", "accounts/3/locations/30"]);
+  assert.ok(maxInFlight >= 2, "accounts are fetched in parallel");
+  assert.equal(seen.filter((s) => s.url.includes("accounts/1/locations")).length, 2);
 });

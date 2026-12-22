@@ -60,7 +60,12 @@ export default function Landing({ year }: { year: number }) {
             const Icon = featureIcons[i] ?? QrIcon;
             return (
               <li key={i} className="site-card">
-                <span className="feature-icon"><Icon /></span>
+                {"beta" in x && x.beta ? (
+                  <div className="card-top">
+                    <span className="feature-icon"><Icon /></span>
+                    <span className="soon beta">{s.beta}</span>
+                  </div>
+                ) : <span className="feature-icon"><Icon /></span>}
                 <h3>{x.h}</h3>
                 <p className="muted">{x.p}</p>
               </li>
