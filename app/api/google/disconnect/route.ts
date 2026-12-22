@@ -12,6 +12,7 @@ const json = (body: Record<string, unknown>, status = 200) => noStore(NextRespon
 // POST /api/google/disconnect: revocă accesul la Google (cât se poate) și șterge rândul din google_tokens
 // împreună cu recenziile Google sincronizate (datele de la Google nu rămân după deconectare).
 // Doar de pe aceeași origine (Origin / Referer = originea redirect URI-ului), doar proprietarul afacerii.
+// Dacă alt rând are același google_email, accesul la Google rămâne (altfel s-ar opri și conexiunea aceea).
 // Rândul se șterge și dacă revocarea la Google nu reușește (contul poate scoate accesul și din setările Google).
 export async function POST(req: NextRequest) {
   let origin: string;
@@ -33,10 +34,20 @@ export async function POST(req: NextRequest) {
   try { admin = supabaseAdmin(); } catch { return json({ ok: false, error: "config" }, 503); }
 
   const { data: row, error: readErr } = await admin.from("google_tokens")
-    .select("refresh_token_enc, access_token_enc").eq("business_id", biz.id).maybeSingle();
+    .select("refresh_token_enc, access_token_enc, google_email").eq("business_id", biz.id).maybeSingle();
   if (readErr) { console.error("google_disconnect", "token_row_read", readErr.code); return json({ ok: false, error: "failed" }, 500); }
 
-  if (row) {
+  // Revocarea la Google închide accesul e-Kudos pentru TOT contul Google. Dacă altă afacere e conectată cu
+  // același cont, nu revocăm: ștergem doar rândul și recenziile acestei afaceri.
+  let shared = false;
+  if (row?.google_email) {
+    const { data: others, error: sharedErr } = await admin.from("google_tokens").select("business_id")
+      .eq("google_email", row.google_email).neq("business_id", biz.id).limit(1);
+    if (sharedErr) { console.error("google_disconnect", "shared_read", sharedErr.code); return json({ ok: false, error: "failed" }, 500); }
+    shared = !!others?.length;
+  }
+
+  if (row && !shared) {
     // Revocarea refresh token-ului închide și tokenurile de acces emise din el
     const aad = tokenAad(biz.id);
     let token = "";
@@ -49,7 +60,6 @@ export async function POST(req: NextRequest) {
     } catch (e) { console.error("google_disconnect", (e as Error).message); }
     const revoked = token ? await revokeGoogleToken(token) : false;
     if (!revoked) console.error("google_disconnect", "revoke_not_confirmed");
-
   }
   // Conexiunea și tot ce am preluat de la Google (recenziile sincronizate)
   if (!(await dropGoogleData({ admin, businessId: biz.id }))) return json({ ok: false, error: "failed" }, 500);

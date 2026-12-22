@@ -35,13 +35,15 @@ export default function GoogleReviews({ reviews, syncedAt, total, average }: {
 
   async function sync() {
     if (syncing) return;
-    setSyncing(true); setErr(null);
+    setSyncing(true); // eroarea anterioară rămâne până la o sincronizare chiar reușită
     try {
       const r = await fetch("/api/google/reviews/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.ok) { setErr(apiErr(j?.error)); return; }
       // skipped = o altă sincronizare a pornit în ultimul minut (alt tab): nimic nou de reîncărcat
-      if (!j.skipped) router.refresh();
+      if (j.skipped) return;
+      setErr(null);
+      router.refresh();
     } catch {
       setErr("generic");
     } finally {
@@ -53,7 +55,7 @@ export default function GoogleReviews({ reviews, syncedAt, total, average }: {
     if (auto.current) return;
     auto.current = true;
     if (!syncedAt || Date.now() - Date.parse(syncedAt) > STALE_MS) void sync();
-    // doar la prima afișare
+    // doar la prima afișare; altă locație = componentă nouă (key în DashboardClient), deci sincronizare nouă
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

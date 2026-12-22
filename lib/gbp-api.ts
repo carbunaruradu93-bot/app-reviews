@@ -64,7 +64,7 @@ async function call<T>(url: string, accessToken: string, f: Fetch, init: Request
 export type Refreshed = { accessToken: string; expiresIn: number };
 export async function refreshAccessToken(p: {
   refreshToken: string; clientId: string; clientSecret: string; fetchImpl?: Fetch;
-}): Promise<{ ok: true; data: Refreshed } | { ok: false; error: "reconnect" | "google_failed" | "timeout" }> {
+}): Promise<{ ok: true; data: Refreshed } | { ok: false; error: "reconnect" | "google_failed" | "timeout"; code?: string }> {
   const f = p.fetchImpl ?? fetch;
   let res: Response;
   try {
@@ -78,9 +78,16 @@ export async function refreshAccessToken(p: {
   } catch (e) {
     return { ok: false, error: (e as Error)?.name === "TimeoutError" ? "timeout" : "google_failed" };
   }
-  // 400 invalid_grant = refresh token revocat sau expirat (în modul Testing: după 7 zile) → reconectare
-  if (res.status === 400 || res.status === 401) return { ok: false, error: "reconnect" };
-  if (!res.ok) return { ok: false, error: "google_failed" };
+  if (!res.ok) {
+    let err: unknown;
+    try { err = ((await res.json()) as { error?: unknown } | null)?.error; } catch { /* corp gol sau nu e JSON */ }
+    // DOAR invalid_grant = refresh token revocat sau expirat (în modul Testing: după 7 zile) → reconectare, iar
+    // apelantul șterge conexiunea. Orice altceva (ex. invalid_client: secret greșit sau rotit) e problema
+    // noastră sau una temporară: conexiunea rămâne. `code` e doar pentru log: status + codul OAuth, fără text liber.
+    if ((res.status === 400 || res.status === 401) && err === "invalid_grant") return { ok: false, error: "reconnect" };
+    const safe = typeof err === "string" && /^[a-z_]{1,40}$/.test(err) ? `/${err}` : "";
+    return { ok: false, error: "google_failed", code: `http_${res.status}${safe}` };
+  }
   try {
     const j = (await res.json()) as Record<string, unknown>;
     const at = j.access_token;

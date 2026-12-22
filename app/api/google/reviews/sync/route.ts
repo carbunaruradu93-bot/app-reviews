@@ -35,22 +35,29 @@ export async function POST(req: NextRequest) {
     if (!row?.refresh_token_enc) return jsonNoStore({ ok: false, error: "not_connected" }, gbpStatus("not_connected"));
     return jsonNoStore({ ok: true, skipped: true });
   }
+  // Eșec: eliberăm locul, ca „Reîmprospătează” să poată reîncerca imediat (altfel ar primi `skipped` un minut).
+  // Doar dacă e tot al nostru: o altă sincronizare pornită între timp își păstrează locul.
+  const fail = async (body: Record<string, unknown>, status: number) => {
+    const { error } = await admin.from("google_tokens").update({ sync_started_at: null }).eq("business_id", businessId).eq("sync_started_at", now);
+    if (error) console.error("google_sync", "release", error.code);
+    return jsonNoStore({ ok: false, ...body }, status);
+  };
   const location = claim.data.location_name as string | null;
-  if (!location) return jsonNoStore({ ok: false, error: "no_location", reason: "no_location" }, 409);
+  if (!location) return fail({ error: "no_location", reason: "no_location" }, 409);
 
   const r = await withGoogle(o.ctx, (token) => listReviews(token, location));
-  if (!r.ok) return jsonNoStore({ ok: false, error: r.error, reason: r.reason ?? "" }, gbpStatus(r.error));
+  if (!r.ok) return fail({ error: r.error, reason: r.reason ?? "" }, gbpStatus(r.error));
 
   // Locația s-a schimbat cât am citit de la Google: nu scriem recenziile vechii locații
   const { data: still, error: stillErr } = await admin.from("google_tokens").select("location_name").eq("business_id", businessId).maybeSingle();
-  if (stillErr) { console.error("google_sync", "recheck", stillErr.code); return jsonNoStore({ ok: false, error: "load_failed" }, 500); }
+  if (stillErr) { console.error("google_sync", "recheck", stillErr.code); return fail({ error: "load_failed" }, 500); }
   if (still?.location_name !== location) return jsonNoStore({ ok: true, skipped: true, reason: "location_changed" });
 
   const { rows, complete, total, average } = r.data;
   if (rows.length) {
     const { error } = await admin.from("google_reviews")
       .upsert(rows.map((x) => ({ ...x, business_id: businessId, location_name: location, synced_at: now })), { onConflict: "business_id,google_review_id" });
-    if (error) { console.error("google_sync", "upsert", error.code); return jsonNoStore({ ok: false, error: "save_failed" }, 500); }
+    if (error) { console.error("google_sync", "upsert", error.code); return fail({ error: "save_failed" }, 500); }
   }
   if (complete) {
     // Tot ce n-a venit de la Google la această sincronizare a fost șters acolo (sau e din altă locație)

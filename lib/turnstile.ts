@@ -1,7 +1,7 @@
 import "server-only";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { APP_DOMAIN } from "@/lib/site-config";
 import { checkSiteverify, type SiteverifyResponse } from "@/lib/turnstile-check";
+import { signVisitTicket, verifyVisitTicket, visitKey } from "@/lib/visit-ticket";
 
 // Cloudflare Turnstile (verificare anti-bot) pentru app/api/feedback.
 // Se aplică doar când AMBELE chei sunt setate: cheia publică (inclusă în pagină la build) și secretul
@@ -43,25 +43,6 @@ export async function verifyTurnstile(token: unknown, ip: string | null): Promis
   }
 }
 
-// „Bilet de vizită”: după o verificare reușită, rândul nou de feedback primește un token semnat
-// (HMAC, cheie derivată din secret), ca atingerile următoare pe stele și mesajul aceleiași vizite
-// să nu mai ceară o verificare nouă. Durează 55 de minute de la crearea rândului (serverul acceptă
-// actualizări doar în prima oră) și nu se prelungește, deci nu poate crea rânduri noi fără verificare.
-export const VISIT_TTL_MS = 55 * 60 * 1000;
-const visitKey = () => createHash("sha256").update(`e-kudos/feedback-visit/${secret()}`).digest();
-const visitSig = (id: string, exp: number) => createHmac("sha256", visitKey()).update(`${id}.${exp}`).digest();
-
-export function signVisit(id: string): string {
-  const exp = Date.now() + VISIT_TTL_MS;
-  return `${exp}.${visitSig(id, exp).toString("base64url")}`;
-}
-
-export function verifyVisit(id: string | null, token: unknown): boolean {
-  if (!id || typeof token !== "string" || token.length > 200) return false;
-  const [expRaw, sigRaw] = token.split(".");
-  const exp = Number(expRaw);
-  if (!Number.isSafeInteger(exp) || exp <= Date.now() || exp > Date.now() + VISIT_TTL_MS || !sigRaw) return false;
-  const given = Buffer.from(sigRaw, "base64url");
-  const expected = visitSig(id, exp);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
+// Biletul de vizită (lib/visit-ticket.ts), cu cheia derivată din secretul Turnstile
+export const signVisit = (slug: string, id: string) => signVisitTicket(visitKey(secret()), slug, id);
+export const verifyVisit = (slug: string, id: string | null, ticket: unknown) => verifyVisitTicket(visitKey(secret()), slug, id, ticket);

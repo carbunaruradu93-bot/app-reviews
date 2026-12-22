@@ -21,6 +21,7 @@ import { isAuthExpiredError } from "@/lib/auth";
 import ErrorLine, { type ErrKey } from "./ErrorLine";
 import { dialNumber, telHref, toE164 } from "@/lib/phone";
 import { makeSlug } from "@/lib/slug";
+import { countsAfterRemove, countsAfterResolve, isResolved, isSilent, isUnread, mergeServerFeedback } from "@/lib/feedback-sync";
 import { feedbackView, isSortOrder, isStarFilter, STAR_VALUES, type SortOrder, type StarFilter } from "@/lib/feedback-list";
 
 type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null; default_lang?: Lang | null };
@@ -43,10 +44,8 @@ const fmtDateTime = (d: string, locale: string) => {
   return `${date} · ${time}`;
 };
 
-// Categorii disjuncte, ca numerele din file să se adune: necitite + rezolvate + fără mesaj = toate
-const isSilent = (i: Item) => !i.message?.trim();
-const isUnread = (i: Item) => !isSilent(i) && i.status === "new";
-const isResolved = (i: Item) => !isSilent(i) && i.status !== "new";
+// Categorii disjuncte (isSilent / isUnread / isResolved din lib/feedback-sync.ts), ca numerele din file
+// să se adune: necitite + rezolvate + fără mesaj = toate
 const tone = (r: number) => (r >= 4 ? "good" : r === 3 ? "mid" : "bad");
 const avgTone = (a: number) => (a >= 4 ? "good" : a >= 3 ? "mid" : "bad");
 
@@ -84,6 +83,22 @@ export default function DashboardClient({ business, initialItems, origin, stats,
   const [srvCounts, setSrvCounts] = useState(serverCounts);
   const [hasMore, setHasMore] = useState(serverCounts ? serverCounts.all > initialItems.length : initialItems.length >= FEEDBACK_PAGE);
   const [loadingMore, setLoadingMore] = useState(false);
+  // Lista la zi pentru acțiunile care se termină mai târziu (nu cea din randarea în care au pornit)
+  const itemsRef = useRef(items);
+  useEffect(() => { itemsRef.current = items; }, [items]);
+  // O singură cerere în curs pe rând (Rezolvat / Șterge): un ref, fiindcă un dublu-clic vine înaintea randării
+  const inFlight = useRef(new Set<string>());
+  const removed = useRef(new Set<string>());
+  // Date noi de la server (router.refresh() după o sincronizare Google): le îmbinăm cu lista locală
+  const serverItems = useRef(initialItems);
+  useEffect(() => {
+    if (serverItems.current === initialItems) return;
+    serverItems.current = initialItems;
+    const m = mergeServerFeedback({ local: itemsRef.current, fresh: initialItems, counts: serverCounts, removed: removed.current, pageSize: FEEDBACK_PAGE, hadMore: hasMore });
+    setItems(m.items);
+    setSrvCounts(m.counts);
+    setHasMore(m.hasMore);
+  }, [initialItems, serverCounts, hasMore]);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [err, setErr] = useState<ErrKey | "">("");
@@ -175,6 +190,8 @@ export default function DashboardClient({ business, initialItems, origin, stats,
   // Ștergere definitivă (2 pași), ex. la cererea clientului de a-i șterge mesajul / telefonul.
   // Politica „owner delete” vine din migrarea 010; fără ea (sau fără sesiune) RLS șterge 0 rânduri.
   async function remove(id: string) {
+    if (inFlight.current.has(id)) return;
+    inFlight.current.add(id);
     setListErr("");
     setConfirmDel(null);
     setLeaving((s) => new Set(s).add(id));
@@ -191,20 +208,20 @@ export default function DashboardClient({ business, initialItems, origin, stats,
     const done = () => {
       setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
       if (!fail) {
-        const gone = items.find((i) => i.id === id);
+        const gone = itemsRef.current.find((i) => i.id === id);
+        removed.current.add(id);
         setItems((l) => l.filter((i) => i.id !== id));
-        if (gone) setSrvCounts((c) => c && {
-          all: c.all - 1,
-          unread: c.unread - (isUnread(gone) ? 1 : 0),
-          resolved: c.resolved - (isResolved(gone) ? 1 : 0),
-        });
+        setSrvCounts((c) => c && countsAfterRemove(c, gone));
       }
+      inFlight.current.delete(id);
     };
     if (fail) { setListErr(fail); return done(); }
     setTimeout(done, Math.max(0, LEAVE_MS - (Date.now() - started)));
   }
 
   async function resolve(id: string) {
+    if (inFlight.current.has(id)) return;
+    inFlight.current.add(id);
     setListErr("");
     const collapse = tab === "unread"; // în „Toate” elementul rămâne, doar își schimbă starea
     if (collapse) setLeaving((s) => new Set(s).add(id));
@@ -222,10 +239,11 @@ export default function DashboardClient({ business, initialItems, origin, stats,
     const done = () => {
       setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
       if (!fail) {
-        const was = items.find((i) => i.id === id);
+        const was = itemsRef.current.find((i) => i.id === id);
         setItems((l) => l.map((i) => (i.id === id ? { ...i, status: "resolved" } : i)));
-        if (was && isUnread(was)) setSrvCounts((c) => c && { ...c, unread: c.unread - 1, resolved: c.resolved + 1 });
+        setSrvCounts((c) => c && countsAfterResolve(c, was));
       }
+      inFlight.current.delete(id);
     };
     if (fail) { setListErr(fail); return done(); }
     // Așteaptă finalul animației înainte să scoată elementul din listă
@@ -391,7 +409,7 @@ export default function DashboardClient({ business, initialItems, origin, stats,
           onDisconnected={() => { setGDisconnected(true); router.refresh(); }} />
       )}
       {gconn?.state === "connected" && gconn.location && (
-        <GoogleReviews reviews={gconn.reviews} syncedAt={gconn.syncedAt} total={gconn.total} average={gconn.average} />
+        <GoogleReviews key={gconn.location.name} reviews={gconn.reviews} syncedAt={gconn.syncedAt} total={gconn.total} average={gconn.average} />
       )}
 
       <div className="card fb-card" ref={listCardRef}>
