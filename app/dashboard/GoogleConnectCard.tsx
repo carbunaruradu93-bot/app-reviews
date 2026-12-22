@@ -42,9 +42,13 @@ export function ApiErrorLine({ err }: { err: ApiErr }) {
 
 // Starea conexiunii Google Business Profile. Primește de la server doar: conectat / email / de când / locația.
 // „Conectează” e un link simplu (navigare completă, fără prefetch) spre /api/google/connect.
-// „Deconectează” are confirmare în 2 pași, apoi POST /api/google/disconnect și reîncărcarea datelor.
+// „Deconectează” are confirmare în 2 pași, apoi POST /api/google/disconnect. La succes, onDisconnected()
+// trece cardul ȘI panoul de recenzii în starea deconectată în aceeași randare (DashboardClient ține starea);
+// reîncărcarea datelor de pe server rulează doar în fundal și nu mai poate readuce UI-ul conectat.
 // Locația: lista vine de la Google (GET /api/google/locations), alegerea se salvează cu POST.
-export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; banner: GoogleBanner | null }) {
+export default function GoogleConnectCard({ conn, banner, onDisconnected }: {
+  conn: GoogleConn; banner: GoogleBanner | null; onDisconnected: () => void;
+}) {
   const { t } = useI18n();
   const g = t.gbp;
   const router = useRouter();
@@ -55,28 +59,28 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
   const [picking, setPicking] = useState(false);
 
   // Rezultatul din URL se arată o dată: scoatem ?google=… ca reîncărcarea să nu-l repete
-  useEffect(() => {
-    if (!banner) return;
-    const u = new URL(window.location.href);
-    u.searchParams.delete("google");
-    u.searchParams.delete("reason");
-    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
-  }, [banner]);
+  useEffect(() => { if (banner) clearGoogleParams(); }, [banner]);
 
   async function disconnect() {
+    if (busy) return;
     setBusy(true); setFailed(false);
+    let ok = false;
     try {
       const r = await fetch("/api/google/disconnect", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       const j = await r.json().catch(() => null);
-      if (!r.ok || !j?.ok) { setFailed(true); return; }
-      setConfirm(false);
-      setMsg("disconnected");
-      router.refresh();
+      ok = r.ok && j?.ok === true;
     } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
+      ok = false;
     }
+    // Toate schimbările de stare de aici intră în aceeași randare (React grupează actualizările):
+    // pastila, textul, butonul „Conectează”, bannerul și dispariția recenziilor apar odată.
+    setBusy(false);
+    if (!ok) { setFailed(true); return; }
+    setConfirm(false);
+    setPicking(false);
+    setMsg("disconnected");
+    clearGoogleParams();
+    onDisconnected();
   }
 
   const connected = conn.state === "connected";
@@ -131,7 +135,8 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
             {conn.location && !picking && (
               <div>
                 <dt>{g.location}</dt>
-                <dd>{conn.location.title || conn.location.name}{" "}
+                <dd className="gbp-loc">
+                  <span className="gbp-loc-name">{conn.location.title || conn.location.name}</span>
                   <button type="button" className="gl-text" onClick={() => setPicking(true)}>{g.changeLocation}</button>
                 </dd>
               </div>
@@ -146,7 +151,7 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
           <div className="gbp-actions">
             {confirm ? (
               <>
-                <button type="button" className="gl-text danger" onClick={disconnect} disabled={busy}>
+                <button type="button" className="gl-text danger" onClick={disconnect} disabled={busy} aria-busy={busy}>
                   {busy ? g.disconnecting : g.confirmDisconnect}
                 </button>
                 <button type="button" className="gl-text" onClick={() => { setConfirm(false); setFailed(false); }} disabled={busy}>{g.cancel}</button>
@@ -164,6 +169,15 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
       <p className="muted gbp-fine">{g.notAffiliated}</p>
     </div>
   );
+}
+
+// Scoate ?google=…&reason=… din adresă (fără navigare), ca o reîncărcare să nu repete un banner vechi
+function clearGoogleParams() {
+  const u = new URL(window.location.href);
+  if (!u.searchParams.has("google") && !u.searchParams.has("reason")) return;
+  u.searchParams.delete("google");
+  u.searchParams.delete("reason");
+  window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
 }
 
 // Lista locațiilor Business Profile ale contului conectat; alegerea se verifică din nou pe server
