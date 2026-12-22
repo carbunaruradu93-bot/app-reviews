@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { useDocTitle } from "@/components/useDocTitle";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CheckIcon, CopyIcon, DownloadIcon, MessageIcon, PhoneIcon, PrinterIcon, StarIcon, StarsRow } from "@/components/icons";
 import LogoEditor from "./LogoEditor";
 import WhatsAppReply from "./WhatsAppReply";
@@ -69,7 +70,15 @@ export default function DashboardClient({ business, initialItems, origin, stats,
   const { t } = useI18n();
   useDocTitle(t.docTitle.dashboard);
   const sb = supabaseBrowser();
+  const router = useRouter();
   const [biz, setBiz] = useState(business);
+  // Deconectare Google reușită: cardul și panoul de recenzii trec împreună (aceeași randare) la starea deconectată.
+  // Datele de pe server se reîmprospătează în fundal (pentru `invited`); un răspuns întârziat care încă spune
+  // „conectat” (ex. de la o sincronizare pornită înainte) e ignorat. Reconectarea e o navigare completă → stare nouă.
+  const [gDisconnected, setGDisconnected] = useState(false);
+  const gconn: GoogleConn | null = gDisconnected && google?.state === "connected" ? { state: "disconnected", invited: true } : google;
+  // Odată ce serverul confirmă deconectarea, datele lui sunt din nou sursa (o reconectare din alt tab se vede la următoarea încărcare)
+  useEffect(() => { if (gDisconnected && google?.state !== "connected") setGDisconnected(false); }, [gDisconnected, google]);
   const [items, setItems] = useState(initialItems);
   // Numerele de pe server (toate rândurile); null = n-au putut fi citite → numărăm lista încărcată
   const [srvCounts, setSrvCounts] = useState(serverCounts);
@@ -377,9 +386,12 @@ export default function DashboardClient({ business, initialItems, origin, stats,
           onSaved={(v) => setBiz((b) => (b ? { ...b, default_lang: v } : b))} />
       </div>
 
-      {google && <GoogleConnectCard conn={google} banner={googleBanner} />}
-      {google?.state === "connected" && google.location && (
-        <GoogleReviews reviews={google.reviews} syncedAt={google.syncedAt} total={google.total} average={google.average} />
+      {gconn && (
+        <GoogleConnectCard conn={gconn} banner={googleBanner}
+          onDisconnected={() => { setGDisconnected(true); router.refresh(); }} />
+      )}
+      {gconn?.state === "connected" && gconn.location && (
+        <GoogleReviews reviews={gconn.reviews} syncedAt={gconn.syncedAt} total={gconn.total} average={gconn.average} />
       )}
 
       <div className="card fb-card" ref={listCardRef}>

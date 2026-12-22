@@ -573,10 +573,15 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .gbp-banner{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--green-50);color:var(--green-600);font-size:.9rem;font-weight:550;overflow-wrap:anywhere}
 .gbp-banner.is-err{background:var(--bad-50);color:var(--bad)}
 .gbp-text{margin:10px 0 0;font-size:.92rem;overflow-wrap:anywhere}
-.gbp-meta{margin:10px 0 0;display:grid;gap:4px;font-size:.92rem;min-width:0}
-.gbp-meta div{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
+.gbp-meta{margin:10px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:baseline;font-size:.92rem;line-height:1.4;min-width:0}
+/* rândurile <div> nu fac cutie proprie: dt/dd intră direct în cele 2 coloane (aceeași aliniere și distanță pentru toate) */
+.gbp-meta div{display:contents}
 .gbp-meta dt{color:var(--muted);font-weight:600}
 .gbp-meta dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.gbp-loc{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.gbp-loc-name{min-width:0;overflow-wrap:anywhere}
+/* „Schimbă”: zona de atingere mai mare prin padding, compensată cu margini negative, ca rândul să rămână pe linia textului */
+.gbp-meta .gl-text{padding:6px 8px;margin:-6px -8px;line-height:inherit}
 .gbp-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .gbp-actions .btn,.gbp-actions .gl-text{min-height:38px}
 .gbp-fine{margin:12px 0 0;font-size:.78rem;overflow-wrap:anywhere}
