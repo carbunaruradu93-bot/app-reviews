@@ -96,7 +96,8 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 
 ## 3g. Audit fixes: migration 019
 
-- [ ] **Migration 019** (`019_update_feedback_visit.sql`): visit tickets can only update their own row. No deploy order; then run the verify query from the file header.
+- [x] **Migration 019** (`019_update_feedback_visit.sql`): visit tickets can only update their own row. Run 2026-12-22 (user-confirmed).
+- [ ] Verify query from the 019 file header: one row, `prosecdef = true`, `can_execute = {service_role}`.
 
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 
