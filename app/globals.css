@@ -316,6 +316,9 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
   transition:border-color .2s,transform .15s var(--ease);
 }
 .pill:hover{border-color:var(--green);transform:translateY(-1px)}
+/* Telefon fără prefix de țară sigur (lib/phone.ts): cifrele brute + indicația „adaugă prefixul țării” */
+.phone-wrap{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%}
+.phone-hint{font-size:.78rem;overflow-wrap:anywhere}
 .tag{
   display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:600;
   background:var(--green-50);color:var(--green-600);animation:rise .3s var(--ease) both;
@@ -458,6 +461,11 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .note-pop.show{opacity:1;visibility:visible;transform:none}
 @media (hover:hover){.note-btn:hover + .note-pop{opacity:1;visibility:visible;transform:none}}
 .impact-clip:has(.note-pop.show),.impact.open .impact-clip:has(.note-btn:hover){overflow:visible}
+/* În barele „Rezultate”: explicația pornește de la marginea etichetei, nu de la buton (o etichetă
+   lungă, ca „Vizite pe pagină”, ar împinge-o altfel peste marginea dreaptă pe mobil) */
+.hbar-label{position:relative}
+.hbar-label .note-wrap{position:static}
+.hbar-label .note-pop{left:0}
 
 .impact-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
 @media (max-width:620px){.impact-grid{grid-template-columns:minmax(0,1fr)}}

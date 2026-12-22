@@ -78,7 +78,14 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 - [ ] **Deploy** the version with `/api/track` (funnel events go through the server with the service-role key). Test: open `/r/<slug>` in a private window, click the Google button; the dashboard Results count the view and the click.
 - [ ] Only then **migration 012** (`012_lock_track_event.sql`): `track_event` for service_role only. Run before the deploy, it would silently stop counting scans and clicks.
 - [ ] Re-running 004 / 006 / 009 / 011 re-grants `track_event` to anon: run 012 again afterwards. Re-running `schema.sql` / 003 / 004 / 006 / 007: run 011 (and 012) again.
-- [ ] Optional `ALERTS_DAILY_CAP` in Vercel (default 70 alert emails per 24 h across all businesses).
+- [ ] Optional `ALERT_GLOBAL_DAILY_CAP` in Vercel (default 70 alert emails per 24 h across all businesses; raise it with a paid Resend plan; the old name `ALERTS_DAILY_CAP` is still read). Per business: 15/h and 30/24 h. Capped alerts are recorded in `alert_failures` (`cap:*`).
+
+## 3e. Audit PR 1: migrations 015 and 016 (no deploy order)
+
+- [ ] **Migration 015** (`015_track_event_split_caps.sql`): separate per-business caps in `track_event` (view 120/min, google_click 60/min), service_role only. Read-only check first (in the file header).
+- [ ] **Migration 016** (`016_funnel_events_business_created_idx.sql`): `CREATE INDEX CONCURRENTLY`, paste the single statement into its own SQL Editor query (cannot run in a transaction). Then the read-only check: `indisvalid = true`.
+- [ ] Optional `TRACK_TICKET_SECRET` in Vercel (else derived from `SUPABASE_SERVICE_ROLE_KEY`).
+- [ ] Live check (SEC-004): send `curl -X POST https://e-kudos.com/api/feedback -H 'x-real-ip: 1.2.3.<n>' …` with a few different spoofed values and confirm Vercel ignores them (the limit still applies to your real IP).
 
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 

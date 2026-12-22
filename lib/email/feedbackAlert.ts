@@ -4,7 +4,7 @@ import { dialNumber, telHref, toWhatsAppNumber } from "@/lib/phone";
 
 // E-mailul trimis proprietarului la un feedback de 1–3★ cu mesaj (app/api/notify).
 // Textele stau aici, nu în lib/i18n.tsx: acela e modul de client, iar e-mailul se generează pe server.
-// Limba: default_lang al afacerii, altfel RO.
+// Limba: cea a proprietarului (lib/alert-lang.ts), altfel default_lang al afacerii, altfel RO.
 
 export type AlertLang = "en" | "ro";
 
@@ -21,6 +21,7 @@ const T = {
     phone: "Phone",
     noPhone: "Not provided",
     whatsapp: "Reply on WhatsApp",
+    noCountry: "Country code missing: add it before calling or messaging.",
     cta: "Open dashboard",
     footer: (app: string) => `You get this email because you own this business on ${app}.`,
     locale: "en-GB",
@@ -37,6 +38,7 @@ const T = {
     phone: "Telefon",
     noPhone: "Nu a fost lăsat",
     whatsapp: "Răspunde pe WhatsApp",
+    noCountry: "Lipsește prefixul țării: adaugă-l înainte să suni sau să scrii.",
     cta: "Deschide panoul",
     footer: (app: string) => `Primești acest e-mail pentru că deții această afacere în ${app}.`,
     locale: "ro-RO",
@@ -70,7 +72,9 @@ export function renderFeedbackAlert(a: AlertInput) {
   });
   const dashboard = `${APP_DOMAIN}/dashboard`;
   const phone = isValidPhone(a.phone) ? a.phone : null;
-  const wa = phone ? `https://wa.me/${toWhatsAppNumber(phone)}` : null;
+  // wa.me doar când țara numărului e sigură (lib/phone.ts); altfel cifrele așa cum au fost scrise + indicație
+  const waNumber = phone ? toWhatsAppNumber(phone) : null;
+  const wa = waNumber ? `https://wa.me/${waNumber}` : null;
 
   const biz = escapeHtml(a.businessName);
   const msg = escapeHtml(a.message);
@@ -91,7 +95,9 @@ ${row(t.rating, `<span style="color:#d99a00;font-size:18px;letter-spacing:1px">$
 ${row(t.message, `<div style="white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere">${msg}</div>`)}
 ${row(t.received, escapeHtml(when))}
 ${row(t.phone, phone
-    ? `<a href="${escapeHtml(telHref(phone))}" style="color:#102028">${escapeHtml(dialNumber(phone))}</a><br><a href="${escapeHtml(wa!)}" style="color:#1f6f5c;font-weight:600">${escapeHtml(t.whatsapp)}</a>`
+    ? `<a href="${escapeHtml(telHref(phone))}" style="color:#102028">${escapeHtml(dialNumber(phone))}</a><br>` + (wa
+      ? `<a href="${escapeHtml(wa)}" style="color:#1f6f5c;font-weight:600">${escapeHtml(t.whatsapp)}</a>`
+      : `<span style="color:#5b6b66;font-size:13px">${escapeHtml(t.noCountry)}</span>`)
     : `<span style="color:#5b6b66">${escapeHtml(t.noPhone)}</span>`)}
 </table></td></tr>
 <tr><td style="padding-top:22px"><a href="${escapeHtml(dashboard)}" style="display:inline-block;background:#1f6f5c;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">${escapeHtml(t.cta)}</a></td></tr>
@@ -108,6 +114,7 @@ ${row(t.phone, phone
     "",
     `${t.received}: ${when}`,
     `${t.phone}: ${phone ? dialNumber(phone) : t.noPhone}`,
+    ...(phone && !wa ? [t.noCountry] : []),
     ...(wa ? [`${t.whatsapp}: ${wa}`] : []),
     "",
     `${t.cta}: ${dashboard}`,

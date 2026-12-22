@@ -5,6 +5,8 @@ import { ipKey } from "@/lib/client-ip";
 import { windowLimiter } from "@/lib/rate-limit";
 import { SLUG_PATTERN } from "@/lib/slug";
 import { parseTrackBody, sameOriginOk, trackContentTypeOk, TRACK_MAX_BODY_BYTES, type TrackInput } from "@/lib/track-input";
+import { checkTrackTicket } from "@/lib/track-ticket-server";
+import { TRACK_TICKET_TTL_MS } from "@/lib/track-ticket";
 
 // Evenimentele de funnel de pe /r/<slug> (vizualizare, clic pe „Lasă o recenzie Google”).
 // Înlocuiește apelul direct al RPC-ului track_event din browser (cheia publică): validează pe server,
@@ -13,16 +15,23 @@ import { parseTrackBody, sameOriginOk, trackContentTypeOk, TRACK_MAX_BODY_BYTES,
 //
 // Fără Turnstile: clicul spre Google nu trebuie să aștepte nimic. Erorile nu strică pagina
 // (clientul ignoră răspunsul) și nu dezvăluie nimic: doar coduri generice.
-// Răspunsuri: 204 ok (și slug necunoscut, ignorat de RPC) · 400 invalid · 403 alt site · 405 ·
-// 413 prea mare · 415 tip · 429 prea multe · 503 analytics indisponibil.
+// SEC-002: doar de pe același site (Sec-Fetch-Site / Origin obligatorii), iar google_click cere biletul
+// de vizită semnat din HTML-ul /r/<slug> (lib/track-ticket.ts), cu cel mult TICKET_CLICKS clicuri per bilet.
+// Răspunsuri: 204 ok (și slug necunoscut, ignorat de RPC) · 400 invalid · 403 alt site / bilet lipsă ·
+// 405 · 413 prea mare · 415 tip · 429 prea multe · 503 analytics indisponibil.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// 30/min per IP: o vizită trimite cel mult 2 evenimente (o dată pe tab, sessionStorage), deci
-// ajunge și pentru o cafenea cu Wi-Fi comun. Per afacere + eveniment: 120/min, ca în track_event.
-const perIp = windowLimiter(30, 60_000);
-const perBizKind = windowLimiter(120, 60_000);
+// Limitele din memorie sunt doar un filtru rapid, per instanță serverless (SEC-004). Sursa durabilă e
+// track_event (migrarea 015): plafoane separate per afacere pentru view și google_click.
+// 120/min per IP (IPv6: per /64): o vizită trimite cel mult 2 evenimente, dar operatorii mobili din RO
+// pun mulți clienți în spatele aceluiași IP (CGNAT). Per afacere: aceleași plafoane ca în track_event.
+const perIp = windowLimiter(120, 60_000);
+const perBiz = { view: windowLimiter(120, 60_000), google_click: windowLimiter(60, 60_000) };
+// Un bilet = o vizită: trackOnce trimite clicul o dată pe tab; 3 lasă loc pentru un tab duplicat
+const TICKET_CLICKS = 3;
+const perTicket = windowLimiter(TICKET_CLICKS, TRACK_TICKET_TTL_MS);
 
 const noContent = () => new NextResponse(null, { status: 204 });
 const fail = (error: string, status: number, headers?: HeadersInit) =>
@@ -63,8 +72,13 @@ async function handle(req: NextRequest) {
   if (Buffer.byteLength(raw) > TRACK_MAX_BODY_BYTES) return fail("too_large", 413);
   const input = parseTrackBody(raw, SLUG_PATTERN);
   if (!input) return fail("invalid", 400);
+  if (input.kind === "google_click") {
+    const nonce = checkTrackTicket(input.slug, input.ticket);
+    if (!nonce) return fail("forbidden", 403);
+    if (perTicket(nonce)) return noContent(); // același bilet reluat: ignorat în tăcere
+  }
   // Peste plafon: ignorat în tăcere (track_event ar face la fel), fără drum până la baza de date
-  if (perBizKind(`${input.slug}|${input.kind}`)) return noContent();
+  if (perBiz[input.kind](input.slug)) return noContent();
 
   const { error } = await callTrack(input);
   if (error) {

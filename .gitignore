@@ -5,3 +5,6 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 .vercel
+
+# Local QA/AppSec audit (PDF, screenshots, logs, harness): never commit (public repo)
+audit-report/

@@ -149,6 +149,8 @@ const en = {
   showingLatest: (n: number, total: number): string => `Showing the latest ${n} of ${total} ratings.`,
   resolvedBadge: "Resolved",
   callPhone: (n: string) => `Call ${n}`,
+  phoneNoCountry: "Add country code",
+  phoneNoCountryTip: "This number has no clear country code, so it is shown exactly as the customer typed it. Add the country code before calling or messaging.",
   markResolved: "Mark as resolved",
   resolveError: "Couldn't mark this feedback as resolved. Please try again.",
   deleteError: "Couldn't delete this feedback. Please try again.",
@@ -249,6 +251,8 @@ const en = {
   funnelOfRatings: (pct: string) => `${pct} of ratings`,
   funnelPrivateHint: "Written messages from 1–3★ ratings, sent only to you",
   funnelHint: "Each visit counts once.",
+  undercountNoteLabel: "Why can this be over 100%?",
+  undercountNote: "Some visits were not counted, for example when the browser or an ad blocker stopped the count, or the visit happened before visit tracking started. Ratings and Google review clicks are counted separately, so they can be higher than visits.",
   ratingsNoteLabel: "Why can ratings be higher than messages?",
   ratingsNote: "Every star rating is counted, including ratings left without a written message, so this number can be higher than the number of messages in your feedback list.",
   distTitle: "Rating distribution",
@@ -311,6 +315,8 @@ const en = {
   replyHint: "Edit the message, then open it in WhatsApp.",
   replyLabel: "Message",
   openWhatsApp: "Open in WhatsApp",
+  waNoCountry: (n: string) => `We can't tell which country ${n} is from. Open WhatsApp, pick or save the contact with its country code, then send the message.`,
+  openWhatsAppPick: "Open WhatsApp and choose the contact",
   resetTemplate: "Reset text",
   closeReply: "Close",
   replyTemplate: (rating: number, biz: string) => rating >= 4
@@ -698,6 +704,8 @@ const ro: Dict = {
   showingLatest: (n: number, total: number): string => `Se afișează cele mai recente ${n} din ${total}.`,
   resolvedBadge: "Rezolvat",
   callPhone: (n) => `Sună la ${n}`,
+  phoneNoCountry: "Adaugă prefixul țării",
+  phoneNoCountryTip: "Numărul nu are un prefix de țară clar, așa că îl arătăm exact cum l-a scris clientul. Adaugă prefixul țării înainte să suni sau să scrii.",
   markResolved: "Marchează rezolvat",
   resolveError: "Nu am putut marca feedbackul drept rezolvat. Încearcă din nou.",
   deleteError: "Nu am putut șterge acest feedback. Încearcă din nou.",
@@ -798,6 +806,8 @@ const ro: Dict = {
   funnelOfRatings: (pct) => `${pct} din note`,
   funnelPrivateHint: "Mesaje scrise la note de 1–3★, trimise doar ție",
   funnelHint: "Fiecare vizită se numără o singură dată.",
+  undercountNoteLabel: "De ce poate trece de 100%?",
+  undercountNote: "Unele vizite nu au fost numărate, de exemplu când browserul sau un ad blocker a oprit numărarea, ori vizita a avut loc înainte de pornirea numărării vizitelor. Notele și clicurile spre recenzii Google se numără separat, așa că pot fi mai multe decât vizitele.",
   ratingsNoteLabel: "De ce pot fi mai multe note decât mesaje?",
   ratingsNote: "Se numără fiecare notă, inclusiv cele lăsate fără mesaj scris, așa că numărul poate fi mai mare decât numărul de mesaje din lista de feedback.",
   distTitle: "Distribuția notelor",
@@ -857,6 +867,8 @@ const ro: Dict = {
   replyHint: "Editează mesajul, apoi deschide-l în WhatsApp.",
   replyLabel: "Mesaj",
   openWhatsApp: "Deschide în WhatsApp",
+  waNoCountry: (n) => `Nu știm din ce țară e numărul ${n}. Deschide WhatsApp, alege sau salvează contactul cu prefixul țării, apoi trimite mesajul.`,
+  openWhatsAppPick: "Deschide WhatsApp și alege contactul",
   resetTemplate: "Resetează textul",
   closeReply: "Închide",
   replyTemplate: (rating, biz) => rating >= 4
@@ -1096,8 +1108,10 @@ const dicts: Record<Lang, Dict> = { en, ro };
 // Textele într-o limbă anume, independent de limba interfeței (ex. cardul QR tipărit)
 export const dictFor = (l: Lang): Dict => dicts[l];
 
-type Ctx = { lang: Lang; t: Dict; setLang: (l: Lang) => void };
-const I18nContext = createContext<Ctx>({ lang: DEFAULT_LANG, t: en, setLang: () => {} });
+// ready = alegerea salvată (localStorage) a fost deja aplicată după montare; înainte, `lang` e doar
+// limba primei randări (ex. app/dashboard/OwnerLangSync.tsx așteaptă asta înainte să salveze limba).
+type Ctx = { lang: Lang; t: Dict; setLang: (l: Lang) => void; ready: boolean };
+const I18nContext = createContext<Ctx>({ lang: DEFAULT_LANG, t: en, setLang: () => {}, ready: false });
 
 // Rute cu propriul <I18nProvider initialLang> (limba aleasă pe server): acolo providerul din
 // layout nu mai scrie <html lang>, ca să nu-l suprascrie pe al paginii (efectele părintelui rulează după ale copilului).
@@ -1112,6 +1126,7 @@ export function I18nProvider({ children, initialLang = DEFAULT_LANG, scope = "si
   // aleasă pe server (limba afacerii sau a browserului). Alegerea salvată de vizitator (EN/RO)
   // se aplică abia după montare, ca serverul și clientul să genereze același HTML.
   const [lang, setLangState] = useState<Lang>(initialLang);
+  const [ready, setReady] = useState(false);
   const pathname = usePathname() ?? "";
   const pageOwnsLang = scope === "site" && PAGE_LANG_PREFIXES.some((p) => pathname.startsWith(p));
 
@@ -1119,6 +1134,7 @@ export function I18nProvider({ children, initialLang = DEFAULT_LANG, scope = "si
     let saved: string | null = null;
     try { saved = localStorage.getItem(STORAGE_KEY); } catch {}
     if (isLang(saved)) setLangState(saved);
+    setReady(true);
   }, []);
 
   useEffect(() => {
@@ -1130,7 +1146,7 @@ export function I18nProvider({ children, initialLang = DEFAULT_LANG, scope = "si
     try { localStorage.setItem(STORAGE_KEY, l); } catch {}
   };
 
-  return <I18nContext.Provider value={{ lang, t: dicts[lang], setLang }}>{children}</I18nContext.Provider>;
+  return <I18nContext.Provider value={{ lang, t: dicts[lang], setLang, ready }}>{children}</I18nContext.Provider>;
 }
 
 export const useI18n = () => useContext(I18nContext);

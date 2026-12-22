@@ -41,5 +41,28 @@ export function clientIp(headers: HeaderSource): string | null {
   return null;
 }
 
-// Cheia pentru limitele per IP: fără IP, toți cei fără IP împart un singur contor (sigur, nu blocant)
-export const ipKey = (headers: HeaderSource): string => clientIp(headers) ?? "unknown";
+// Cheia pentru limitele per IP (SEC-004): IPv4 așa cum e; IPv4 mapat în IPv6 (::ffff:1.2.3.4) ca IPv4;
+// IPv6 redus la prefixul /64 (un abonat primește de obicei un /64 întreg, deci rotirea adreselor din
+// el nu ocolește limita). Un IPv6 cu formă ciudată rămâne întreg.
+export function ipLimitKey(ip: string): string {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped && IPV4.test(mapped[1])) return mapped[1];
+  if (!ip.includes(":") || /\./.test(ip)) return ip;
+  const halves = ip.toLowerCase().split("::");
+  if (halves.length > 2) return ip;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  if (fill < 0 || (halves.length === 1 && head.length !== 8)) return ip;
+  const groups = [...head, ...Array(fill).fill("0"), ...tail];
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return ip;
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+// Cheia pentru limitele per IP: fără IP, toți cei fără IP împart un singur contor (sigur, nu blocant).
+// ⚠ De verificat pe Vercel (live): un x-real-ip / x-forwarded-for trimis de client nu trebuie să
+// înlocuiască valoarea pusă de platformă (curl -H 'x-real-ip: 1.2.3.4' de câteva ori până la 429).
+export const ipKey = (headers: HeaderSource): string => {
+  const ip = clientIp(headers);
+  return ip ? ipLimitKey(ip) : "unknown";
+};

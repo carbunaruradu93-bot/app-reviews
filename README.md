@@ -8,4 +8,4 @@ Testare fără login: pune `DEV_EMAIL` și `DEV_PASSWORD` în `.env.local` (vezi
 
 Verificări: `npm test`, `npm run lint`, `npm run build`.
 
-Deploy: importă repo-ul în Vercel și adaugă variabilele din `.env.example`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`; doar pe server `SUPABASE_SERVICE_ROLE_KEY` (necesară pentru `/api/feedback`, `/api/track`, `/api/notify`), `RESEND_API_KEY`, `NOTIFY_WEBHOOK_SECRET`; opțional `RESEND_FROM_EMAIL`, `ALERTS_DAILY_CAP`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
+Deploy: importă repo-ul în Vercel și adaugă variabilele din `.env.example`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`; doar pe server `SUPABASE_SERVICE_ROLE_KEY` (necesară pentru `/api/feedback`, `/api/track`, `/api/notify`), `RESEND_API_KEY`, `NOTIFY_WEBHOOK_SECRET`; opțional `RESEND_FROM_EMAIL`, `ALERT_GLOBAL_DAILY_CAP`, `TRACK_TICKET_SECRET`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.

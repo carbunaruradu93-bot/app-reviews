@@ -7,6 +7,7 @@ import { AnimatedCheck, ExternalIcon, GoogleG, StarIcon } from "@/components/ico
 import BusinessLogo from "@/components/BusinessLogo";
 import { trackOnce } from "@/lib/track";
 import { cpLength, cpSlice } from "@/lib/text";
+import { phoneInputDigits } from "@/lib/phone";
 import { useTurnstile } from "./useTurnstile";
 
 // Limite comune cu supabase/schema.sql și app/api/feedback
@@ -17,8 +18,10 @@ const COUNTER_WARN = 100;
 const COOLDOWN_MS = 45_000; // pauză între două trimiteri de feedback pe același link
 const KEY_DEBOUNCE_MS = 500; // săgețile pe stele: interfața se schimbă imediat, salvarea după o pauză
 
-// O cifră peste maxim rămâne în câmp, ca eroarea „9–15 cifre” să apară în loc să tăiem numărul în tăcere
-const digitsOnly = (v: string) => v.replace(/\D/g, "").slice(0, PHONE_MAX + 1);
+// O cifră peste maxim rămâne în câmp, ca eroarea „9–15 cifre” să apară în loc să tăiem numărul în tăcere.
+// Un „+” la început devine „00” (lib/phone.ts): prefixul internațional rămâne explicit, iar panoul
+// nu trebuie să ghicească țara (un număr străin fără prefix nu primește un link WhatsApp inventat).
+const digitsOnly = (v: string) => phoneInputDigits(v, PHONE_MAX + 1);
 const phoneValid = (v: string) => v === "" || (v.length >= PHONE_MIN && v.length <= PHONE_MAX);
 
 // Bara de sub textarea: teal până la 60% folosit, apoi trece lin spre chihlimbar și roșu
@@ -28,11 +31,12 @@ const meterColor = (used: number) => {
   return `hsl(${hue.toFixed(0)} 65% 40%)`;
 };
 
-type Props = { slug: string; name: string; googleUrl: string | null; logoUrl: string | null };
+// trackTicket: biletul de vizită semnat pe server (lib/track-ticket.ts) pentru /api/track
+type Props = { slug: string; name: string; googleUrl: string | null; logoUrl: string | null; trackTicket?: string | null };
 type ErrKey = "save" | "msg" | "rate" | "captcha";
 type SaveOk = { id: string; visit: string | null };
 
-export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
+export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket = null }: Props) {
   const { t } = useI18n();
   // Cloudflare cere o verificare vizibilă: o aducem în ecran și spunem ce e de făcut
   const [challenge, setChallenge] = useState(false);
@@ -67,8 +71,8 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl }: Props) {
   const cooldownKey = `feedback-sent:${slug}`;
 
   // O scanare/vizualizare per tab (sessionStorage), după montare: fără efecte în SSR
-  useEffect(() => { trackOnce(slug, "view"); }, [slug]);
-  const onGoogleClick = () => trackOnce(slug, "google_click");
+  useEffect(() => { trackOnce(slug, "view", trackTicket); }, [slug, trackTicket]);
+  const onGoogleClick = () => trackOnce(slug, "google_click", trackTicket);
   // O singură înregistrare pe vizită: prima notă o creează, restul o actualizează (același id).
   // Cererile merg pe rând (coadă), deci o atingere rapidă 4★ → 5★ nu poate crea două rânduri
   // și nici nu poate ajunge pe server în ordine inversă. Id-ul stă în sessionStorage (per tab,

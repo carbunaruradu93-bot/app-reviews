@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
-import { whatsAppLink } from "@/lib/phone";
+import { dialNumber, whatsAppLink } from "@/lib/phone";
 import { ExternalIcon, ChatIcon } from "@/components/icons";
 
 type Props = {
@@ -30,6 +30,9 @@ export default function WhatsAppReply({ rating, phone, businessName, actions }: 
   const setDraft = (text: string) => { setDraftState(text); setEdited(true); };
   const reset = () => { setDraftState(template); setEdited(false); };
 
+  // null = țara numărului nu e sigură
+  const direct = whatsAppLink(phone, draft.trim());
+
   if (!open) {
     return (
       <button type="button" className="btn alt btn-sm wa-trigger" onClick={() => setOpen(true)}
@@ -44,6 +47,8 @@ export default function WhatsAppReply({ rating, phone, businessName, actions }: 
       <label htmlFor={`${id}-msg`}>{t.replyLabel}</label>
       <textarea id={`${id}-msg`} rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} />
       <p className="muted hint">{t.replyHint}</p>
+      {/* Țara numărului nu e sigură (lib/phone.ts): niciun wa.me/<număr> ghicit, doar alegerea contactului în WhatsApp */}
+      {!direct && <p className="muted hint">{t.waNoCountry(dialNumber(phone))}</p>}
       <div className="wa-actions">
         {actions?.({ setDraft, draft })}
         {edited && <button type="button" className="btn-text" onClick={reset}>{t.resetTemplate}</button>}
@@ -52,9 +57,9 @@ export default function WhatsAppReply({ rating, phone, businessName, actions }: 
           {t.closeReply}
         </button>
         <a className={`btn btn-sm${draft.trim() ? "" : " is-disabled"}`} target="_blank" rel="noopener noreferrer"
-          href={whatsAppLink(phone, draft.trim())} aria-disabled={!draft.trim()}
+          href={direct ?? `https://wa.me/?text=${encodeURIComponent(draft.trim())}`} aria-disabled={!draft.trim()}
           onClick={(e) => { if (!draft.trim()) e.preventDefault(); }}>
-          <ChatIcon /> {t.openWhatsApp} <ExternalIcon size={14} />
+          <ChatIcon /> {direct ? t.openWhatsApp : t.openWhatsAppPick} <ExternalIcon size={14} />
         </a>
       </div>
     </div>

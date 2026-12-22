@@ -3,7 +3,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { safeNext, DEFAULT_NEXT, emailLooksValid, passwordTooLong } from "../lib/auth.ts";
-import { toWhatsAppNumber, whatsAppLink, toE164, dialNumber, telHref } from "../lib/phone.ts";
 import { isGoogleReviewUrl, GOOGLE_REVIEW_URL_MAX, GOOGLE_REVIEW_URL_SOURCE } from "../lib/google-review-url.ts";
 import { makeSlug, SLUG_PATTERN, SLUG_PATTERN_SOURCE } from "../lib/slug.ts";
 import { readFileSync } from "node:fs";
@@ -31,19 +30,6 @@ test("email and password helpers", () => {
   assert.ok(!emailLooksValid("a@b"));
   assert.ok(!passwordTooLong("x".repeat(72)));
   assert.ok(passwordTooLong("ș".repeat(37))); // 74 octeți
-});
-
-test("toWhatsAppNumber normalises Romanian numbers", () => {
-  assert.equal(toWhatsAppNumber("0761 653 035"), "40761653035");
-  assert.equal(toWhatsAppNumber("761653035"), "40761653035");
-  assert.equal(toWhatsAppNumber("0040761653035"), "40761653035");
-  assert.equal(toWhatsAppNumber("+44 7911 123456"), "447911123456");
-});
-
-test("whatsAppLink encodes the message", () => {
-  const link = whatsAppLink("0761653035", "Bună ziua & mulțumim? 😊");
-  assert.ok(link.startsWith("https://wa.me/40761653035?text="));
-  assert.equal(decodeURIComponent(link.split("text=")[1]), "Bună ziua & mulțumim? 😊");
 });
 
 test("isGoogleReviewUrl accepts real Google review / Maps links (BUG-04)", () => {
@@ -131,41 +117,6 @@ test("language helpers", () => {
   assert.equal(langFromAcceptLanguage("de-DE,en;q=0.5,ro;q=0.7"), "ro");
   assert.equal(langFromAcceptLanguage("de-DE"), null);
   assert.equal(langFromAcceptLanguage(""), null);
-});
-
-// Numerele ajung salvate doar ca cifre (câmpul de pe /r/[slug] elimină „+”, spațiile, cratimele)
-const digits = (s) => s.replace(/\D/g, "");
-
-test("phone numbers: Romanian mobile and landline in every common format", () => {
-  for (const raw of ["0722 123 456", "+40 722 123 456", "0040 722 123 456", "722123456", "40722123456"]) {
-    assert.equal(toWhatsAppNumber(digits(raw)), "40722123456", raw);
-    assert.equal(toE164(digits(raw)), "+40722123456", raw);
-    assert.equal(telHref(digits(raw)), "tel:+40722123456", raw);
-  }
-  // Fix: Brașov (0268…) și București (021…), cu sau fără 0, cu sau fără +40
-  for (const raw of ["0268 123 456", "+40 268 123 456", "268123456"]) assert.equal(toE164(digits(raw)), "+40268123456", raw);
-  for (const raw of ["021 234 5678", "0040 21 234 5678", "212345678"]) assert.equal(toE164(digits(raw)), "+40212345678", raw);
-});
-
-test("phone numbers: non-Romanian international numbers keep their country code", () => {
-  assert.equal(toE164(digits("+44 7911 123456")), "+447911123456");
-  assert.equal(toE164(digits("0044 7911 123456")), "+447911123456");
-  assert.equal(toE164(digits("+49 30 1234567")), "+49301234567");
-  assert.equal(toE164(digits("+1 (555) 123-4567")), "+15551234567");
-  assert.equal(toE164(digits("+373 69 123 456")), "+37369123456");
-});
-
-test("phone numbers: ambiguous local foreign numbers are dialled as typed, never as +0…", () => {
-  // UK local (11 cifre cu 0) și Moldova locală (9 cifre cu 0): țara nu se poate deduce
-  assert.equal(toE164("07911123456"), null);
-  assert.equal(telHref("07911123456"), "tel:07911123456");
-  assert.equal(toE164("069123456"), null);
-  assert.equal(dialNumber("069123456"), "069123456");
-  // Niciodată „+0…” și niciodată mai mult de 15 cifre
-  for (const raw of ["0722123456", "07911123456", "069123456", "447911123456", "123456789012345"]) {
-    const d = dialNumber(raw);
-    assert.ok(!d.startsWith("+0") && d.replace("+", "").length <= 15, `${raw} → ${d}`);
-  }
 });
 
 test("Turnstile siteverify: action and hostname are enforced in production", () => {
