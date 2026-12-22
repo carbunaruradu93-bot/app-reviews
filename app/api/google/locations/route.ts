@@ -34,10 +34,12 @@ export async function POST(req: NextRequest) {
     const del = await admin.from("google_reviews").delete().eq("business_id", businessId);
     if (del.error) { console.error("google_location", "reviews_delete", del.error.code); return jsonNoStore({ ok: false, error: "save_failed" }, 500); }
   }
+  // Altă locație: sync_started_at = null, ca prima sincronizare a noii locații să poată porni imediat
+  // (o sincronizare a vechii locații încă în curs nu-și mai salvează recenziile: vezi reviews/sync)
   const { error } = await admin.from("google_tokens").update({
     location_name: picked.name, location_title: picked.title.slice(0, 300),
     reviews_synced_at: r.row.location_name === picked.name ? r.row.reviews_synced_at : null,
-    ...(r.row.location_name === picked.name ? {} : { review_count: null, average_rating: null }),
+    ...(r.row.location_name === picked.name ? {} : { review_count: null, average_rating: null, sync_started_at: null }),
     updated_at: new Date().toISOString(),
   }).eq("business_id", businessId);
   if (error) { console.error("google_location", "save", error.code); return jsonNoStore({ ok: false, error: "save_failed" }, 500); }

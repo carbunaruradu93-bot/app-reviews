@@ -24,7 +24,10 @@ export default function Pricing({ year }: { year: number }) {
   const item = (plan: PlanId, f: Feature) => (
     <li key={f}>
       <span className="price-check" aria-hidden="true"><CheckIcon /></span>
-      <span>{label(plan, f)}{!FEATURE_LIVE[f] && <> <span className="soon">{p.soon}</span></>}</span>
+      <span>{label(plan, f)}
+        {FEATURE_LIVE[f] === "soon" && <> <span className="soon">{p.soon}</span></>}
+        {FEATURE_LIVE[f] === "beta" && <> <span className="soon beta">{p.beta}</span></>}
+      </span>
     </li>
   );
 
@@ -69,6 +72,9 @@ export default function Pricing({ year }: { year: number }) {
             </div>
           </section>
         </div>
+
+        {/* Google Business Profile e în Beta (COMP-001): o spunem lângă planuri, nu doar printr-o etichetă */}
+        <p className="muted pricing-beta">{p.betaNote}</p>
 
         <section className="site-card price-extra" aria-labelledby="extras-h">
           <div className="card-top">

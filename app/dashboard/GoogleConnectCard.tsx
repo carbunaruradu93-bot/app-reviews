@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import type { GoogleBanner } from "@/lib/google-status";
+import { CONTACT_EMAIL } from "@/lib/site-config";
 
 export type GoogleReviewItem = {
-  id: string; name: string | null; rating: number; comment: string | null; time: string | null;
+  id: string; name: string | null; rating: number; comment: string | null; translation: string | null; time: string | null;
   reply: string | null; repliedAt: string | null;
 };
 export type GoogleConn =
@@ -15,7 +16,7 @@ export type GoogleConn =
       syncedAt: string | null; total: number | null; average: number | null;
       reviews: GoogleReviewItem[];
     }
-  | { state: "disconnected" }
+  | { state: "disconnected"; invited: boolean }
   | { state: "unknown" };
 
 const TZ = "Europe/Bucharest";
@@ -94,7 +95,7 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
   return (
     <div className="card gbp-card">
       <div className="gl-head">
-        <h2 className="gbp-title">{g.title}</h2>
+        <h2 className="gbp-title">{g.title} <span className="soon beta">{g.beta}</span></h2>
         {conn.state !== "unknown" && (
           <span className={`gl-pill ${connected ? "ok" : "off"}`}>{connected ? g.connected : g.notConnected}</span>
         )}
@@ -106,7 +107,7 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
 
       {conn.state === "unknown" && <p className="muted gbp-text">{g.unknown}</p>}
 
-      {conn.state === "disconnected" && (
+      {conn.state === "disconnected" && conn.invited && (
         <>
           <p className="muted gbp-text">{g.introOff}</p>
           <div className="gbp-actions">
@@ -115,6 +116,10 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
           </div>
           <p className="muted hint">{g.connectTip}</p>
         </>
+      )}
+      {/* Beta pe bază de invitație (COMP-001): fără buton, ca un cont neinvitat să nu ajungă la „Access blocked” */}
+      {conn.state === "disconnected" && !conn.invited && (
+        <p className="muted gbp-text">{g.notInvited} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
       )}
 
       {conn.state === "connected" && (
@@ -155,6 +160,7 @@ export default function GoogleConnectCard({ conn, banner }: { conn: GoogleConn; 
         </>
       )}
 
+      {conn.state !== "unknown" && <p className="muted hint gbp-beta">{g.betaNote}</p>}
       <p className="muted gbp-fine">{g.notAffiliated}</p>
     </div>
   );

@@ -5,7 +5,7 @@ import DashboardClient from "./DashboardClient";
 import LoadError from "./LoadError";
 import OwnerLangSync from "./OwnerLangSync";
 import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
-import { loadGoogleConnection } from "@/lib/google-server";
+import { loadGoogleConnection, sessionClaims } from "@/lib/google-server";
 import { parseGoogleBanner } from "@/lib/google-status";
 
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false, follow: false } };
@@ -30,7 +30,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     return <LoadError />;
   }
   const [stats, counts, google] = biz
-    ? await Promise.all([loadStats(sb, biz.id), loadCounts(sb, biz.id), loadGoogleConnection(biz.id)])
+    ? await Promise.all([loadStats(sb, biz.id), loadCounts(sb, biz.id), sessionClaims(sb).then((c) => loadGoogleConnection(biz.id, c?.email ?? null))])
     : [null, null, null];
   // Rezultatul conectării Google (/api/google/callback → ?google=…): doar valori din listă
   const sp = await searchParams;

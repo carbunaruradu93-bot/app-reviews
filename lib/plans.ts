@@ -16,16 +16,20 @@ export type Feature =
   | "ai_drafts"
   | "priority_support";
 
-// false = încă nu există în aplicație: pagina o arată „În curând”, iar etapa 2 nu o poate debloca
-export const FEATURE_LIVE: Record<Feature, boolean> = {
-  feedback_inbox: true,
-  email_alerts: true,
-  stats: true,
-  print_card: true,
-  google_reviews: true,
-  google_replies: true,
-  ai_drafts: false,
-  priority_support: true,
+// live = merge pentru toți; beta = merge doar pe bază de invitație (pagina arată „Beta”);
+// soon = încă nu există în aplicație: pagina o arată „În curând”, iar etapa 2 nu o poate debloca.
+// Google Business Profile rămâne „beta” până când Google verifică aplicația OAuth (acum în modul
+// Testing: doar utilizatorii de test se pot conecta, iar conexiunea expiră după 7 zile).
+export type FeatureStatus = "live" | "beta" | "soon";
+export const FEATURE_LIVE: Record<Feature, FeatureStatus> = {
+  feedback_inbox: "live",
+  email_alerts: "live",
+  stats: "live",
+  print_card: "live",
+  google_reviews: "beta",
+  google_replies: "beta",
+  ai_drafts: "soon",
+  priority_support: "live",
 };
 
 export type Plan = {
@@ -56,9 +60,10 @@ export const MULTI_LOCATION_LIVE = false;
 
 export const isPlanId = (v: unknown): v is PlanId => v === "start" || v === "pro";
 
-// Planul include funcția și funcția există deja în aplicație
+// Planul include funcția și funcția există deja în aplicație (live sau beta; accesul la beta se
+// verifică separat, pe server: GOOGLE_BETA_ALLOWLIST, lib/google-beta.ts)
 export function planHas(plan: PlanId, feature: Feature): boolean {
-  return FEATURE_LIVE[feature] && PLANS[plan].features.includes(feature);
+  return FEATURE_LIVE[feature] !== "soon" && PLANS[plan].features.includes(feature);
 }
 
 // Funcțiile pe care Pro le are în plus față de Start (pentru „Tot din Start, plus:”)

@@ -6,6 +6,7 @@ import {
 } from "@/lib/google-oauth";
 import { dashboardPath, type GoogleReason } from "@/lib/google-status";
 import { noStore, ownerBusiness, serverCrypto } from "@/lib/google-server";
+import { googleBetaAllowed } from "@/lib/google-beta";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +34,8 @@ export async function GET(req: NextRequest) {
   const sb = await supabaseServer();
   const { data: { user } } = await sb.auth.getUser().catch(() => ({ data: { user: null } }));
   if (!user) return noStore(NextResponse.redirect(safeAppUrl(env.redirectUri, "/login?next=/dashboard"), 302));
+  // Beta pe bază de invitație (COMP-001, lib/google-beta.ts): verificat și aici, nu doar ascuns în panou
+  if (!googleBetaAllowed(user.email, process.env)) return fail("not_invited");
 
   const biz = await ownerBusiness(sb, user.id, req.nextUrl.searchParams.get("businessId") ?? undefined);
   if (biz.error) { console.error("google_connect", "business_load_failed"); return fail("load_failed"); }

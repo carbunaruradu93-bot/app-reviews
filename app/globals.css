@@ -566,6 +566,9 @@ html[data-theme=dark] .theme-toggle .tt-when-light{display:none}
 .gl-text:disabled{opacity:.5;cursor:not-allowed}
 /* Google Business Profile: starea conexiunii (panou) */
 .gbp-title{margin:0}
+.gbp-title .soon{display:inline-block;margin-left:6px;vertical-align:3px;font-size:.68rem}
+.gbp-beta{margin-top:10px}
+.gbr-tr{margin:4px 0 0;font-size:.85rem;display:flex;flex-wrap:wrap;align-items:center;gap:2px}
 .gl-pill.off{background:var(--bg);color:var(--muted);border-color:var(--line-strong)}
 .gbp-banner{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--green-50);color:var(--green-600);font-size:.9rem;font-weight:550;overflow-wrap:anywhere}
 .gbp-banner.is-err{background:var(--bad-50);color:var(--bad)}
@@ -835,6 +838,9 @@ html:has(.site){scroll-behavior:smooth;scroll-padding-top:76px}
 .feature-icon.muted-icon{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
 .card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .soon{padding:3px 9px;border-radius:999px;background:var(--warn-50);color:var(--warn);font-size:.72rem;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+/* Beta (pe bază de invitație): aceeași formă, culorile accentului, ca să nu pară „indisponibil” */
+.soon.beta{background:var(--green-50);color:var(--green-600)}
+.pricing-beta{margin:14px 0 0;font-size:.9rem}
 .roadmap .site-card{background:color-mix(in srgb,var(--card) 70%,var(--bg));box-shadow:var(--shadow-sm)}
 @media (max-width:860px){.steps,.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:600px){.steps,.feature-grid{grid-template-columns:minmax(0,1fr)}.site h2{font-size:1.35rem}.site-section{padding-top:44px}}

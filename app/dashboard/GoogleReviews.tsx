@@ -40,7 +40,8 @@ export default function GoogleReviews({ reviews, syncedAt, total, average }: {
       const r = await fetch("/api/google/reviews/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.ok) { setErr(apiErr(j?.error)); return; }
-      router.refresh();
+      // skipped = o altă sincronizare a pornit în ultimul minut (alt tab): nimic nou de reîncărcat
+      if (!j.skipped) router.refresh();
     } catch {
       setErr("generic");
     } finally {
@@ -74,7 +75,7 @@ export default function GoogleReviews({ reviews, syncedAt, total, average }: {
 
       {reviews.length > 0 && (
         <ul className="gbr-list">
-          {reviews.slice(0, shown).map((r) => <ReviewItem key={r.id} r={r} onChanged={() => router.refresh()} />)}
+          {reviews.slice(0, shown).map((r) => <ReviewItem key={r.id} r={r} />)}
         </ul>
       )}
       {reviews.length > shown && (
@@ -86,9 +87,15 @@ export default function GoogleReviews({ reviews, syncedAt, total, average }: {
   );
 }
 
-function ReviewItem({ r, onChanged }: { r: GoogleReviewItem; onChanged: () => void }) {
+// Răspunsul publicat stă în starea locală (PERF-001): după PUT / DELETE, serverul întoarce
+// { reply, repliedAt } și recenzia se actualizează imediat, fără router.refresh() (care ar reface
+// tot /dashboard, inclusiv business_stats). Datele noi de la o sincronizare înlocuiesc starea locală.
+function ReviewItem({ r }: { r: GoogleReviewItem }) {
   const { t } = useI18n();
   const g = t.gbp;
+  const [cur, setCur] = useState<{ reply: string | null; repliedAt: string | null }>({ reply: r.reply, repliedAt: r.repliedAt });
+  useEffect(() => { setCur({ reply: r.reply, repliedAt: r.repliedAt }); }, [r.reply, r.repliedAt]);
+  const [showTr, setShowTr] = useState(false);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(r.reply ?? "");
   const [step, setStep] = useState<"" | "publish" | "delete">("");
@@ -105,9 +112,11 @@ function ReviewItem({ r, onChanged }: { r: GoogleReviewItem; onChanged: () => vo
       });
       const j = await res.json().catch(() => null);
       if (!res.ok || !j?.ok) { setErr(j?.error === "bad_reply" ? "replyEmpty" : apiErr(j?.error)); return; }
+      const reply = method === "PUT" && typeof j.reply === "string" ? j.reply : method === "PUT" ? text.trim() : null;
+      const repliedAt = method === "PUT" ? (typeof j.repliedAt === "string" ? j.repliedAt : new Date().toISOString()) : null;
+      setCur({ reply, repliedAt });
       setEditing(false); setStep("");
-      if (method === "DELETE") setText("");
-      onChanged();
+      setText(reply ?? "");
     } catch {
       setErr("generic");
     } finally {
@@ -130,12 +139,21 @@ function ReviewItem({ r, onChanged }: { r: GoogleReviewItem; onChanged: () => vo
         <span className="gbr-name">{r.name ?? g.anonymous}</span>
         {r.time && <time className="muted fb-date" dateTime={r.time}>{fmtDate(r.time, t.dateLocale)}</time>}
       </div>
-      {r.comment && <ClampedMessage text={r.comment} />}
+      {/* Originalul clientului; traducerea Google doar la cerere (BUG-009) */}
+      {r.comment && <ClampedMessage key={showTr ? "tr" : "orig"} text={showTr && r.translation ? r.translation : r.comment} />}
+      {r.translation && (
+        <p className="gbr-tr">
+          {showTr && <span className="muted">{g.translatedLabel} · </span>}
+          <button type="button" className="gl-text" aria-pressed={showTr} onClick={() => setShowTr((v) => !v)}>
+            {showTr ? g.showOriginal : g.showTranslation}
+          </button>
+        </p>
+      )}
 
-      {r.reply && !editing && (
+      {cur.reply && !editing && (
         <div className="gbr-reply">
-          <span className="gbr-reply-label">{g.yourReply}{r.repliedAt ? ` · ${fmtDate(r.repliedAt, t.dateLocale)}` : ""}</span>
-          <p className="gbr-reply-text">{r.reply}</p>
+          <span className="gbr-reply-label">{g.yourReply}{cur.repliedAt ? ` · ${fmtDate(cur.repliedAt, t.dateLocale)}` : ""}</span>
+          <p className="gbr-reply-text">{cur.reply}</p>
         </div>
       )}
 
@@ -153,7 +171,7 @@ function ReviewItem({ r, onChanged }: { r: GoogleReviewItem; onChanged: () => vo
             ) : (
               <>
                 <button type="button" className="btn btn-sm" onClick={askPublish} disabled={busy}>{g.publish}</button>
-                <button type="button" className="gl-text" onClick={() => { setEditing(false); setText(r.reply ?? ""); setErr(null); }} disabled={busy}>{g.cancel}</button>
+                <button type="button" className="gl-text" onClick={() => { setEditing(false); setText(cur.reply ?? ""); setErr(null); }} disabled={busy}>{g.cancel}</button>
               </>
             )}
           </div>
@@ -167,8 +185,8 @@ function ReviewItem({ r, onChanged }: { r: GoogleReviewItem; onChanged: () => vo
             </>
           ) : (
             <>
-              <button type="button" className="btn alt btn-sm" onClick={() => { setEditing(true); setText(r.reply ?? ""); }}>{r.reply ? g.editReply : g.reply}</button>
-              {r.reply && <button type="button" className="gl-text" onClick={() => setStep("delete")}>{g.deleteReply}</button>}
+              <button type="button" className="btn alt btn-sm" onClick={() => { setEditing(true); setText(cur.reply ?? ""); }}>{cur.reply ? g.editReply : g.reply}</button>
+              {cur.reply && <button type="button" className="gl-text" onClick={() => setStep("delete")}>{g.deleteReply}</button>}
             </>
           )}
         </div>

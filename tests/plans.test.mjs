@@ -19,7 +19,11 @@ test("Pro includes every Start feature", () => {
 });
 
 test("planHas never unlocks a feature that is not live", () => {
-  assert.equal(FEATURE_LIVE.ai_drafts, false);
+  assert.equal(FEATURE_LIVE.ai_drafts, "soon");
+  // COMP-001: Google Business Profile e Beta (pe bază de invitație) până la verificarea OAuth la Google
+  assert.equal(FEATURE_LIVE.google_reviews, "beta");
+  assert.equal(FEATURE_LIVE.google_replies, "beta");
+  for (const v of Object.values(FEATURE_LIVE)) assert.ok(["live", "beta", "soon"].includes(v));
   assert.equal(planHas("pro", "ai_drafts"), false);
   assert.equal(planHas("start", "ai_drafts"), false);
   assert.equal(planHas("start", "google_replies"), true);

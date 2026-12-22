@@ -196,7 +196,7 @@ grant execute on function public.public_business(text) to anon, authenticated;
 revoke execute on function public.submit_feedback(text, int, text, text, uuid) from anon, authenticated;
 grant execute on function public.submit_feedback(text, int, text, text, uuid) to service_role;
 
--- Statistici pentru dashboard (identic cu migrations/005_business_stats.sql).
+-- Statistici pentru dashboard (identic cu migrations/018_business_stats_single_pass.sql; rezultat ca în 005).
 -- SECURITY DEFINER cu verificare explicită a proprietarului; doar utilizatori autentificați.
 -- Corpul plpgsql nu e validat la creare, deci merge chiar dacă funnel_events (004) nu există încă.
 drop function if exists public.business_stats(uuid);
@@ -204,8 +204,15 @@ create function public.business_stats(p_business_id uuid)
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
-  v_today date := (now() at time zone 'Europe/Bucharest')::date;
-  v_out jsonb;
+  v_now   timestamptz := now();
+  v_today date := (v_now at time zone 'Europe/Bucharest')::date;
+  -- local midnight (Europe/Bucharest) of the first day of the 14-day trend
+  v_day0  timestamptz := ((v_today - 13)::timestamp at time zone 'Europe/Bucharest');
+  v_7     timestamptz := v_now - interval '7 days';
+  v_30    timestamptz := v_now - interval '30 days';
+  e record;
+  f record;
+  v_daily jsonb;
 begin
   if auth.uid() is null or not exists (
     select 1 from public.businesses b where b.id = p_business_id and b.owner_id = auth.uid()
@@ -213,36 +220,64 @@ begin
     raise exception 'not_found' using errcode = '42501';
   end if;
 
-  with
-  r(k, since) as (values
-    ('7',   now() - interval '7 days'),
-    ('30',  now() - interval '30 days'),
-    ('all', '-infinity'::timestamptz)),
-  ev as (select e.kind, e.created_at from public.funnel_events e where e.business_id = p_business_id),
-  fb as (select f.rating, f.message, f.created_at from public.feedback f where f.business_id = p_business_id),
-  days as (select (v_today - g)::date as d from generate_series(13, 0, -1) g)
-  select jsonb_build_object(
-    'ranges', (select jsonb_object_agg(r.k, jsonb_build_object(
-        'scans',   (select count(*) from ev where ev.kind = 'view' and ev.created_at >= r.since),
-        'google',  (select count(*) from ev where ev.kind = 'google_click' and ev.created_at >= r.since),
-        'ratings', (select count(*) from fb where fb.created_at >= r.since),
-        'private', (select count(*) from fb where fb.created_at >= r.since and fb.rating <= 3 and fb.message is not null),
-        'dist',    (select jsonb_build_array(
-                      count(*) filter (where fb.rating = 1), count(*) filter (where fb.rating = 2),
-                      count(*) filter (where fb.rating = 3), count(*) filter (where fb.rating = 4),
-                      count(*) filter (where fb.rating = 5))
-                    from fb where fb.created_at >= r.since)
-      )) from r),
-    'daily', (select jsonb_agg(jsonb_build_object(
-        'd', to_char(days.d, 'YYYY-MM-DD'),
-        'scans',   (select count(*) from ev where ev.kind = 'view'
-                      and (ev.created_at at time zone 'Europe/Bucharest')::date = days.d),
-        'ratings', (select count(*) from fb
-                      where (fb.created_at at time zone 'Europe/Bucharest')::date = days.d)
-      ) order by days.d) from days)
-  ) into v_out;
+  select
+    count(*) filter (where kind = 'view')                              as s_all,
+    count(*) filter (where kind = 'view' and created_at >= v_30)        as s_30,
+    count(*) filter (where kind = 'view' and created_at >= v_7)         as s_7,
+    count(*) filter (where kind = 'google_click')                       as g_all,
+    count(*) filter (where kind = 'google_click' and created_at >= v_30) as g_30,
+    count(*) filter (where kind = 'google_click' and created_at >= v_7)  as g_7
+    into e
+    from public.funnel_events where business_id = p_business_id;
 
-  return v_out;
+  select
+    count(*) as r_all,
+    count(*) filter (where created_at >= v_30) as r_30,
+    count(*) filter (where created_at >= v_7)  as r_7,
+    count(*) filter (where rating <= 3 and message is not null) as p_all,
+    count(*) filter (where rating <= 3 and message is not null and created_at >= v_30) as p_30,
+    count(*) filter (where rating <= 3 and message is not null and created_at >= v_7)  as p_7,
+    count(*) filter (where rating = 1) as d1_all, count(*) filter (where rating = 2) as d2_all,
+    count(*) filter (where rating = 3) as d3_all, count(*) filter (where rating = 4) as d4_all,
+    count(*) filter (where rating = 5) as d5_all,
+    count(*) filter (where rating = 1 and created_at >= v_30) as d1_30, count(*) filter (where rating = 2 and created_at >= v_30) as d2_30,
+    count(*) filter (where rating = 3 and created_at >= v_30) as d3_30, count(*) filter (where rating = 4 and created_at >= v_30) as d4_30,
+    count(*) filter (where rating = 5 and created_at >= v_30) as d5_30,
+    count(*) filter (where rating = 1 and created_at >= v_7) as d1_7, count(*) filter (where rating = 2 and created_at >= v_7) as d2_7,
+    count(*) filter (where rating = 3 and created_at >= v_7) as d3_7, count(*) filter (where rating = 4 and created_at >= v_7) as d4_7,
+    count(*) filter (where rating = 5 and created_at >= v_7) as d5_7
+    into f
+    from public.feedback where business_id = p_business_id;
+
+  with
+  days as (select (v_today - g)::date as d from generate_series(13, 0, -1) g),
+  ev as (
+    select (created_at at time zone 'Europe/Bucharest')::date as d, count(*) as n
+      from public.funnel_events
+     where business_id = p_business_id and kind = 'view' and created_at >= v_day0
+     group by 1),
+  fb as (
+    select (created_at at time zone 'Europe/Bucharest')::date as d, count(*) as n
+      from public.feedback
+     where business_id = p_business_id and created_at >= v_day0
+     group by 1)
+  select jsonb_agg(jsonb_build_object(
+      'd', to_char(days.d, 'YYYY-MM-DD'),
+      'scans', coalesce(ev.n, 0),
+      'ratings', coalesce(fb.n, 0)
+    ) order by days.d)
+    into v_daily
+    from days left join ev on ev.d = days.d left join fb on fb.d = days.d;
+
+  return jsonb_build_object(
+    'ranges', jsonb_build_object(
+      '7',   jsonb_build_object('scans', e.s_7,   'google', e.g_7,   'ratings', f.r_7,   'private', f.p_7,
+                                'dist', jsonb_build_array(f.d1_7, f.d2_7, f.d3_7, f.d4_7, f.d5_7)),
+      '30',  jsonb_build_object('scans', e.s_30,  'google', e.g_30,  'ratings', f.r_30,  'private', f.p_30,
+                                'dist', jsonb_build_array(f.d1_30, f.d2_30, f.d3_30, f.d4_30, f.d5_30)),
+      'all', jsonb_build_object('scans', e.s_all, 'google', e.g_all, 'ratings', f.r_all, 'private', f.p_all,
+                                'dist', jsonb_build_array(f.d1_all, f.d2_all, f.d3_all, f.d4_all, f.d5_all))),
+    'daily', v_daily);
 end;
 $$;
 

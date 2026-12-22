@@ -87,6 +87,13 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 - [ ] Optional `TRACK_TICKET_SECRET` in Vercel (else derived from `SUPABASE_SERVICE_ROLE_KEY`).
 - [ ] Live check (SEC-004): send `curl -X POST https://e-kudos.com/api/feedback -H 'x-real-ip: 1.2.3.<n>' …` with a few different spoofed values and confirm Vercel ignores them (the limit still applies to your real IP).
 
+## 3f. Audit PR 2: Google Business Profile Beta, migrations 017 and 018
+
+- [ ] **Migration 017** (`017_google_sync_lock_location_scope.sql`) **before** deploying PR 2. Read-only check first (file header), then the verify queries.
+- [ ] **Migration 018** (`018_business_stats_single_pass.sql`): faster `business_stats`, same output; no deploy order.
+- [ ] Vercel **Production**: `GOOGLE_BETA_ALLOWLIST` = the pilot owner's e-Kudos login email (same people as the "Test users" on the OAuth consent screen). Unset in production = nobody new can connect. Preview without it = open.
+- [ ] After the deploy: the pilot dashboard still shows the connected card with the Beta pill; publish + delete a test reply (it updates at once).
+
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 
 - [ ] Create a dedicated Google Cloud project with the `contact@e-kudos.com` Google account. Write down the numeric **Project Number** (not the Project ID).
