@@ -18,7 +18,7 @@ import ClampedMessage from "./ClampedMessage";
 import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
 import { isAuthExpiredError } from "@/lib/auth";
 import ErrorLine, { type ErrKey } from "./ErrorLine";
-import { dialNumber, telHref } from "@/lib/phone";
+import { dialNumber, telHref, toE164 } from "@/lib/phone";
 import { makeSlug } from "@/lib/slug";
 import { feedbackView, isSortOrder, isStarFilter, STAR_VALUES, type SortOrder, type StarFilter } from "@/lib/feedback-list";
 
@@ -454,10 +454,13 @@ export default function DashboardClient({ business, initialItems, origin, stats,
                   {!isSilent(i) && <ClampedMessage text={i.message ?? ""} />}
                   <div className="fb-foot">
                     {i.contact && (
-                      // +40… când numărul e clar (clientul poate scrie „+40 722…”, salvat ca „40722…”)
-                      <a className="pill" href={telHref(i.contact)} aria-label={t.callPhone(dialNumber(i.contact))}>
-                        <PhoneIcon /> {dialNumber(i.contact)}
-                      </a>
+                      // +40… / +44… doar când țara e sigură (lib/phone.ts); altfel cifrele exact cum au fost scrise
+                      <span className="phone-wrap">
+                        <a className="pill" href={telHref(i.contact)} aria-label={t.callPhone(dialNumber(i.contact))}>
+                          <PhoneIcon /> {dialNumber(i.contact)}
+                        </a>
+                        {!toE164(i.contact) && <span className="muted phone-hint" title={t.phoneNoCountryTip}>{t.phoneNoCountry}</span>}
+                      </span>
                     )}
                     <div className="fb-actions">
                       {isUnread(i) && (

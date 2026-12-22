@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
 import { signVisit, turnstileEnabled, verifyTurnstile, verifyVisit } from "@/lib/turnstile";
-import { clientIp } from "@/lib/client-ip";
+import { clientIp, ipLimitKey } from "@/lib/client-ip";
 import { windowLimiter } from "@/lib/rate-limit";
 import { cpLength, hasLoneSurrogate, stripLoneSurrogates } from "@/lib/text";
 
@@ -23,10 +23,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type ErrorKey = "invalid" | "captcha" | "not_found" | "too_large" | "rate_limited" | "save";
 const fail = (error: ErrorKey, status: number) => NextResponse.json({ ok: false, error }, { status });
 
-// Limită simplă per IP, în memoria instanței (lib/rate-limit.ts). E doar o primă barieră; verificarea
-// Turnstile și limita per afacere din submit_feedback rămân protecțiile principale.
-// 40 de cereri/minut ajung și pentru o cafenea cu Wi-Fi comun (același IP).
-const ipLimited = windowLimiter(40, 60_000);
+// Limită simplă per IP, în memoria instanței (lib/rate-limit.ts; SEC-004): doar un filtru rapid, per
+// instanță serverless. Sursa durabilă sunt limitele din submit_feedback (baza de date) și Turnstile.
+// 120 de cereri/minut per IP (IPv6: per /64): o vizită face câteva salvări (stele + mesaj), iar
+// operatorii mobili din RO pun mulți clienți în spatele aceluiași IP (CGNAT), ca și un Wi-Fi comun.
+const ipLimited = windowLimiter(120, 60_000);
 
 type Input = { slug: string; rating: number; message: string | null; contact: string | null; id: string | null; visit: unknown; captcha: unknown };
 
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest) {
 async function handle(req: NextRequest) {
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return fail("too_large", 413);
   const ip = clientIp(req.headers);
-  if (ipLimited(ip ?? "unknown")) return fail("rate_limited", 429);
+  if (ipLimited(ip ? ipLimitKey(ip) : "unknown")) return fail("rate_limited", 429);
 
   const raw = await req.text();
   if (Buffer.byteLength(raw) > MAX_BODY_BYTES) return fail("too_large", 413);

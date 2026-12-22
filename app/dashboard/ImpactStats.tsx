@@ -2,10 +2,10 @@
 import { useId, useState, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
 import { ChevronIcon, InfoIcon, StarIcon } from "@/components/icons";
-import { fmtPct, ratio, type RangeKey, type RangeStats, type Stats } from "./stats";
+import { barFill, fmtPct, ratio, visitsUndercounted, type RangeKey, type RangeStats, type Stats } from "./stats";
 
 const tone = (stars: number) => (stars >= 4 ? "good" : stars === 3 ? "mid" : "bad");
-const width = (r: number | null) => ({ width: `${Math.round((r ?? 0) * 100)}%` });
+const width = (r: number | null) => ({ width: `${Math.round(barFill(r) * 100)}%` });
 // Prag pentru „multe nemulțumiri private”: cel puțin 30% din note
 const PRIVATE_SHARE = 0.3;
 
@@ -57,9 +57,10 @@ export default function ImpactStats({ stats, hasGoogleLink }: { stats: Stats; ha
 
             <h3>{t.funnelTitle}</h3>
             <ol className="hbars">
-              <Bar label={t.funnelScans} value={cur.scans} fill={cur.scans ? 1 : 0}
+              <Bar label={<>{t.funnelScans}{visitsUndercounted(cur) && <> <InfoNote label={t.undercountNoteLabel} text={t.undercountNote} /></>}</>}
+                value={cur.scans} fill={cur.scans ? 1 : 0}
                 rate={cur.scans ? "100%" : "–"} />
-              <Bar label={<>{t.funnelRatings} <RatingsNote /></>} value={cur.ratings} fill={ofScans(cur.ratings)}
+              <Bar label={<>{t.funnelRatings} <InfoNote label={t.ratingsNoteLabel} text={t.ratingsNote} /></>} value={cur.ratings} fill={ofScans(cur.ratings)}
                 rate={t.funnelOfScans(fmtPct(ofScans(cur.ratings)))} />
               <Bar label={t.funnelGoogle} value={cur.google} fill={ofScans(cur.google)}
                 rate={t.funnelOfScans(fmtPct(ofScans(cur.google)))}
@@ -107,17 +108,16 @@ function Bar({ label, value, fill, rate, extra, tone }: {
 }
 
 // Notă accesibilă: butonul arată/ascunde explicația (și la hover pe desktop)
-function RatingsNote() {
-  const { t } = useI18n();
+function InfoNote({ label, text }: { label: string; text: string }) {
   const id = useId();
   const [show, setShow] = useState(false);
   return (
     <span className="note-wrap">
-      <button type="button" className="note-btn" aria-label={t.ratingsNoteLabel} aria-expanded={show} aria-controls={id}
+      <button type="button" className="note-btn" aria-label={label} aria-expanded={show} aria-controls={id}
         onClick={() => setShow((s) => !s)} onBlur={() => setShow(false)}>
         <InfoIcon />
       </button>
-      <span id={id} role="note" className={`note-pop${show ? " show" : ""}`}>{t.ratingsNote}</span>
+      <span id={id} role="note" className={`note-pop${show ? " show" : ""}`}>{text}</span>
     </span>
   );
 }

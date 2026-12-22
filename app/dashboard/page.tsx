@@ -3,6 +3,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { requestOrigin } from "@/lib/origin";
 import DashboardClient from "./DashboardClient";
 import LoadError from "./LoadError";
+import OwnerLangSync from "./OwnerLangSync";
 import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
 import { loadGoogleConnection } from "@/lib/google-server";
 import { parseGoogleBanner } from "@/lib/google-status";
@@ -34,8 +35,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // Rezultatul conectării Google (/api/google/callback → ?google=…): doar valori din listă
   const sp = await searchParams;
   const googleBanner = google ? parseGoogleBanner(sp.google, sp.reason) : null;
-  return <DashboardClient business={biz} initialItems={items ?? []} origin={await requestOrigin()} stats={stats} counts={counts}
-    google={google} googleBanner={googleBanner} />;
+  // OwnerLangSync: limba panoului → user_metadata.lang (limba e-mailurilor de alertă), fără UI
+  return (
+    <>
+      <OwnerLangSync />
+      <DashboardClient business={biz} initialItems={items ?? []} origin={await requestOrigin()} stats={stats} counts={counts}
+        google={google} googleBanner={googleBanner} />
+    </>
+  );
 }
 
 // Numerele din file pentru TOATE rândurile, nu doar pentru cele încărcate (3 cereri HEAD count, RLS).

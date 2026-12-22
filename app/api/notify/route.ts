@@ -2,7 +2,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
 import { renderFeedbackAlert, type AlertLang } from "@/lib/email/feedbackAlert";
-import { ALERTS_PER_HOUR, capDecision, dailyCap } from "@/lib/alert-cap";
+import { ALERTS_PER_BUSINESS_DAY, ALERTS_PER_HOUR, capDecision, capFailureReason, globalDailyCap } from "@/lib/alert-cap";
+import { alertLang } from "@/lib/alert-lang";
 
 // Webhook Supabase (Database → Webhooks) pe tabelul `feedback`, la INSERT și UPDATE.
 // Trimite proprietarului un e-mail (Resend) când un client lasă un mesaj la o notă de 1–3★.
@@ -107,29 +108,36 @@ async function handle(req: NextRequest) {
   if (!biz.owner_id || typeof biz.name !== "string") return failed("business_incomplete", { key_kind: keyKind });
 
   // Plafoane (tabelul alert_log, migrarea 009; regulile în lib/alert-cap.ts): o alertă pe rând de
-  // feedback, ALERTS_PER_HOUR pe oră per afacere și ALERTS_DAILY_CAP (implicit 70) în 24 h pentru toate
-  // afacerile, ca să rămână loc în cota Resend pentru emailurile Supabase Auth. Dacă tabelul lipsește
-  // încă (009 nerulată), trimitem ca înainte: alerta e mai importantă decât plafonul.
+  // feedback, ALERTS_PER_HOUR pe oră și ALERTS_PER_BUSINESS_DAY în 24 h per afacere, plus întrerupătorul
+  // global ALERT_GLOBAL_DAILY_CAP (implicit 70, loc în cota Resend pentru emailurile Supabase Auth).
+  // O alertă oprită de un plafon se notează în alert_failures (nu dispare în tăcere). Dacă tabelul
+  // lipsește încă (009 nerulată), trimitem ca înainte: alerta e mai importantă decât plafonul.
   const now = Date.now();
   const hourAgo = new Date(now - 60 * 60 * 1000).toISOString();
   const dayAgo = new Date(now - 24 * 60 * 60 * 1000).toISOString();
   const head = { count: "exact" as const, head: true };
-  const [rowQ, hourQ, dayQ] = await Promise.all([
+  const [rowQ, hourQ, bizDayQ, dayQ] = await Promise.all([
     sb.from("alert_log").select("id", head).eq("feedback_id", rec.id),
     sb.from("alert_log").select("id", head).eq("business_id", rec.business_id).gte("created_at", hourAgo),
+    sb.from("alert_log").select("id", head).eq("business_id", rec.business_id).gte("created_at", dayAgo),
     sb.from("alert_log").select("id", head).gte("created_at", dayAgo),
   ]);
-  const capErr = rowQ.error ?? hourQ.error ?? dayQ.error;
+  const capErr = rowQ.error ?? hourQ.error ?? bizDayQ.error ?? dayQ.error;
   const capReady = !capErr;
   if (!capReady) console.error("notify: alert_log unavailable, sending without cap", capErr?.code);
   if (capReady) {
     const skip = capDecision(
-      { forRow: rowQ.count ?? 0, businessLastHour: hourQ.count ?? 0, allLastDay: dayQ.count ?? 0 },
-      { perHour: ALERTS_PER_HOUR, perDay: dailyCap(process.env.ALERTS_DAILY_CAP) },
+      { forRow: rowQ.count ?? 0, businessLastHour: hourQ.count ?? 0, businessLastDay: bizDayQ.count ?? 0, allLastDay: dayQ.count ?? 0 },
+      { perHour: ALERTS_PER_HOUR, perBusinessDay: ALERTS_PER_BUSINESS_DAY, globalDay: globalDailyCap(process.env) },
     );
-    if (skip === "hourly_cap") console.warn("notify: hourly alert cap reached", { business_id: rec.business_id });
-    if (skip === "daily_cap") console.warn("notify: daily alert cap reached (all businesses)");
-    if (skip) return ignored(skip);
+    if (skip) {
+      const reason = capFailureReason(skip);
+      if (reason) {
+        console.warn("notify: alert cap reached", { reason, business_id: rec.business_id });
+        await recordFailure(sb, rec.business_id, rec.id, undefined, reason);
+      }
+      return ignored(skip);
+    }
   }
 
   const { data: owner, error: ownerErr } = await sb.auth.admin.getUserById(biz.owner_id);
@@ -141,7 +149,8 @@ async function handle(req: NextRequest) {
   const to = owner.user?.email;
   if (!to) return ignored("owner_without_email");
 
-  const lang: AlertLang = biz.default_lang === "en" ? "en" : "ro";
+  // Limba proprietarului (aleasă în panou, salvată în user_metadata.lang), nu limba paginii clientului
+  const lang: AlertLang = alertLang(owner.user?.user_metadata?.lang, biz.default_lang);
   const mail = renderFeedbackAlert({
     lang,
     businessName: biz.name,

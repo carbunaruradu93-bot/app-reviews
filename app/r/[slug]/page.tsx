@@ -8,6 +8,7 @@ import { I18nProvider, LangToggle } from "@/lib/i18n";
 import { isLang, langFromAcceptLanguage, type Lang } from "@/lib/lang";
 import ThemeToggle from "@/components/ThemeToggle";
 import { isGoogleReviewUrl } from "@/lib/google-review-url";
+import { issueTrackTicket } from "@/lib/track-ticket-server";
 import RatingFlow from "./RatingFlow";
 import Unavailable from "./Unavailable";
 
@@ -103,7 +104,9 @@ export default async function Page({ params }: Params) {
       <header className="top">
         <div className="top-end"><ThemeToggle /><LangToggle /></div>
       </header>
-      <RatingFlow slug={slug} name={biz.name} googleUrl={safeGoogleUrl(biz.google_review_url)} logoUrl={biz.logo_url ?? null} />
+      {/* trackTicket: bilet semnat pentru /api/track (SEC-002), legat de slug, valabil 2 h, fără date despre vizitator */}
+      <RatingFlow slug={slug} name={biz.name} googleUrl={safeGoogleUrl(biz.google_review_url)} logoUrl={biz.logo_url ?? null}
+        trackTicket={issueTrackTicket(slug)} />
     </I18nProvider>
   );
 }
