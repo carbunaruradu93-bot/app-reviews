@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseFetch } from "@/lib/supabase/fetch";
 import { ipKey } from "@/lib/client-ip";
 import { windowLimiter } from "@/lib/rate-limit";
 import { SLUG_PATTERN } from "@/lib/slug";
@@ -50,7 +51,7 @@ async function callTrack(input: TrackInput) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
   if (!url || !anon) throw new Error("missing_supabase_env");
-  return createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } }).rpc("track_event", args);
+  return createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: supabaseFetch } }).rpc("track_event", args);
 }
 
 export async function POST(req: NextRequest) {
