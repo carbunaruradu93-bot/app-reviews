@@ -33,6 +33,9 @@ test("capDecision (SEC-001): per row, per business per hour and per day, then th
   // Izolare: o afacere care și-a consumat bugetul zilnic nu le oprește pe celelalte
   // (cât timp întrerupătorul global nu e atins, o altă afacere primește alerta)
   assert.equal(capDecision(c({ businessLastDay: 0, allLastDay: 30 }), L), null);
+  // Primele 5 pe zi ale fiecărei afaceri trec și peste plafonul global, până la limita fermă (70 × 1.3 = 91)
+  assert.equal(capDecision(c({ businessLastDay: 4, allLastDay: 90 }), L), null);
+  assert.equal(capDecision(c({ businessLastDay: 0, allLastDay: 91 }), L), "global_cap");
 });
 
 test("capFailureReason: every cap skip is recorded in alert_failures, a duplicate is not", () => {
