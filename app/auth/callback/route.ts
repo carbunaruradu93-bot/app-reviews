@@ -1,14 +1,15 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth";
 import { parseOtpType, tokenHashOk } from "@/lib/recovery";
 import { authFail, landAfterAuth } from "@/lib/auth-landing";
 
 // Întoarcerea din Google OAuth, din emailul de confirmare și din linkul de resetare a parolei.
-// PKCE (?code=) → exchangeCodeForSession; link cu ?token_hash=&type= → verifyOtp.
+// PKCE (?code=) → exchangeCodeForSession: merge doar în browserul care a pornit fluxul (are verifier-ul).
+// Link cu ?token_hash=&type= → /auth/confirm, NU verifyOtp: un GET care creează sesiunea ar lăsa pe oricine
+// să te mute în contul lui cu un simplu link (login CSRF), iar acolo ai putea conecta profilul tău Google.
 // `next` acceptă doar căi interne (safeNext), ca să nu poată fi folosit pentru redirect extern.
-// Emailurile noi pot trimite la /auth/confirm (cere un clic, ca scannerele de linkuri să nu
-// consume tokenul); acest GET rămâne pentru OAuth și pentru emailurile deja trimise.
+// Emailurile noi trimit direct la /auth/confirm; redirectul de aici ține în viață linkurile deja trimise.
 export async function GET(req: NextRequest) {
   const url = req.nextUrl;
   const code = url.searchParams.get("code");
@@ -30,8 +31,8 @@ export async function GET(req: NextRequest) {
     return fail(expectRecovery ? "link_expired" : "auth_callback");
   }
 
-  const sb = await supabaseServer();
   if (code) {
+    const sb = await supabaseServer();
     const { data, error } = await sb.auth.exchangeCodeForSession(code);
     if (!error) {
       // auth-js întoarce redirectType ("recovery" după resetPasswordForEmail), dar tipul nu-l declară
@@ -43,10 +44,11 @@ export async function GET(req: NextRequest) {
   }
   const type = parseOtpType(rawType);
   if (tokenHashOk(tokenHash) && type) {
-    const { data, error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type });
-    if (!error) return landAfterAuth(url.origin, data.session?.access_token, otpRecovery, next);
-    console.error("auth_callback verifyOtp", error.code, error.message);
-    return fail("link_expired");
+    const to = new URL("/auth/confirm", url.origin);
+    to.search = new URLSearchParams({ token_hash: tokenHash, type, next }).toString();
+    const r = NextResponse.redirect(to, 303);
+    r.headers.set("Cache-Control", "no-store");
+    return r;
   }
   return fail("auth_callback");
 }
