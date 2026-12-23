@@ -1,0 +1,22 @@
+# Calls the public health endpoint. A failed run = the site cannot save ratings or send alerts;
+# GitHub emails the person who last edited this schedule. Cause: Vercel logs, lines starting with "health:".
+name: Production health
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  health:
+    if: github.repository == 'carbunaruradu93-bot/app-reviews'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for i in 1 2 3; do
+            code=$(curl -sS -m 20 -o body.json -w '%{http_code}' https://e-kudos.com/api/health || true)
+            echo "attempt $i: HTTP $code"; cat body.json 2>/dev/null || true; echo
+            [ "$code" = 200 ] && exit 0
+            sleep 40
+          done
+          exit 1

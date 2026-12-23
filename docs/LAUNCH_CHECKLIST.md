@@ -61,6 +61,7 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
   - Name `notify_feedback`; Table `public.feedback`; Events **Insert** and **Update** (not Delete).
   - Type **HTTP Request**; Method **POST**; URL `https://e-kudos.com/api/notify`; Timeout **5000** ms.
   - HTTP Headers: keep `Content-type: application/json`, add `x-webhook-secret` = the `NOTIFY_WEBHOOK_SECRET` value.
+- [ ] Open `https://e-kudos.com/api/health`: it must show `{"ok":true}`. GitHub → Actions → "Production health" checks it every 30 minutes and emails on failure.
 - [x] Test: on `/r/<slug>` (private window) tap 2★, write a message, Send. The owner inbox gets "Feedback nou de 2★ …" within seconds. Check Spam the first time. If nothing arrives: Supabase → Integrations → Webhooks (or `select * from net._http_response order by created desc limit 5;`) for the response code, Vercel → Logs for `notify:` lines, Resend → Emails / Logs.
 
 - [ ] **Migration 010** (owner "Delete" on feedback + `alert_failures`): run `supabase/migrations/010_owner_delete_alert_failures.sql` in the SQL Editor.

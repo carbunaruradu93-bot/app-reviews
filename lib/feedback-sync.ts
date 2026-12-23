@@ -22,6 +22,30 @@ function older(a: Row, b: Row): boolean {
   return a.created_at === b.created_at ? a.id < b.id : a.created_at < b.created_at;
 }
 
+// Necititele mai vechi decât prima pagină (serverul le trimite separat, ca fila „Necitite” să nu fie goală când
+// numărul ei nu e 0). Stau în afara listei principale, care rămâne fără goluri pentru „Încarcă mai vechi”.
+// La un răspuns de server pornit înaintea unei acțiuni locale: ca mai jos, acțiunea locală câștigă.
+export function mergeOlderUnread<T extends Row>(p: { local: readonly T[]; fresh: readonly T[]; counts: Counts | null; removed: ReadonlySet<string> })
+  : { items: T[]; counts: Counts | null } {
+  const localById = new Map(p.local.map((i) => [i.id, i]));
+  let counts = p.counts;
+  const items: T[] = [];
+  for (const row of p.fresh) {
+    if (p.removed.has(row.id)) { counts = counts && countsAfterRemove(counts, row); continue; }
+    const mine = localById.get(row.id);
+    if (mine && isResolved(mine)) { counts = counts && countsAfterResolve(counts, row); items.push(mine); }
+    else items.push(row);
+  }
+  return { items, counts };
+}
+
+// Lista principală + necititele mai vechi care nu sunt deja în ea (după „Încarcă mai vechi” ajung în ambele)
+export function withOlderUnread<T extends Row>(items: readonly T[], olderUnread: readonly T[]): T[] {
+  if (!olderUnread.length) return [...items];
+  const seen = new Set(items.map((i) => i.id));
+  return [...items, ...olderUnread.filter((i) => !seen.has(i.id))];
+}
+
 // Datele noi de la router.refresh() (prima pagină + numerele) peste lista locală:
 //  - rândurile din prima pagină vin de pe server (apar cele noi, dispar cele șterse din alt tab);
 //  - paginile mai vechi, încărcate cu „Încarcă mai vechi”, rămân; dacă prima pagină nu se mai leagă de
