@@ -3,6 +3,12 @@
 // Un clic de confirmare contează doar după CONFIRM_DELAY_MS de la apariția butonului. Fără importuri (testat direct).
 export const CONFIRM_DELAY_MS = 700; // peste intervalul uzual de dublu-clic al sistemelor (500 ms)
 
+// Tasta Enter ținută apăsată repetă clicul la nesfârșit, deci ar trece și de pauză: ignorăm repetările.
+// Pe onKeyDown al containerului cu butoane (evenimentul urcă, iar clicul pornește abia după el).
+export function ignoreKeyRepeat(e: { key: string; repeat: boolean; preventDefault(): void }) {
+  if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+}
+
 export function confirmGuard(now: () => number = Date.now) {
   let openedAt = -Infinity;
   return {

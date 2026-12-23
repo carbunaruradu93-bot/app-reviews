@@ -146,6 +146,9 @@ test("splitTranslation / mapReview (BUG-009): original text shown, Google transl
   assert.deepEqual(splitTranslation("(Translated by Google) only this"), { original: "(Translated by Google) only this", translation: null });
   assert.deepEqual(splitTranslation("(Translated by Google)\n\n(Original)\nOrig"), { original: "(Translated by Google)\n\n(Original)\nOrig", translation: null });
   assert.deepEqual(splitTranslation("(Translated by Google) x"), { original: "(Translated by Google) x", translation: null });
+  // „(Original)” în textul clientului nu e marcajul: acela stă singur pe rând
+  assert.deepEqual(splitTranslation("(Translated by Google) He said (Original) twice, nice\n\n(Original)\nA zis (Original) de două ori"),
+    { original: "A zis (Original) de două ori", translation: "He said (Original) twice, nice" });
   const row = mapReview({ reviewId: "t1", starRating: "FIVE", comment: "(Translated by Google) Very good\n\n(Original)\nFoarte bun 👍" });
   assert.equal(row.comment, "Foarte bun 👍");
   assert.equal(row.comment_translation, "Very good");
@@ -187,4 +190,21 @@ test("a 2xx answer that is not readable JSON: an error when reading, a success w
   assert.deepEqual(await listReviews("at", loc, page2), bad);
   const longToken = fake([[() => true, () => json(200, { reviews: [{ reviewId: "a", starRating: "FIVE" }], nextPageToken: "x".repeat(3000) })]]);
   assert.equal((await listReviews("at", loc, longToken)).data.complete, false);
+});
+
+test("listReviews is complete only when nothing can be missing", async () => {
+  const read = async (...pages) => {
+    let n = 0;
+    const r = await listReviews("at", "accounts/1/locations/2", async () => json(200, pages[Math.min(n++, pages.length - 1)]));
+    return r.ok ? r.data.complete : r.reason;
+  };
+  const a = { reviewId: "a", starRating: "FIVE" }, b = { reviewId: "b", starRating: "ONE" };
+  assert.equal(await read({ reviews: [a, b], totalReviewCount: 2 }), true);
+  assert.equal(await read({ reviews: [a] }), true); // fără total: lista nu e goală și nu mai are pagini
+  assert.equal(await read({ totalReviewCount: 0 }), true);
+  assert.equal(await read({}), false);
+  assert.equal(await read({ reviews: [], totalReviewCount: 3 }), false);
+  assert.equal(await read({ reviews: [a], totalReviewCount: 5 }), false); // mai puține decât totalul
+  assert.equal(await read({ reviews: [a], nextPageToken: "p2" }, {}), false); // ultima pagină goală
+  assert.equal(await read({ error: { code: 500, status: "INTERNAL" } }), "BAD_BODY");
 });

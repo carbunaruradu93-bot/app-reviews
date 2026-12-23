@@ -125,13 +125,63 @@ test("sync: an unreadable or contradictory Google answer keeps the synced review
     assert.equal(db.tables.google_reviews.length, 1);
     assert.equal(db.tables.google_tokens[0].sync_started_at, null, "the slot is free for a retry");
   }
-  // Total > 0 fără nicio recenzie: nu ștergem nimic; `{}` = locație fără recenzii: lista se golește
-  const odd = fakeBackend({ tables: { google_tokens: [token("b1")], google_reviews: [review("b1")] }, google: () => json({ totalReviewCount: 9 }) });
-  assert.equal((await run(sync, SYNC)).body.complete, false);
-  assert.equal(odd.tables.google_reviews.length, 1);
-  const none = fakeBackend({ tables: { google_tokens: [token("b1")], google_reviews: [review("b1")] }, google: () => json({}) });
-  assert.equal((await run(sync, SYNC)).body.complete, true);
-  assert.equal(none.tables.google_reviews.length, 0);
+  const failed = fakeBackend({ tables: { google_tokens: [token("b1")], google_reviews: [review("b1")] }, google: () => json({ error: { code: 500 } }) });
+  assert.equal((await run(sync, SYNC)).status, 502);
+  assert.equal(failed.tables.google_reviews.length, 1);
+});
+
+test("sync: no reviews in the answer empties the list only when Google says the total is 0", async () => {
+  signIn("b1");
+  const before = { review_count: 14, average_rating: 4.5, reviews_synced_at: "2026-12-01T00:00:00.000Z" };
+  const go = async (answer, stored) => {
+    const db = fakeBackend({ tables: { google_tokens: [token("b1", before)], google_reviews: stored }, google: () => json(answer) });
+    const r = await run(sync, SYNC);
+    const { review_count, average_rating, reviews_synced_at } = db.tables.google_tokens[0];
+    return { ok: r.body.ok, complete: r.body.complete, left: db.tables.google_reviews.length, summary: { review_count, average_rating, reviews_synced_at } };
+  };
+  // `{}` sau un total care se contrazice: păstrăm recenziile, totalul, media și data ultimei actualizări
+  for (const answer of [{}, { totalReviewCount: 9 }]) assert.deepEqual(await go(answer, [review("b1")]), { ok: true, complete: false, left: 1, summary: before });
+  const zero = await go({ totalReviewCount: 0 }, [review("b1")]);
+  assert.deepEqual([zero.complete, zero.left, zero.summary.review_count], [true, 0, 0]);
+  // Locație nouă, fără recenzii: `{}` contează ca sincronizare făcută (panoul arată „nicio recenzie”)
+  const fresh = await go({}, []);
+  assert.deepEqual([fresh.ok, fresh.left], [true, 0]);
+  assert.notEqual(fresh.summary.reviews_synced_at, before.reviews_synced_at);
+});
+
+test("a password reset session (ek_recovery) opens none of the /api/google/* routes", async () => {
+  const { GET: locations } = await import("../app/api/google/locations/route.ts");
+  const { PUT, DELETE } = await import("../app/api/google/reviews/reply/route.ts");
+  const { GET: connect } = await import("../app/api/google/connect/route.ts");
+  const { GET: callback } = await import("../app/api/google/callback/route.ts");
+  const { NextRequest } = await import("next/server.js");
+  const { makeMarker } = await import("../lib/recovery.ts");
+  const { STATE_AAD, newOAuthState } = await import("../lib/google-oauth.ts");
+  const SID = "3f1c2b9a-1d2e-4f5a-8b6c-7d8e9f0a1b2c", nowS = Date.now() / 1000;
+  const st = newOAuthState("owner", "b1");
+  const CALLBACK = `/api/google/callback?code=c&state=${st.state}`, goauth = `ek_goauth=${encryptSecret(JSON.stringify(st), tokenKey(), STATE_AAD)}`;
+  const routes = [["sync", sync, SYNC], ["pick", pickLocation, "/api/google/locations"], ["disconnect", disconnect, "/api/google/disconnect"],
+    ["list", locations, "/api/google/locations"], ["reply", PUT, "/api/google/reviews/reply"], ["unreply", DELETE, "/api/google/reviews/reply"],
+    ["connect", connect, "/api/google/connect"], ["callback", callback, CALLBACK]];
+  const db = () => fakeBackend({ tables: { google_tokens: [token("b1")], google_reviews: [review("b1")] }, google: () => json({}) });
+  // în curs · expirată · cookie șters, dar JWT-ul spune „recovery”
+  for (const [what, claims, marker] of [["active", { session_id: SID }, makeMarker(SID, nowS)], ["expired", { session_id: SID }, makeMarker(SID, nowS - 3600)], ["amr", { session_id: SID, amr: [{ method: "recovery" }] }, null]]) {
+    signIn("b1", claims);
+    for (const [name, route, path] of routes) {
+      const b = db();
+      const req = new NextRequest(post(path, { location: LOC2, reviewId: "old", comment: "x" }, { "x-forwarded-host": "localhost:3000", cookie: [marker && `ek_recovery=${marker}`, goauth].filter(Boolean).join("; ") }));
+      const { result: r } = await captureLogs(() => route(req));
+      if (name === "connect" || name === "callback") assert.equal(new URL(r.headers.get("location")).pathname, "/reset-password", `${name} ${what}`);
+      else assert.deepEqual([r.status, (await r.json()).error], [403, "password_reset_pending"], `${name} ${what}`);
+      assert.deepEqual([b.calls.length, b.tables.google_tokens.length, b.tables.google_reviews.length], [0, 1, 1], `${name} ${what}`);
+    }
+  }
+  // Un cookie rămas de la o resetare veche nu blochează o autentificare normală
+  signIn("b1", { session_id: SID, amr: [{ method: "password" }] });
+  db();
+  const old = makeMarker("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", nowS);
+  const { result } = await captureLogs(() => disconnect(new NextRequest(post("/api/google/disconnect", {}, { cookie: `ek_recovery=${old}` }))));
+  assert.equal(result.status, 200);
 });
 
 test("sync racing with disconnect or a location change leaves no reviews behind", async () => {

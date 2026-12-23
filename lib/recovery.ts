@@ -75,6 +75,10 @@ export const parseOtpType = (raw: string | null | undefined): OtpType | null =>
 export const tokenHashOk = (raw: string | null | undefined): raw is string =>
   !!raw && /^[A-Za-z0-9_-]{8,128}$/.test(raw);
 
+// Valoarea cookie-ului din antetul Cookie al unei cereri (rutele /api, fără next/headers)
+export const markerFrom = (cookieHeader: string | null | undefined): string | null =>
+  new RegExp(`(?:^|;\\s*)${RECOVERY_COOKIE}=([^;]*)`).exec(cookieHeader ?? "")?.[1] ?? null;
+
 type ClaimsClient = { auth: { getClaims(): Promise<{ data: { claims: unknown } | null; error: unknown }> } };
 
 // Citește starea pentru cererea curentă: claims verificate de Supabase (JWKS sau getUser)

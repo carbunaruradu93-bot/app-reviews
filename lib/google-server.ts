@@ -5,6 +5,7 @@ import { decryptSecret, encryptSecret, tokenKey } from "@/lib/token-crypto";
 import { appOrigin, expiresAtIso, isOAuthConfigured, readOAuthEnv, sameOriginAs, type OAuthEnv } from "@/lib/google-oauth";
 import { accessTokenFresh, refreshAccessToken, REVIEW_MAX_PAGES, REVIEW_PAGE_SIZE, type GbpError } from "@/lib/gbp-api";
 import { googleBetaAllowed } from "@/lib/google-beta";
+import { markerFrom, readRecovery } from "@/lib/recovery";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -123,6 +124,12 @@ export async function sessionClaims(sb: Awaited<ReturnType<typeof supabaseServer
   }
 }
 
+// Resetare de parolă nefinalizată (lib/recovery.ts): linkul din email nu e o autentificare, deci nu deschide nici
+// /api/google/*, nu doar paginile oprite de middleware.ts. requireOwner() verifică singur; celelalte rute, cu asta.
+export const recoveryPending = async (req: Request, sb: Awaited<ReturnType<typeof supabaseServer>>): Promise<boolean> =>
+  (await readRecovery(sb, markerFrom(req.headers.get("cookie")))).state !== "none";
+export const RESET_PENDING = { ok: false, error: "password_reset_pending" };
+
 // Configurare + aceeași origine (pentru POST) + sesiune + afacerea proprietarului. Eroare = răspuns JSON gata de trimis.
 // Sesiunea și afacerea se citesc în paralel (PERF-001): RLS („owner select”) dă doar afacerile utilizatorului,
 // iar owner_id se compară oricum cu `sub` din JWT.
@@ -131,11 +138,12 @@ export async function requireOwner(req: Request, opts: { sameOrigin: boolean }):
   try { env = readOAuthEnv(); } catch { return { ok: false, res: jsonNoStore({ ok: false, error: "config" }, 503) }; }
   if (opts.sameOrigin && !sameOriginAs(req.headers, appOrigin(env.redirectUri))) return { ok: false, res: jsonNoStore({ ok: false, error: "forbidden" }, 403) };
   const sb = await supabaseServer();
-  const [claims, bizQ] = await Promise.all([
-    sessionClaims(sb),
+  const [{ claims, state }, bizQ] = await Promise.all([
+    readRecovery(sb, markerFrom(req.headers.get("cookie"))),
     sb.from("businesses").select("id, owner_id").order("created_at").limit(1).maybeSingle(),
   ]);
-  if (!claims) return { ok: false, res: jsonNoStore({ ok: false, error: "unauthenticated" }, 401) };
+  if (!claims?.sub) return { ok: false, res: jsonNoStore({ ok: false, error: "unauthenticated" }, 401) };
+  if (state !== "none") return { ok: false, res: jsonNoStore(RESET_PENDING, 403) };
   let businessId: string | null = null;
   if (!bizQ.error && bizQ.data && bizQ.data.owner_id === claims.sub) {
     businessId = bizQ.data.id as string;

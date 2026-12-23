@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { appOrigin, readOAuthEnv, revokeGoogleToken, sameOriginAs } from "@/lib/google-oauth";
-import { dropGoogleData, noStore, ownerBusiness, serverCrypto, tokenAad } from "@/lib/google-server";
+import { dropGoogleData, noStore, ownerBusiness, recoveryPending, RESET_PENDING, serverCrypto, tokenAad } from "@/lib/google-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,8 +23,11 @@ export async function POST(req: NextRequest) {
   if (!sameOriginAs(req.headers, origin)) return json({ ok: false, error: "forbidden" }, 403);
 
   const sb = await supabaseServer();
-  const { data: { user } } = await sb.auth.getUser().catch(() => ({ data: { user: null } }));
+  const [{ data: { user } }, resetting] = await Promise.all([
+    sb.auth.getUser().catch(() => ({ data: { user: null } })), recoveryPending(req, sb),
+  ]);
   if (!user) return json({ ok: false, error: "unauthenticated" }, 401);
+  if (resetting) return json(RESET_PENDING, 403);
 
   const biz = await ownerBusiness(sb, user.id);
   if (biz.error) return json({ ok: false, error: "load_failed" }, 500);

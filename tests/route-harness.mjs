@@ -31,14 +31,14 @@ Object.assign(process.env, {
 });
 
 export const json = (body, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-export const post = (path, body = {}) => new Request(ORIGIN + path, {
-  method: "POST", headers: { "Content-Type": "application/json", Origin: ORIGIN }, body: JSON.stringify(body),
+export const post = (path, body = {}, headers = {}) => new Request(ORIGIN + path, {
+  method: "POST", headers: { "Content-Type": "application/json", Origin: ORIGIN, ...headers }, body: JSON.stringify(body),
 });
 
-// Sesiunea proprietarului afacerii `id`
-export function signIn(id) {
+// Sesiunea proprietarului afacerii `id` (claims = ce mai conține JWT-ul)
+export function signIn(id, claims = {}) {
   const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, maybeSingle: async () => ({ data: { id, owner_id: "owner" }, error: null }) };
-  globalThis.__sb = { from: () => q, auth: { getClaims: async () => ({ data: { claims: { sub: "owner" } }, error: null }), getUser: async () => ({ data: { user: { id: "owner" } } }) } };
+  globalThis.__sb = { from: () => q, auth: { getClaims: async () => ({ data: { claims: { sub: "owner", ...claims } }, error: null }), getUser: async () => ({ data: { user: { id: "owner" } } }) } };
 }
 
 // PostgREST minimal în memorie (filtrele folosite de rutele Google) + răspunsurile Google date de test.
@@ -63,6 +63,7 @@ export function fakeBackend({ tables, google, onQuery }) {
     // Ca PostgREST 12.0–14.1: .or() pe o scriere cu return=representation dă 42703 (G2), deci rutele nu îl folosesc
     if (u.searchParams.has("or")) return json({ code: "42703", message: "column does not exist" }, 400);
     const hit = rows.filter((r) => match(r, u.searchParams));
+    if (method === "HEAD") return new Response(null, { headers: { "content-range": `*/${hit.length}` } });
     if (method === "PATCH") hit.forEach((r) => Object.assign(r, JSON.parse(init.body)));
     if (method === "DELETE") tables[name] = rows.filter((r) => !hit.includes(r));
     if (method === "POST") {
