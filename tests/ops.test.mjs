@@ -16,6 +16,7 @@ async function notify(env, { given = "s3cr3t-hook", resend = () => json({ id: "m
     if (u.includes("resend.com")) { auth.push(new Headers(init.headers).get("authorization")); return resend(); }
     if (u.includes("/auth/v1/admin/users")) return json({ id: "o", email: "owner@example.test", user_metadata: {} });
     if (u.includes("/businesses")) return json([{ id: "b1", owner_id: "00000000-0000-4000-8000-000000000001", name: "Biz" }]);
+    if (u.endsWith("/rpc/reserve_alert")) return json("reserved");
     if (u.includes("/alert_failures")) { failures.push(JSON.parse(init.body)); return json([], 201); }
     if (init.method === "HEAD") return new Response(null, { headers: { "content-range": "*/0" } });
     return json([], 201);
