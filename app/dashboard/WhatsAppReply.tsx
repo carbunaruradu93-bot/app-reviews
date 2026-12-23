@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
 import { dialNumber, whatsAppLink } from "@/lib/phone";
 import { ExternalIcon, ChatIcon } from "@/components/icons";
@@ -23,6 +23,8 @@ export default function WhatsAppReply({ rating, phone, businessName, actions }: 
   const template = t.replyTemplate(rating, businessName);
   const [draft, setDraftState] = useState(template);
   const [edited, setEdited] = useState(false);
+  const refocus = useRef(false);
+  const close = () => { refocus.current = true; setOpen(false); };
 
   // Cât timp textul nu a fost editat, urmează limba aleasă
   useEffect(() => { if (!edited) setDraftState(template); }, [template, edited, lang]);
@@ -35,17 +37,18 @@ export default function WhatsAppReply({ rating, phone, businessName, actions }: 
 
   if (!open) {
     return (
-      <button type="button" className="btn alt btn-sm wa-trigger" onClick={() => setOpen(true)}
-        aria-expanded={false} aria-controls={id}>
+      // La închidere (buton sau Esc) focusul se întoarce aici; la deschidere trece în textarea
+      <button type="button" className="btn alt btn-sm wa-trigger" onClick={() => setOpen(true)} aria-expanded={false}
+        ref={(el) => { if (el && refocus.current) { refocus.current = false; el.focus(); } }}>
         <ChatIcon /> {t.replyWhatsApp}
       </button>
     );
   }
 
   return (
-    <div className="wa-drawer reveal" id={id}>
+    <div className="wa-drawer reveal" id={id} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }}>
       <label htmlFor={`${id}-msg`}>{t.replyLabel}</label>
-      <textarea id={`${id}-msg`} rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} />
+      <textarea id={`${id}-msg`} rows={4} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} />
       <p className="muted hint">{t.replyHint}</p>
       {/* Țara numărului nu e sigură (lib/phone.ts): niciun wa.me/<număr> ghicit, doar alegerea contactului în WhatsApp */}
       {!direct && <p className="muted hint">{t.waNoCountry(dialNumber(phone))}</p>}
@@ -53,7 +56,7 @@ export default function WhatsAppReply({ rating, phone, businessName, actions }: 
         {actions?.({ setDraft, draft })}
         {edited && <button type="button" className="btn-text" onClick={reset}>{t.resetTemplate}</button>}
         <span className="spacer" />
-        <button type="button" className="btn-text" onClick={() => setOpen(false)} aria-expanded={true} aria-controls={id}>
+        <button type="button" className="btn-text" onClick={close} aria-expanded={true} aria-controls={id}>
           {t.closeReply}
         </button>
         <a className={`btn btn-sm${draft.trim() ? "" : " is-disabled"}`} target="_blank" rel="noopener noreferrer"

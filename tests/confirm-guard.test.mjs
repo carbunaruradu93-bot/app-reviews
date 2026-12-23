@@ -29,9 +29,14 @@ test("holding Enter or Space never confirms: repeated key presses are cancelled"
   assert.deepEqual([press("Enter", true), press(" ", true)], [true, true]);
   assert.deepEqual([press("Enter", false), press(" ", false), press("Tab", true), press("ArrowDown", true)], [false, false, false, false]);
   const read = (f) => readFileSync(new URL(`../app/dashboard/${f}`, import.meta.url), "utf8");
-  // Fiecare grup cu un buton de confirmare îl folosește, iar butonul e un element nou (nu moștenește focusul)
-  assert.equal(read("GoogleReviews.tsx").match(/onKeyDown=\{ignoreKeyRepeat\}/g).length, 2);
+  // Fiecare grup cu un buton de confirmare îl folosește (prin useInlineConfirm, înaintea oricărei alte taste),
+  // iar butonul e un element nou (nu moștenește focusul)
+  assert.match(read("../../components/useInlineConfirm.ts"), /const onKeyDown = \([^)]*\) => \{\s*ignoreKeyRepeat\(e\);/);
+  assert.match(read("GoogleReviews.tsx"), /ref=\{pub\.box\} onKeyDown=\{pub\.onKeyDown\}>\s*\{step === "publish" \?/);
+  assert.match(read("GoogleReviews.tsx"), /ref=\{del\.box\} onKeyDown=\{del\.onKeyDown\}>\s*\{step === "delete" \?/);
   assert.match(read("GoogleReviews.tsx"), /key="confirm"[^>]*onClick=\{\(\) => send\("PUT"\)\}/);
   assert.match(read("GoogleReviews.tsx"), /key="confirm"[^>]*onClick=\{\(\) => send\("DELETE"\)\}/);
-  assert.match(read("GoogleConnectCard.tsx"), /onKeyDown=\{ignoreKeyRepeat\}>\s*\{confirm \?/);
+  assert.match(read("GoogleConnectCard.tsx"), /ref=\{box\} onKeyDown=\{onKeyDown\}>\s*\{confirm \?/);
+  assert.match(read("GoogleLinkEditor.tsx"), /ref=\{box\} onKeyDown=\{onKeyDown\}>\s*\{confirmRemove \?/);
+  assert.match(read("FeedbackDelete.tsx"), /ref=\{box\} onKeyDown=\{onKeyDown\}>\s*\{open \?/);
 });

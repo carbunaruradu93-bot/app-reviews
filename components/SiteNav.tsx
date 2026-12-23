@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useI18n, LangToggle } from "@/lib/i18n";
 import ThemeToggle from "./ThemeToggle";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { APP_NAME, CONTACT_EMAIL, COMPANY_LEGAL_NAME } from "@/lib/site-config";
+import { LEGAL_ENTITY, companyLine, isMissing } from "@/lib/legal-entity";
+import { APP_NAME, CONTACT_EMAIL } from "@/lib/site-config";
 import BrandMark from "./BrandMark";
 import SignOutButton from "./SignOutButton";
 
@@ -63,7 +64,7 @@ export default function SiteNav({ home = false }: { home?: boolean }) {
 
 // Anul vine de pe server ca prop: clientul randează aceeași valoare (fără diferențe la hidratare)
 export function SiteFooter({ year }: { year: number }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const signedIn = useSignedIn();
   return (
     <footer className="site-footer">
@@ -74,16 +75,18 @@ export function SiteFooter({ year }: { year: number }) {
             {t.site.footerContact}: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
           </p>
         </div>
-        <nav className="site-footer-links" aria-label={t.site.navLabel}>
+        <nav className="site-footer-links" aria-label={t.site.footerNavLabel}>
           <Link href="/pricing">{t.site.navPricing}</Link>
           <Link href="/privacy">{t.site.footerPrivacy}</Link>
           <Link href="/terms">{t.site.footerTerms}</Link>
+          <Link href="/accessibility">{t.site.footerAccessibility}</Link>
           {/* Autentificat: „Sign in” ar trimite oricum în panou; oferim deconectarea, înapoi pe „/” */}
           {signedIn
             ? <SignOutButton variant="link" redirectTo="/" />
             : <Link className={pending(signedIn).trim() || undefined} href="/login">{t.site.footerSignIn}</Link>}
         </nav>
-        <p className="muted site-copy">{t.site.copyright(year, COMPANY_LEGAL_NAME ?? APP_NAME)}</p>
+        <p className="muted site-copy">{t.site.copyright(year, isMissing(LEGAL_ENTITY.name) ? APP_NAME : LEGAL_ENTITY.name)}</p>
+        <p className="muted site-copy site-company">{companyLine(lang)}</p>
       </div>
     </footer>
   );

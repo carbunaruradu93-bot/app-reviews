@@ -126,6 +126,24 @@ const en = {
     },
   },
   langSaveError: "Couldn't save the language. Please try again.",
+  alertEmails: "Email alerts for 1–3★ messages",
+  alertEmailsOn: "We email you as soon as a customer leaves a message with a 1–3★ rating.",
+  alertEmailsOff: "Alerts are off. New messages appear only in this dashboard.",
+  alertSaveError: "Couldn't save this setting. Please try again.",
+  // /alerts/unsubscribe (linkul din emailul de alertă)
+  alertMute: {
+    title: "Turn off feedback alerts?",
+    text: "You will no longer get an email when a customer leaves a message with a 1–3★ rating. The messages stay in your dashboard. Account emails, such as password reset, are not affected.",
+    button: "Turn off alerts",
+    busy: "Turning off…",
+    keep: "Keep them and open the dashboard",
+    doneTitle: "Alerts are off",
+    doneText: "You can turn them back on any time: in the dashboard, under “Link and QR code”, switch on “Email alerts for 1–3★ messages”.",
+    invalidTitle: "This link doesn't work anymore",
+    invalidText: "It has expired or is incomplete. Nothing was changed. You can turn alerts on or off in the dashboard, under “Link and QR code”.",
+    dashboard: "Open dashboard",
+    error: "We couldn't turn off the alerts. Please try again in a minute.",
+  },
   showMore: "Show more",
   showLess: "Show less",
   glHelp: "In your Google Business Profile, choose “Ask for reviews” and copy the link (it looks like g.page/r/…/review).",
@@ -215,9 +233,9 @@ const en = {
   midText: "Optional: your message goes straight to the owner.",
   yourMessage: "Your message",
   phoneHint: (name: string): string => `Shared only with ${name}, so they can follow up on this feedback.`,
-  // Art. 13 GDPR: cine primește datele (afacerea = operator) și cine le prelucrează în numele ei
+  // Art. 13 GDPR, lângă „Trimite”: cine primește datele (afacerea = operator) și cine le prelucrează în numele ei
   privacyNote: (name: string, app: string): string =>
-    `${name} receives your rating, message and phone number; ${app} processes them on its behalf.`,
+    `Your message and contact details go only to ${name} (the data controller), processed technically through ${app}.`,
   privacyLink: "Privacy policy",
   verifying: "Verifying…",
   retryNow: "Retry",
@@ -341,7 +359,6 @@ const en = {
   logoDrop: "Drag & drop your logo here, or click to choose a file",
   logoReplace: "Drop a new file or click to replace",
   logoHint: "PNG, JPG or WebP · max 2 MB · transparent backgrounds look best",
-  logoPreview: "Preview",
   logoEmpty: "No logo yet. Your initials are shown instead.",
   logoSave: "Save logo",
   logoRemove: "Remove logo",
@@ -490,6 +507,8 @@ const en = {
     footerContact: "Contact",
     footerPrivacy: "Privacy",
     footerTerms: "Terms",
+    footerAccessibility: "Accessibility",
+    footerNavLabel: "Footer",
     footerSignIn: "Sign in",
     copyright: (year: number, company: string) => `© ${year} ${company}. All rights reserved.`,
     backHome: "Back to home",
@@ -564,6 +583,7 @@ const en = {
     dashboard: "Dashboard",
     print: "Print QR card",
     pricing: "Pricing",
+    alertMute: "Feedback alerts",
     notFound: "Page not found",
     error: "Error",
   },
@@ -693,6 +713,23 @@ const ro: Dict = {
     },
   },
   langSaveError: "Nu am putut salva limba. Încearcă din nou.",
+  alertEmails: "Alerte pe email pentru mesajele de 1–3★",
+  alertEmailsOn: "Îți trimitem un email imediat ce un client lasă un mesaj la o notă de 1–3★.",
+  alertEmailsOff: "Alertele sunt oprite. Mesajele noi apar doar în acest panou.",
+  alertSaveError: "Nu am putut salva setarea. Încearcă din nou.",
+  alertMute: {
+    title: "Oprești alertele de feedback?",
+    text: "Nu vei mai primi un email când un client lasă un mesaj la o notă de 1–3★. Mesajele rămân în panou. Emailurile de cont, cum ar fi resetarea parolei, nu sunt afectate.",
+    button: "Oprește alertele",
+    busy: "Se opresc…",
+    keep: "Păstrează-le și deschide panoul",
+    doneTitle: "Alertele sunt oprite",
+    doneText: "Le poți porni din nou oricând: în panou, la „Link și cod QR”, activează „Alerte pe email pentru mesajele de 1–3★”.",
+    invalidTitle: "Linkul nu mai este valabil",
+    invalidText: "A expirat sau este incomplet. Nu s-a schimbat nimic. Poți opri sau porni alertele din panou, la „Link și cod QR”.",
+    dashboard: "Deschide panoul",
+    error: "Nu am putut opri alertele. Încearcă din nou peste un minut.",
+  },
   showMore: "Arată mai mult",
   showLess: "Arată mai puțin",
   glHelp: "În Profilul Companiei pe Google, alege „Cere recenzii” și copiază linkul (arată ca g.page/r/…/review).",
@@ -781,7 +818,7 @@ const ro: Dict = {
   yourMessage: "Mesajul tău",
   phoneHint: (name) => `Îl vede doar ${name}, ca să revină la tine în legătură cu acest feedback.`,
   privacyNote: (name, app) =>
-    `Nota, mesajul și numărul de telefon ajung la ${name}; ${app} le prelucrează în numele său.`,
+    `Mesajul și datele de contact ajung doar la ${name} (operatorul datelor), procesate tehnic prin ${app}.`,
   privacyLink: "Politica de confidențialitate",
   verifying: "Se verifică…",
   retryNow: "Reîncearcă",
@@ -903,7 +940,6 @@ const ro: Dict = {
   logoDrop: "Trage logoul aici sau apasă pentru a alege un fișier",
   logoReplace: "Trage un fișier nou sau apasă pentru a-l înlocui",
   logoHint: "PNG, JPG sau WebP · max. 2 MB · fundalul transparent arată cel mai bine",
-  logoPreview: "Previzualizare",
   logoEmpty: "Niciun logo încă. Se afișează inițialele.",
   logoSave: "Salvează logoul",
   logoRemove: "Elimină logoul",
@@ -1051,6 +1087,8 @@ const ro: Dict = {
     footerContact: "Contact",
     footerPrivacy: "Confidențialitate",
     footerTerms: "Termeni",
+    footerAccessibility: "Accesibilitate",
+    footerNavLabel: "Subsol",
     footerSignIn: "Autentificare",
     copyright: (year, company) => `© ${year} ${company}. Toate drepturile rezervate.`,
     backHome: "Înapoi la pagina principală",
@@ -1123,6 +1161,7 @@ const ro: Dict = {
     dashboard: "Panou",
     print: "Printează cardul QR",
     pricing: "Prețuri",
+    alertMute: "Alerte de feedback",
     notFound: "Pagina nu există",
     error: "Eroare",
   },
@@ -1139,7 +1178,7 @@ const I18nContext = createContext<Ctx>({ lang: DEFAULT_LANG, t: en, setLang: () 
 
 // Rute cu propriul <I18nProvider initialLang> (limba aleasă pe server): acolo providerul din
 // layout nu mai scrie <html lang>, ca să nu-l suprascrie pe al paginii (efectele părintelui rulează după ale copilului).
-const PAGE_LANG_PREFIXES = ["/r/"];
+const PAGE_LANG_PREFIXES = ["/r/", "/alerts/"];
 
 // scope="site": providerul din app/layout.tsx. scope="page": unul pus de o pagină (ex. /r/[slug]),
 // care are propria bară cu EN/RO și deține <html lang>.

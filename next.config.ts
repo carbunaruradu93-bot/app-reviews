@@ -60,6 +60,7 @@ const nextConfig: NextConfig = {
       { source: "/login", headers: noindex },
       { source: "/reset-password", headers: noindex },
       { source: "/auth/:path*", headers: noindex },
+      { source: "/alerts/:path*", headers: noindex },
     ];
   },
 };
