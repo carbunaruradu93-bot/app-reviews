@@ -29,3 +29,8 @@ export function trackOnce(slug: string, kind: FunnelKind, ticket?: string | null
   } catch {}
   trackEvent(slug, kind, ticket);
 }
+
+// Vizită nouă în aceeași filă (alt client pe aceeași tabletă): se numără din nou
+export function forgetTracked(slug: string) {
+  try { for (const kind of ["view", "google_click"]) sessionStorage.removeItem(`funnel:${kind}:${slug}`); } catch {}
+}
