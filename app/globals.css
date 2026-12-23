@@ -98,6 +98,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .top .wordmark{font-size:1rem}
 /* Bara randată de pagina /r/[slug] stă în <main> (care are deja marginile): aceeași poziție ca bara globală */
 main > .top{padding:0;margin:0 auto 16px}
+/* RO („Deconectare”) nu încăpea între 375 și 405 px */
+@media (max-width:411px){.top{padding:14px 12px 0;gap:6px}.top-end{gap:5px}.top .brand-name{font-size:.92rem}.top .lang button{padding:7px 9px}.top .signout-btn{padding:7px 9px;font-size:.84rem}}
 @media (max-width:374px){.top{padding:12px 12px 0;gap:6px}.top-end{gap:5px}.top .brand-name{display:none}.top .lang button{padding:7px 9px}.top .signout-btn{padding:7px 10px;font-size:.84rem}}
 .lang{
   position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:3px;
@@ -785,10 +787,12 @@ html:has(.site){scroll-behavior:smooth;scroll-padding-top:76px}
 .brand-name{white-space:nowrap}
 .brand-dash{color:var(--green);margin:0 .02em}
 .site-links{display:flex;gap:4px;flex:1;min-width:0}
-.site-links a{color:var(--muted);text-decoration:none;font-weight:600;font-size:.92rem;padding:7px 10px;border-radius:8px;transition:color .2s,background-color .2s}
+.site-links a{color:var(--muted);text-decoration:none;font-weight:600;font-size:.92rem;padding:7px 10px;border-radius:8px;white-space:nowrap;transition:color .2s,background-color .2s}
 .site-links a:hover{color:var(--ink);background:var(--green-50)}
 .site-nav-end{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none}
-@media (max-width:760px){.site-links{display:none}}
+/* Tabletă: legăturile rămân pe un rând; sub 800 px nu mai încap în RO (Prețuri e și în subsol) */
+@media (max-width:900px){.site-nav-in{gap:12px}.site-links{gap:0}.site-links a{font-size:.86rem;padding:7px 6px}}
+@media (max-width:799px){.site-links{display:none}}
 @media (max-width:420px){
   .site-wrap{padding:0 16px}.site-nav-in{gap:8px}.site-nav-end{gap:6px}
   .site-nav-end .btn{padding:8px 10px;font-size:.88rem}.site-nav-end .theme-toggle{width:32px;height:32px}

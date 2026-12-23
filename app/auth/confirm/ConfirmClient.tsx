@@ -8,8 +8,8 @@ import type { OtpType } from "@/lib/recovery";
 
 // Un singur buton care trimite formularul (POST /auth/verify); fără JavaScript merge la fel.
 // Link fără token_hash sau cu un tip necunoscut: același ecran ca un link expirat.
-export default function ConfirmClient({ tokenHash, type, next }: {
-  tokenHash: string | null; type: OtpType | null; next: string;
+export default function ConfirmClient({ tokenHash, type, next, signedInAs }: {
+  tokenHash: string | null; type: OtpType | null; next: string; signedInAs: string | null;
 }) {
   const { t } = useI18n();
   const a = t.auth;
@@ -42,6 +42,7 @@ export default function ConfirmClient({ tokenHash, type, next }: {
       <div className="auth-done">
         <h1 ref={headingRef} tabIndex={-1}>{recovery ? a.confirmTitleRecovery : a.confirmTitleEmail}</h1>
         <p className="muted">{a.confirmText}</p>
+        {signedInAs && <p className="notice">{a.confirmSignedIn(signedInAs)}</p>}
         <form method="post" action="/auth/verify" className="auth-form" onSubmit={(e) => {
           if (busy) e.preventDefault(); else setBusy(true);
         }}>
