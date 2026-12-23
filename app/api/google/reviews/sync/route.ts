@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
   if (stillErr) { console.error("google_sync", "recheck", stillErr.code); return fail({ error: "load_failed" }, 500); }
   if (!still) return jsonNoStore({ ok: true, skipped: true, reason: "changed" });
 
-  const { rows, complete, total, average } = r.data;
+  const { rows, complete, total, average, oldest } = r.data;
   if (rows.length) {
     const { error } = await admin.from("google_reviews")
       .upsert(rows.map((x) => ({ ...x, business_id: businessId, location_name: location, synced_at: now })), { onConflict: "business_id,google_review_id" });
@@ -78,6 +78,11 @@ export async function POST(req: NextRequest) {
     // Tot ce n-a venit de la Google la această sincronizare a fost șters acolo (sau e din altă locație)
     const { error } = await admin.from("google_reviews").delete().eq("business_id", businessId).lt("synced_at", now);
     if (error) console.error("google_sync", "prune", error.code);
+  } else if (oldest) {
+    // Peste 200 de recenzii: știm sigur doar despre cele mai noi decât ultima citită
+    const { error } = await admin.from("google_reviews").delete()
+      .eq("business_id", businessId).lt("synced_at", now).gt("update_time", oldest);
+    if (error) console.error("google_sync", "prune_partial", error.code);
   }
   const { error: sErr } = await admin.from("google_tokens").update({
     reviews_synced_at: now, review_count: total, average_rating: average,

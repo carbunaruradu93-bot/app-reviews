@@ -50,8 +50,8 @@ export function fakeBackend({ tables, google, onQuery }) {
     if (["select", "limit", "order", "columns", "on_conflict"].includes(k)) return true;
     if (v === "not.is.null") return row[k] != null;
     if (v === "is.null") return row[k] == null;
-    const [, op, val] = /^(eq|neq|lt)\.(.*)$/s.exec(v);
-    return op === "eq" ? String(row[k]) === val : op === "neq" ? String(row[k]) !== val : row[k] < val;
+    const [, op, val] = /^(eq|neq|lt|gt)\.(.*)$/s.exec(v);
+    return op === "eq" ? String(row[k]) === val : op === "neq" ? String(row[k]) !== val : op === "gt" ? row[k] != null && row[k] > val : row[k] < val;
   });
   globalThis.fetch = async (input, init = {}) => {
     const u = new URL(typeof input === "string" ? input : input.url ?? input);

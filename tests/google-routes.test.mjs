@@ -181,3 +181,21 @@ test("a late answer for the old refresh token does not touch a connection made i
     assert.equal(db.tables.google_reviews.length >= 1, true);
   }
 });
+
+test("more than 200 reviews: one deleted at Google disappears, older ones we did not read stay", async () => {
+  signIn("b1");
+  const day = (n) => new Date(Date.UTC(2026, 0, 1) + n * 86_400_000).toISOString();
+  // 230 la Google (r229 = cea mai nouă), fără r200; citim r229 … r29
+  const all = Array.from({ length: 230 }, (_, i) => 229 - i).filter((n) => n !== 200).map((n) => ({ reviewId: `r${n}`, starRating: "FIVE", updateTime: day(n) }));
+  const page = (list) => (url) => { const off = Number(new URL(url).searchParams.get("pageToken") ?? 0); return json({ reviews: list.slice(off, off + 50), totalReviewCount: list.length, nextPageToken: off + 50 < list.length ? String(off + 50) : undefined }); };
+  const old = (n) => ({ ...review("b1"), google_review_id: `r${n}`, update_time: day(n) });
+  const run1 = async (list) => {
+    const db = fakeBackend({ tables: { google_tokens: [token("b1")], google_reviews: [old(200), old(5)] }, google: page(list) });
+    assert.equal((await run(sync, SYNC)).body.complete, false);
+    return db.tables.google_reviews.map((r) => r.google_review_id);
+  };
+  const ids = await run1(all);
+  assert.deepEqual([ids.includes("r200"), ids.includes("r5"), ids.length], [false, true, 201]);
+  // Ordine neașteptată de la Google: nu ștergem nimic
+  assert.ok((await run1([all[1], all[0], ...all.slice(2)])).includes("r200"));
+});
