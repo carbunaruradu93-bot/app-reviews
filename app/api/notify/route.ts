@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
 import { renderFeedbackAlert, type AlertLang } from "@/lib/email/feedbackAlert";
 import { ALERTS_PER_BUSINESS_DAY, ALERTS_PER_HOUR, capDecision, capFailureReason, globalDailyCap } from "@/lib/alert-cap";
+import { alertFrom, networkDetail, resendKey, webhookSecret } from "@/lib/alert-env";
 import { alertLang } from "@/lib/alert-lang";
 
 // Webhook Supabase (Database → Webhooks) pe tabelul `feedback`, la INSERT și UPDATE.
@@ -41,11 +42,21 @@ type Payload = {
 
 // Comparație în timp constant; hash-ul egalizează lungimile (timingSafeEqual cere lungimi egale)
 function secretOk(given: string | null): boolean {
-  const expected = process.env.NOTIFY_WEBHOOK_SECRET;
+  const expected = webhookSecret(process.env);
   if (!expected || !given) return false;
   const a = createHash("sha256").update(given).digest();
   const b = createHash("sha256").update(expected).digest();
   return timingSafeEqual(a, b);
+}
+
+// Un secret greșit oprește TOATE alertele, deci trebuie să se vadă în log. Cel mult o dată pe minut
+// per instanță: ruta e publică și oricine poate provoca un 401.
+let lastAuthLog = 0;
+function logUnauthorized(given: string | null) {
+  if (Date.now() - lastAuthLog < 60_000) return;
+  lastAuthLog = Date.now();
+  console.error("notify: 401, no alert sent:",
+    !webhookSecret(process.env) ? "NOTIFY_WEBHOOK_SECRET missing" : given ? "x-webhook-secret does not match NOTIFY_WEBHOOK_SECRET" : "x-webhook-secret header missing");
 }
 
 const ignored = (reason: string) => NextResponse.json({ ok: true, skipped: reason });
@@ -65,7 +76,9 @@ export async function POST(req: NextRequest) {
 }
 
 async function handle(req: NextRequest) {
-  if (!secretOk(req.headers.get("x-webhook-secret"))) {
+  const given = req.headers.get("x-webhook-secret");
+  if (!secretOk(given)) {
+    logUnauthorized(given);
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 
@@ -84,9 +97,6 @@ async function handle(req: NextRequest) {
   if (body.type === "UPDATE" && clean(body.old_record?.message) === message) return ignored("message_unchanged");
   if (!rec.business_id || !rec.id) return ignored("missing_ids");
 
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) { console.error("notify: RESEND_API_KEY missing"); return failed("config"); }
-
   // Cheia trebuie să fie `sb_secret_…` sau JWT-ul vechi `service_role`; cea publishable/anon nu trece de RLS
   const keyKind = adminKeyKind();
   if (keyKind !== "sb_secret" && keyKind !== "jwt_service_role") {
@@ -95,6 +105,13 @@ async function handle(req: NextRequest) {
   }
   let sb;
   try { sb = supabaseAdmin(); } catch (e) { console.error("notify: supabase admin env missing", e); return failed("config", { key_kind: keyKind }); }
+
+  const apiKey = resendKey(process.env);
+  if (!apiKey) {
+    console.error("notify: RESEND_API_KEY missing or invalid");
+    await recordFailure(sb, rec.business_id, rec.id, undefined, "config: RESEND_API_KEY missing or invalid");
+    return failed("config", { missing: "RESEND_API_KEY" });
+  }
 
   // select("*"): nu depinde de coloane anume (default_lang vine din migrarea 007; dacă lipsește, RO)
   const { data: biz, error: bizErr } = await sb
@@ -144,6 +161,7 @@ async function handle(req: NextRequest) {
   if (ownerErr) {
     const detail = { status: ownerErr.status, code: ownerErr.code, message: ownerErr.message, key_kind: keyKind };
     console.error("notify: owner lookup failed", detail);
+    await recordFailure(sb, rec.business_id, rec.id, ownerErr.status, `owner_lookup: ${ownerErr.code ?? "error"}`);
     return failed("owner_lookup", detail);
   }
   const to = owner.user?.email;
@@ -163,7 +181,7 @@ async function handle(req: NextRequest) {
   // Aceeași cheie pentru același rând + mesaj: o reîncercare a webhookului nu trimite de două ori
   const idem = `feedback-alert/${rec.id}/${createHash("sha256").update(message).digest("hex").slice(0, 16)}`;
   const payload = JSON.stringify({
-    from: process.env.RESEND_FROM_EMAIL || DEFAULT_FROM,
+    from: alertFrom(process.env, DEFAULT_FROM),
     to: [to],
     subject: mail.subject,
     html: mail.html,
@@ -212,7 +230,7 @@ async function sendWithRetry(apiKey: string, idem: string, payload: string): Pro
       // 4xx (în afară de 429) = cerere greșită / adresă invalidă: o reîncercare nu ajută
       if (res.status !== 429 && res.status < 500) return last;
     } catch (e) {
-      last = { ok: false, detail: e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 200) : "fetch_failed" };
+      last = { ok: false, detail: networkDetail(e) };
     }
   }
   return last;

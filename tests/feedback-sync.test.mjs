@@ -1,7 +1,7 @@
 // Lista de feedback din panou față de datele serverului (lib/feedback-sync.ts). npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countsAfterRemove, countsAfterResolve, mergeServerFeedback } from "../lib/feedback-sync.ts";
+import { countsAfterRemove, countsAfterResolve, mergeOlderUnread, mergeServerFeedback, withOlderUnread } from "../lib/feedback-sync.ts";
 
 const row = (n, over = {}) => ({ id: `id-${n}`, status: "new", message: `m${n}`, created_at: new Date(Date.UTC(2026, 0, n)).toISOString(), ...over });
 const range = (from, to) => { const out = []; for (let n = from; n >= to; n--) out.push(row(n)); return out; }; // cele mai noi întâi
@@ -41,4 +41,12 @@ test("a stale server answer does not undo a local delete or resolve", () => {
   assert.deepEqual(m.items.map((i) => [i.id, i.status]), [["id-3", "resolved"], ["id-1", "new"]]);
   assert.deepEqual(m.counts, { unread: 1, resolved: 1, all: 2 });
   assert.equal(m.hasMore, false);
+});
+
+test("older unread rows: no duplicates once loaded; local actions win over a stale answer", () => {
+  assert.deepEqual(ids(withOlderUnread(range(9, 7), [row(3), row(1)])), [9, 8, 7, 3, 1]);
+  assert.deepEqual(ids(withOlderUnread(range(9, 3), [row(3), row(1)])), [9, 8, 7, 6, 5, 4, 3, 1]);
+  const m = mergeOlderUnread({ local: [row(3, { status: "resolved" }), row(1)], fresh: range(3, 1), counts: C, removed: new Set(["id-2"]) });
+  assert.deepEqual(m.items.map((i) => [i.id, i.status]), [["id-3", "resolved"], ["id-1", "new"]]);
+  assert.deepEqual(m.counts, { unread: 1, resolved: 1, all: 2 });
 });

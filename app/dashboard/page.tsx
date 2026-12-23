@@ -5,6 +5,7 @@ import DashboardClient from "./DashboardClient";
 import LoadError from "./LoadError";
 import OwnerLangSync from "./OwnerLangSync";
 import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
+import { isUnread } from "@/lib/feedback-sync";
 import { loadGoogleConnection, sessionClaims } from "@/lib/google-server";
 import { parseGoogleBanner } from "@/lib/google-status";
 
@@ -32,6 +33,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const [stats, counts, google] = biz
     ? await Promise.all([loadStats(sb, biz.id), loadCounts(sb, biz.id), sessionClaims(sb).then((c) => loadGoogleConnection(biz.id, c?.email ?? null))])
     : [null, null, null];
+  const olderUnread = biz && counts && items ? await loadOlderUnread(sb, biz.id, items, counts.unread) : [];
   // Rezultatul conectării Google (/api/google/callback → ?google=…): doar valori din listă
   const sp = await searchParams;
   const googleBanner = google ? parseGoogleBanner(sp.google, sp.reason) : null;
@@ -39,7 +41,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <>
       <OwnerLangSync />
-      <DashboardClient business={biz} initialItems={items ?? []} origin={await requestOrigin()} stats={stats} counts={counts}
+      <DashboardClient business={biz} initialItems={items ?? []} olderUnread={olderUnread} origin={await requestOrigin()} stats={stats} counts={counts}
         google={google} googleBanner={googleBanner} />
     </>
   );
@@ -61,6 +63,19 @@ async function loadCounts(sb: Sb, id: string): Promise<FeedbackCounts | null> {
     return null;
   }
   return { all: all.count, unread: unread.count, resolved: resolved.count };
+}
+
+// Necititele mai vechi decât rândurile încărcate, doar dacă există (o cerere în plus numai atunci).
+// La eroare: listă goală; panoul spune că mai sunt necitite neîncărcate și oferă „Încarcă feedback mai vechi”.
+async function loadOlderUnread(sb: Sb, id: string, items: { id: string; message: string | null; status: string; created_at: string }[], unread: number) {
+  const last = items[items.length - 1];
+  if (!last || items.length < FEEDBACK_PAGE || unread <= items.filter(isUnread).length) return [];
+  const { data, error } = await sb.from("feedback").select("*").eq("business_id", id)
+    .eq("status", "new").not("message", "is", null).lte("created_at", last.created_at)
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(FEEDBACK_PAGE);
+  if (error) { console.error("dashboard: older unread failed", error.code); return []; }
+  const seen = new Set(items.map((i) => i.id));
+  return (data ?? []).filter((r) => !seen.has(r.id));
 }
 
 // RPC-ul business_stats (migrarea 005): un singur apel, SECURITY DEFINER care verifică proprietarul.

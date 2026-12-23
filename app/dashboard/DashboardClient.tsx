@@ -21,7 +21,7 @@ import { isAuthExpiredError } from "@/lib/auth";
 import ErrorLine, { type ErrKey } from "./ErrorLine";
 import { dialNumber, telHref, toE164 } from "@/lib/phone";
 import { makeSlug } from "@/lib/slug";
-import { countsAfterRemove, countsAfterResolve, isResolved, isSilent, isUnread, mergeServerFeedback } from "@/lib/feedback-sync";
+import { countsAfterRemove, countsAfterResolve, isResolved, isSilent, isUnread, mergeOlderUnread, mergeServerFeedback, withOlderUnread } from "@/lib/feedback-sync";
 import { feedbackView, isSortOrder, isStarFilter, STAR_VALUES, type SortOrder, type StarFilter } from "@/lib/feedback-list";
 
 type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null; default_lang?: Lang | null };
@@ -62,8 +62,8 @@ function useFlash() {
   return [on, flash] as const;
 }
 
-export default function DashboardClient({ business, initialItems, origin, stats, counts: serverCounts, google, googleBanner }: {
-  business: Biz | null; initialItems: Item[]; origin: string; stats: Stats | null; counts: FeedbackCounts | null;
+export default function DashboardClient({ business, initialItems, olderUnread, origin, stats, counts: serverCounts, google, googleBanner }: {
+  business: Biz | null; initialItems: Item[]; olderUnread: Item[]; origin: string; stats: Stats | null; counts: FeedbackCounts | null;
   google: GoogleConn | null; googleBanner: GoogleBanner | null;
 }) {
   const { t } = useI18n();
@@ -79,13 +79,18 @@ export default function DashboardClient({ business, initialItems, origin, stats,
   // Odată ce serverul confirmă deconectarea, datele lui sunt din nou sursa (o reconectare din alt tab se vede la următoarea încărcare)
   useEffect(() => { if (gDisconnected && google?.state !== "connected") setGDisconnected(false); }, [gDisconnected, google]);
   const [items, setItems] = useState(initialItems);
+  // Necititele mai vechi decât lista încărcată (lib/feedback-sync.ts); `pool` = tot ce avem, fără dubluri
+  const [older, setOlder] = useState(olderUnread);
+  const pool = withOlderUnread(items, older);
   // Numerele de pe server (toate rândurile); null = n-au putut fi citite → numărăm lista încărcată
   const [srvCounts, setSrvCounts] = useState(serverCounts);
   const [hasMore, setHasMore] = useState(serverCounts ? serverCounts.all > initialItems.length : initialItems.length >= FEEDBACK_PAGE);
   const [loadingMore, setLoadingMore] = useState(false);
   // Lista la zi pentru acțiunile care se termină mai târziu (nu cea din randarea în care au pornit)
   const itemsRef = useRef(items);
-  useEffect(() => { itemsRef.current = items; }, [items]);
+  const olderRef = useRef(older);
+  useEffect(() => { itemsRef.current = items; olderRef.current = older; }, [items, older]);
+  const findRow = (id: string) => itemsRef.current.find((i) => i.id === id) ?? olderRef.current.find((i) => i.id === id);
   // O singură cerere în curs pe rând (Rezolvat / Șterge): un ref, fiindcă un dublu-clic vine înaintea randării
   const inFlight = useRef(new Set<string>());
   const removed = useRef(new Set<string>());
@@ -95,10 +100,12 @@ export default function DashboardClient({ business, initialItems, origin, stats,
     if (serverItems.current === initialItems) return;
     serverItems.current = initialItems;
     const m = mergeServerFeedback({ local: itemsRef.current, fresh: initialItems, counts: serverCounts, removed: removed.current, pageSize: FEEDBACK_PAGE, hadMore: hasMore });
+    const o = mergeOlderUnread({ local: withOlderUnread(itemsRef.current, olderRef.current), fresh: olderUnread, counts: m.counts, removed: removed.current });
     setItems(m.items);
-    setSrvCounts(m.counts);
+    setOlder(o.items);
+    setSrvCounts(o.counts);
     setHasMore(m.hasMore);
-  }, [initialItems, serverCounts, hasMore]);
+  }, [initialItems, olderUnread, serverCounts, hasMore]);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [err, setErr] = useState<ErrKey | "">("");
@@ -208,9 +215,10 @@ export default function DashboardClient({ business, initialItems, origin, stats,
     const done = () => {
       setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
       if (!fail) {
-        const gone = itemsRef.current.find((i) => i.id === id);
+        const gone = findRow(id);
         removed.current.add(id);
         setItems((l) => l.filter((i) => i.id !== id));
+        setOlder((l) => l.filter((i) => i.id !== id));
         setSrvCounts((c) => c && countsAfterRemove(c, gone));
       }
       inFlight.current.delete(id);
@@ -239,8 +247,10 @@ export default function DashboardClient({ business, initialItems, origin, stats,
     const done = () => {
       setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
       if (!fail) {
-        const was = itemsRef.current.find((i) => i.id === id);
-        setItems((l) => l.map((i) => (i.id === id ? { ...i, status: "resolved" } : i)));
+        const was = findRow(id);
+        const mark = (l: Item[]) => l.map((i) => (i.id === id ? { ...i, status: "resolved" } : i));
+        setItems(mark);
+        setOlder(mark);
         setSrvCounts((c) => c && countsAfterResolve(c, was));
       }
       inFlight.current.delete(id);
@@ -309,7 +319,8 @@ export default function DashboardClient({ business, initialItems, origin, stats,
   };
   const silentCount = Math.max(0, counts.all - counts.unread - counts.resolved);
   const listLimited = counts.all > items.length; // încă nu sunt încărcate toate rândurile
-  const inTab = (k: Tab) => items.filter((i) =>
+  // „Toate” = doar lista fără goluri; Necitite / Rezolvate includ și rândurile mai vechi aduse separat
+  const inTab = (k: Tab) => (k === "all" ? items : pool).filter((i) =>
     k === "all" ? true : k === "resolved" ? isResolved(i) : isUnread(i) || (k === tab && leaving.has(i.id)));
   // Pagina se limitează la fiecare randare: dacă „Rezolvat” / „Șterge” golește ultima pagină,
   // se afișează automat ultima pagină validă (niciodată o pagină goală)
@@ -335,7 +346,9 @@ export default function DashboardClient({ business, initialItems, origin, stats,
     pickTab(tabs[to][0]);
     document.getElementById(`fb-tab-${tabs[to][0]}`)?.focus();
   }
-  const empty = tab === "unread" ? t.emptyUnread : tab === "resolved" ? t.emptyResolved : t.noFeedback;
+  // Fila are rânduri pe server, dar niciunul încărcat: nu spunem „Ești la zi”
+  const notLoaded = tab !== "all" && counts[tab] > 0 && hasMore;
+  const empty = notLoaded ? t.fbNotLoaded(counts[tab]) : tab === "unread" ? t.emptyUnread : tab === "resolved" ? t.emptyResolved : t.noFeedback;
 
   return (
     <div>
