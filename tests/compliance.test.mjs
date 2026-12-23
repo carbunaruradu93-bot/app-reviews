@@ -88,14 +88,24 @@ test("legal pages: same sections in EN and RO, ANSPDCP, B2B, Beta, independence 
   for (const f of sources) assert.doesNotMatch(read(f), /consumers\/odr/, f);
 });
 
-test("company data: placeholders live only in lib/legal-entity.ts and never reach an email", () => {
-  for (const f of sources) if (f !== "lib/legal-entity.ts") assert.doesNotMatch(read(f), /\[COMPLETAȚI: \w/, f);
+test("company data: complete, and the same on the site and in emails", () => {
+  for (const f of sources) assert.doesNotMatch(read(f), /\[COMPLETAȚI/, f);
+  const { name, cui, tradeRegister } = entity.LEGAL_ENTITY;
+  // Cifra de control a CUI-ului: o cifră greșită ar ajunge pe toate paginile
+  const sum = [...cui.slice(0, -1).padStart(9, "0")].reduce((s, d, i) => s + d * [7, 5, 3, 2, 1, 7, 5, 3, 2][i], 0);
+  assert.equal(((sum * 10) % 11) % 10, Number(cui.at(-1)));
+  assert.match(tradeRegister, /^J\d{13}$/);
   for (const lang of ["en", "ro"]) {
     const line = entity.companyLine(lang);
-    assert.ok(line.includes(entity.LEGAL_ENTITY.name) && line.includes(entity.LEGAL_ENTITY.cui));
-    assert.equal(entity.completeCompanyLine(lang), /\[COMPLETAȚI/.test(line) ? null : line);
+    for (const v of [name, cui, tradeRegister]) assert.ok(line.includes(v), v);
+    const mail = alertMail(lang, null);
+    assert.ok(mail.html.includes(line) && mail.text.endsWith(line));
   }
-  assert.doesNotMatch(JSON.stringify(alertMail("ro", null)), /COMPLETAȚI/);
+});
+
+test("prices never claim that VAT is included while the company is not registered for VAT", () => {
+  assert.equal(entity.LEGAL_ENTITY.vat.ro, "neplătitor de TVA");
+  for (const f of ["lib/i18n.tsx", "app/pricing/page.tsx", "app/pricing/Pricing.tsx"]) assert.doesNotMatch(read(f), /VAT included|includes? VAT|TVA inclus|includ TVA/i, f);
 });
 
 // ---------- oprirea alertelor: tokenul ----------

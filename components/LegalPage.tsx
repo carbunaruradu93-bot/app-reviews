@@ -7,7 +7,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { LEGAL, type LegalBlock, type LegalKind, type LegalTable } from "@/lib/legal";
-import { DB_REGION, DELETION_DAYS, GDPR_EMAIL, LEGAL_ENTITY, LEGAL_UPDATED, RETENTION, SECURITY_EMAIL } from "@/lib/legal-entity";
+import { DELETION_DAYS, GDPR_EMAIL, LEGAL_ENTITY, LEGAL_UPDATED, RETENTION, SECURITY_EMAIL } from "@/lib/legal-entity";
 import { useDocTitle } from "@/components/useDocTitle";
 import SiteNav, { SiteFooter } from "@/components/SiteNav";
 import { APP_DOMAIN, APP_NAME, CONTACT_EMAIL } from "@/lib/site-config";
@@ -18,8 +18,8 @@ const fmt = (d: string, locale: string) =>
 const E = LEGAL_ENTITY;
 const TOKENS: Record<string, (lang: Lang) => string> = {
   app: () => APP_NAME, domain: () => APP_DOMAIN, email: () => CONTACT_EMAIL, gdprEmail: () => GDPR_EMAIL, securityEmail: () => SECURITY_EMAIL,
-  company: () => E.name, cui: () => E.cui, reg: () => E.tradeRegister, address: () => E.address, vat: (l) => E.vat[l],
-  dbRegion: (l) => DB_REGION[l], days: () => String(DELETION_DAYS),
+  company: () => E.name, cui: () => E.cui, reg: () => E.tradeRegister, address: (l) => E.address[l], vat: (l) => E.vat[l],
+  days: () => String(DELETION_DAYS),
   ...Object.fromEntries(Object.entries(RETENTION).map(([k, v]) => [`ret.${k}`, (l: Lang) => v[l]])),
 };
 const fill = (s: string, lang: Lang) => s.replace(/\{([a-zA-Z.]+)\}/g, (all, k: string) => TOKENS[k]?.(lang) ?? all);

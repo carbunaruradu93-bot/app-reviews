@@ -44,7 +44,7 @@ export default function Pricing({ year }: { year: number }) {
           <section className="site-card price-card" aria-labelledby="plan-start">
             <h2 id="plan-start">{p.plans.start.name}</h2>
             <p className="muted">{p.plans.start.tagline}</p>
-            <p className="price"><strong>{price(PLANS.start.priceRon)}</strong> <span className="muted">{p.perMonth} · {p.vatIncluded}</span></p>
+            <p className="price"><strong>{price(PLANS.start.priceRon)}</strong> <span className="muted">{p.perMonth} · {p.finalPrice}</span></p>
             <p className="muted price-loc">{p.oneLocation}</p>
             <ul className="price-list">
               {PLANS.start.features.map((f) => item("start", f))}
@@ -60,7 +60,7 @@ export default function Pricing({ year }: { year: number }) {
           <section className="site-card price-card" aria-labelledby="plan-pro">
             <h2 id="plan-pro">{p.plans.pro.name}</h2>
             <p className="muted">{p.plans.pro.tagline}</p>
-            <p className="price"><strong>{price(PLANS.pro.priceRon)}</strong> <span className="muted">{p.perMonth} · {p.vatIncluded}</span></p>
+            <p className="price"><strong>{price(PLANS.pro.priceRon)}</strong> <span className="muted">{p.perMonth} · {p.finalPrice}</span></p>
             <p className="muted price-loc">{p.oneLocation}</p>
             <p className="price-plus">{p.includesStart}</p>
             <ul className="price-list">

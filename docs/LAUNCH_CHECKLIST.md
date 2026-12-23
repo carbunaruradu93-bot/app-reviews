@@ -106,8 +106,9 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 
 ## 3i. EU compliance: company data and migration 021
 
-- [ ] **Before merging to production**: replace every `[COMPLETAȚI: …]` value in `lib/legal-entity.ts` (company name, CUI, Trade Register no., registered office, VAT status, Supabase region, log and backup retention). They are shown on purpose in the footer, `/privacy` and `/terms`.
-- [ ] **Migration 021** (`021_mute_alert_emails.sql`): `businesses.email_alerts` + `mute_alerts`. Read-only check first, then the verify query (both in the file header). No deploy order, but run it before the merge: `/privacy` already says that owners can turn alerts off. After any re-run of 011, run 021 again.
+- [x] Company data in `lib/legal-entity.ts` (footer, `/privacy`, `/terms`, alert emails).
+- [ ] Confirm the Supabase region (Project Settings → General) and how long Vercel and Supabase keep logs and backups on your plans, then replace the general wording in `lib/legal-entity.ts` (`RETENTION`) and the Supabase row in `lib/legal.ts`.
+- [ ] **Migration 021** (`021_mute_alert_emails.sql`): `businesses.email_alerts` + `mute_alerts`. Read-only check first, then the verify query (both in the file header). No deploy order, but run it soon: `/privacy` already says that owners can turn alerts off. After any re-run of 011, run 021 again.
 - [ ] `NOTIFY_WEBHOOK_SECRET` has at least 16 characters (it also signs the turn-off link).
 - [ ] After the deploy: send a test alert, check "Turn off these alerts" at the bottom, turn alerts off, then on again in the dashboard. In Gmail → Show original, the DKIM `h=` list must include `List-Unsubscribe` and `List-Unsubscribe-Post`.
 - [ ] Renew `Expires` in `public/.well-known/security.txt` before 2027-12-23.
@@ -156,7 +157,7 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 
 ## 7. Pre-pilot review & cleanup
 
-- [ ] Before billing: fill in the company data in `lib/legal-entity.ts` (§3i), and check that "VAT included" on `/pricing` matches the VAT status.
+- [ ] If the company becomes registered for VAT: update `vat` in `lib/legal-entity.ts` and the price texts (`t.pricing`, `app/pricing/page.tsx`).
 - [x] Privacy Policy and Terms rewritten (2026-12-18) for the Google Business Profile API / OAuth review: Limited Use disclosure, controller/processor roles, subprocessors, provider logs, retention, GDPR rights, no review gating.
 - [ ] Have a lawyer review `/privacy` and `/terms` before commercial launch (especially the liability cap in Terms §9, the DPA you offer on request, and governing law).
 - [ ] Make sure `contact@e-kudos.com` really receives mail (Cloudflare Email Routing, §2): the Privacy Policy names Cloudflare as forwarding it, and Google reviewers may write to it.
