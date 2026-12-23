@@ -1,27 +1,15 @@
 "use client";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { dictFor, useI18n, type Lang } from "@/lib/i18n";
 import { useDocTitle } from "@/components/useDocTitle";
-import QrCard, { type QrCardProps } from "@/components/QrCard";
+import QrCard from "@/components/QrCard";
+import DemoQr from "@/components/DemoQr";
 import { BackIcon, PrinterIcon } from "@/components/icons";
-import { ACCENTS, ACCENT_IDS, DEFAULT_ACCENT, type AccentId, type Look, type LogoShape } from "@/lib/print-card";
-
-type Paper = "A5" | "A4" | "2A5";
-
-// Formatul ales devine @page. 2×A5 = o foaie A4 așezată orizontal cu două carduri A5 alăturate.
-const PAGE: Record<Paper, string> = { A5: "A5 portrait", A4: "A4 portrait", "2A5": "A4 landscape" };
-
-// Cardul propriu-zis stă în components/QrCard.tsx (același și pe site-ul public). Aici QR-ul vine din qrcode.react:
-// strict negru pe alb, zonă liniștită de 4 module, corecție M: scanare sigură la print.
-type CardProps = Omit<QrCardProps, "qr" | "headingAs">;
-function Card(props: CardProps) {
-  return (
-    <QrCard {...props} headingAs="h1"
-      qr={<QRCodeSVG value={props.url} size={512} level="M" marginSize={4} bgColor="#ffffff" fgColor="#000000" title={props.url} />} />
-  );
-}
+import {
+  ACCENTS, ACCENT_IDS, DEFAULT_ACCENT, LOOKS, PAPERS, PAPER_IDS, type AccentId, type Look, type LogoShape, type Paper,
+} from "@/lib/print-card";
 
 export default function PrintCard({ name, logoUrl, url, bizLang }: { name: string; logoUrl: string | null; url: string; bizLang: Lang | null }) {
   const { t, lang } = useI18n();
@@ -29,9 +17,7 @@ export default function PrintCard({ name, logoUrl, url, bizLang }: { name: strin
   // până când proprietarul alege explicit EN/RO aici.
   const [cardLangChoice, setCardLang] = useState<Lang | null>(bizLang);
   const cardLang = cardLangChoice ?? lang;
-  const tc = dictFor(cardLang);
   useDocTitle(t.docTitle.print);
-  const uid = useId();
   // Valori implicite fixe: server și client randează la fel (fără diferențe la hidratare)
   const [paper, setPaper] = useState<Paper>("A5");
   const [look, setLook] = useState<Look>("classic");
@@ -41,95 +27,120 @@ export default function PrintCard({ name, logoUrl, url, bizLang }: { name: strin
   const [accent, setAccent] = useState<AccentId>(DEFAULT_ACCENT);
   const [logoShape, setLogoShape] = useState<LogoShape>("rounded");
 
-  const papers: [Paper, string][] = [["A5", "A5"], ["A4", "A4"], ["2A5", t.paper2A5]];
-  const looks: [Look, string][] = [["classic", t.lookClassic], ["dark", t.lookDark], ["mono", t.lookMono]];
-  const shapes: [LogoShape, string][] = [["rounded", t.printLogoRounded], ["circle", t.printLogoCircle]];
-  const card = { lang: cardLang, name, logoUrl, url, look, headline, showLink, showBadge, accent, logoShape };
+  const spec = PAPERS[paper];
   const mono = look === "mono";
+  const card = { lang: cardLang, name, logoUrl, url, headline, showLink, showBadge, accent, logoShape };
+  // Strict negru pe alb, zonă liniștită de 4 module, corecție M: scanare sigură la print
+  const qr = <QRCodeSVG value={url} size={512} level="M" marginSize={4} bgColor="#ffffff" fgColor="#000000" title={url} />;
+  const mm = (p: Paper) => `${PAPERS[p].size[0]} × ${PAPERS[p].size[1]} mm`;
 
   return (
     <div className="print-page">
-      <style>{`@page { size: ${PAGE[paper]}; margin: 0; }`}</style>
+      <style>{`@page { size: ${spec.page}; margin: 0; }`}</style>
 
-      <div className="print-toolbar no-print">
-        <div className="pt-row">
-          <Link href="/dashboard" className="btn-text"><BackIcon /> {t.printBack}</Link>
-          <span className="spacer" />
-          <button type="button" className="btn btn-sm" onClick={() => window.print()}>
-            <PrinterIcon /> {t.printBtn}
-          </button>
-        </div>
-        <div className="pt-controls">
-          <div className="pt-field">
-            <span className="pt-label" id={`${uid}-p`}>{t.paperSize}</span>
-            <div className="tabs" role="radiogroup" aria-labelledby={`${uid}-p`}>
-              {papers.map(([k, label]) => (
-                <button key={k} type="button" role="radio" aria-checked={paper === k} className={paper === k ? "on" : ""}
-                  onClick={() => setPaper(k)}>{label}</button>
-              ))}
-            </div>
-          </div>
-          <div className="pt-field">
-            <span className="pt-label" id={`${uid}-l`}>{t.printCardLang}</span>
-            <div className="tabs" role="radiogroup" aria-labelledby={`${uid}-l`}>
-              {(["en", "ro"] as const).map((l) => (
-                <button key={l} type="button" role="radio" aria-checked={cardLang === l} className={cardLang === l ? "on" : ""}
-                  onClick={() => setCardLang(l)}>{l.toUpperCase()}</button>
-              ))}
-            </div>
-          </div>
-          <div className="pt-field">
-            <span className="pt-label" id={`${uid}-s`}>{t.printStyle}</span>
-            <div className="tabs" role="radiogroup" aria-labelledby={`${uid}-s`}>
-              {looks.map(([k, label]) => (
-                <button key={k} type="button" role="radio" aria-checked={look === k} className={look === k ? "on" : ""}
-                  onClick={() => setLook(k)}>{label}</button>
-              ))}
-            </div>
-          </div>
-          {/* Culoarea de accent: doar pentru Clasic / Antet închis; la alb-negru rămâne vizibilă, dar oprită */}
-          <div className="pt-field">
-            <span className="pt-label" id={`${uid}-a`}>{t.printAccent}</span>
-            <div className="pt-swatches" role="group" aria-labelledby={`${uid}-a`} aria-describedby={mono ? `${uid}-am` : undefined}
-              data-off={mono || undefined}>
-              {ACCENT_IDS.map((id) => (
-                <button key={id} type="button" className="pt-swatch" aria-pressed={accent === id} aria-label={t.accentNames[id]}
-                  title={t.accentNames[id]} disabled={mono} onClick={() => setAccent(id)}
-                  style={{ "--sw": ACCENTS[id].accent } as React.CSSProperties} />
-              ))}
-            </div>
-            {mono && <span className="pt-note" id={`${uid}-am`}>{t.printAccentMono}</span>}
-          </div>
-          {logoUrl && (
-            <div className="pt-field">
-              <span className="pt-label" id={`${uid}-o`}>{t.printLogoShape}</span>
-              <div className="tabs" role="radiogroup" aria-labelledby={`${uid}-o`}>
-                {shapes.map(([k, label]) => (
-                  <button key={k} type="button" role="radio" aria-checked={logoShape === k} className={logoShape === k ? "on" : ""}
-                    onClick={() => setLogoShape(k)}>{label}</button>
-                ))}
-              </div>
-              {logoShape === "circle" && <span className="pt-note">{t.printLogoCircleHint}</span>}
-            </div>
-          )}
-          <div className="pt-field">
-            <label className="pt-label" htmlFor={`${uid}-h`}>{t.printHeadlineLabel}</label>
-            <select id={`${uid}-h`} className="pt-select" value={headline} onChange={(e) => setHeadline(Number(e.target.value))}>
-              {tc.printHeadlines.map((h, i) => <option key={i} value={i}>{h}</option>)}
-            </select>
-          </div>
-          <div className="pt-checks">
-            <label><input type="checkbox" checked={showLink} onChange={(e) => setShowLink(e.target.checked)} /> {t.printShowLink}</label>
-            <label><input type="checkbox" checked={showBadge} onChange={(e) => setShowBadge(e.target.checked)} /> {t.printShowBadge}</label>
-          </div>
-        </div>
-        <p className="muted hint">{paper === "2A5" ? t.printTip2A5 : t.printTip}</p>
+      <header className="ps-head no-print">
+        <Link href="/dashboard" className="ps-back"><BackIcon /> {t.printBack}</Link>
+        <h1>{t.printTitle}</h1>
+        <button type="button" className="btn ps-print" onClick={() => window.print()}><PrinterIcon /> {t.printBtn}</button>
+      </header>
+
+      <div className="ps-stage">
+        <article className="print-sheet" data-paper={paper} aria-label={t.printTitle}>
+          {Array.from({ length: spec.copies }, (_, i) => <QrCard key={i} {...card} look={look} landscape={spec.landscape} copy={i > 0} qr={qr} />)}
+        </article>
+        <p className="ps-caption no-print" aria-live="polite">{t.paperNames[paper]}, {mm(paper)}. {t.paperHints[paper]}</p>
       </div>
 
-      <article className="print-sheet" data-paper={paper} aria-label={t.printTitle}>
-        <Card {...card} />
-        {paper === "2A5" && <><span className="cut-guide" aria-hidden="true" /><Card {...card} copy /></>}
-      </article>
+      <div className="ps-panel stock no-print">
+        <Group legend={t.printStyle}>
+          <div className="ps-looks">
+            {LOOKS.map((k) => (
+              <Option key={k} name="look" checked={look === k} onPick={() => setLook(k)}>
+                {/* Miniatura e chiar cardul, cu numele și logoul afacerii; codul din ea e unul de exemplu */}
+                <span className="ps-thumb" aria-hidden="true"><QrCard {...card} look={k} showBadge={false} qr={<DemoQr />} /></span>
+                <span>{t.printLooks[k]}</span>
+              </Option>
+            ))}
+          </div>
+        </Group>
+
+        <Group legend={t.printAccent} note={mono ? t.printAccentMono : t.accentNames[accent]} disabled={mono}>
+          <div className="ps-swatches">
+            {ACCENT_IDS.map((id) => (
+              <Option key={id} name="accent" checked={accent === id} onPick={() => setAccent(id)} label={t.accentNames[id]}>
+                <span className="ps-swatch" style={{ "--sw": ACCENTS[id] } as React.CSSProperties} />
+              </Option>
+            ))}
+          </div>
+        </Group>
+
+        <Group legend={t.paperSize}>
+          <div className="ps-papers">
+            {PAPER_IDS.map((p) => (
+              <Option key={p} name="paper" checked={paper === p} onPick={() => setPaper(p)}>
+                <span className="ps-sheet" data-paper={p} aria-hidden="true">
+                  {Array.from({ length: PAPERS[p].copies }, (_, i) => <i key={i} />)}
+                </span>
+                <span>{t.paperNames[p]}</span>
+              </Option>
+            ))}
+          </div>
+        </Group>
+
+        <Group legend={t.printHeadlineLabel}>
+          <div className="ps-asks">
+            {dictFor(cardLang).printHeadlines.map((h, i) => (
+              <Option key={i} name="headline" checked={headline === i} onPick={() => setHeadline(i)}><span lang={cardLang}>{h}</span></Option>
+            ))}
+          </div>
+        </Group>
+
+        <div className="ps-pair">
+          <Group legend={t.printCardLang}>
+            <div className="ps-seg">
+              {(["en", "ro"] as const).map((l) => (
+                <Option key={l} name="lang" checked={cardLang === l} onPick={() => setCardLang(l)}><span>{l.toUpperCase()}</span></Option>
+              ))}
+            </div>
+          </Group>
+          {logoUrl && (
+            <Group legend={t.printLogoShape}>
+              <div className="ps-seg">
+                {([["rounded", t.printLogoRounded], ["circle", t.printLogoCircle]] as const).map(([k, label]) => (
+                  <Option key={k} name="logo" checked={logoShape === k} onPick={() => setLogoShape(k)}><span>{label}</span></Option>
+                ))}
+              </div>
+            </Group>
+          )}
+        </div>
+
+        <div className="ps-group ps-switches">
+          <label className="switch-row"><input type="checkbox" role="switch" checked={showLink} onChange={(e) => setShowLink(e.target.checked)} /> {t.printShowLink}</label>
+          <label className="switch-row"><input type="checkbox" role="switch" checked={showBadge} onChange={(e) => setShowBadge(e.target.checked)} /> {t.printShowBadge}</label>
+        </div>
+
+        <p className="ps-tip muted">{t.printTip}</p>
+      </div>
     </div>
+  );
+}
+
+function Group({ legend, note, disabled, children }: { legend: string; note?: string; disabled?: boolean; children: ReactNode }) {
+  return (
+    <fieldset className="ps-group" disabled={disabled}>
+      <legend>{legend}{note && <span className="muted">{note}</span>}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+// Buton radio nativ (săgețile, Tab și citirea „2 din 5” vin din browser), ascuns vizual; aspectul e pe etichetă
+function Option({ name, checked, onPick, label, children }: { name: string; checked: boolean; onPick: () => void; label?: string; children: ReactNode }) {
+  const uid = useId();
+  return (
+    <label className="ps-opt" title={label}>
+      <input id={uid} type="radio" name={`print-${name}`} checked={checked} onChange={onPick} aria-label={label} />
+      {children}
+    </label>
   );
 }

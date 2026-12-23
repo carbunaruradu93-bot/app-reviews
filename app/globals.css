@@ -621,155 +621,202 @@ html[data-theme=dark] .biz-logo:not(.qc *) img{background:var(--logo-plate);padd
   .gl-actions .btn{flex:1;min-height:40px}
 }
 
-/* ---------- Card QR printabil ---------- */
-/* Bara de unelte (doar pe ecran). În fluxul normal al paginii, NU sticky/fixed: are 280–530 px
-   înălțime (mai mult pe telefon, unde controalele trec pe mai multe rânduri) și, lipită sus, acoperea
-   jumătatea de sus a previzualizării la derulare. Acum se derulează odată cu pagina, deasupra cardului. */
-.print-toolbar{
-  margin:var(--space-xs) 0 0;padding:var(--space-sm) var(--space-md);border-radius:var(--radius);
-  background:var(--card);box-shadow:var(--edge-stock),var(--cast-stock);
-}
-.pt-row{display:flex;align-items:center;gap:var(--space-sm);flex-wrap:wrap}
-.pt-row .spacer{flex:1}
-.pt-row .btn-text,.pt-row .btn{min-height:40px;display:inline-flex;align-items:center;gap:var(--space-2xs);text-decoration:none}
-.pt-row .btn-text:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent)}
-.pt-controls{display:flex;flex-wrap:wrap;gap:var(--space-sm) var(--space-md);align-items:flex-end;margin-top:var(--space-sm);padding-top:var(--space-sm);border-top:1px solid var(--line)}
-.pt-field{display:flex;flex-direction:column;gap:var(--space-2xs);min-width:0}
-.pt-label{margin:0;font-size:.88rem;font-weight:400;color:var(--muted)}
-.print-toolbar .tabs{flex-wrap:wrap}
-.print-toolbar .tabs button{padding:var(--space-xs) var(--space-sm);min-height:36px}
+/* Listă derulantă (limba paginii, filtrele din feedback) */
 .pt-select{
   font:600 .88rem/1.2 var(--font);color:var(--ink);background:var(--field);border:1px solid var(--field-border);
   border-radius:var(--radius-input);padding:var(--space-xs) var(--space-sm);max-width:100%;min-height:42px;cursor:pointer;
 }
 .pt-select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.pt-checks{display:flex;gap:var(--space-xs) var(--space-md);flex-wrap:wrap;padding-bottom:var(--space-xs)}
-.pt-checks label{display:inline-flex;align-items:center;gap:var(--space-xs);min-height:36px;margin:0;font-size:.88rem;font-weight:600;cursor:pointer}
-.pt-checks input{width:18px;height:18px;min-height:0;margin:0;padding:0;box-shadow:none;accent-color:var(--action);cursor:pointer}
-.print-toolbar .hint{margin:var(--space-sm) 0 0}
-/* Culoarea de accent: 6 buline de 36 px, inel clar pe cea aleasă; oprite (estompate) la alb-negru */
-.pt-swatches{min-height:42px;align-items:center;display:flex;flex-wrap:wrap;gap:var(--space-xs)}
-.pt-swatch{
-  width:36px;height:36px;padding:0;border-radius:50%;cursor:pointer;background:var(--sw);
-  border:3px solid var(--card);box-shadow:0 0 0 1px var(--line);transition:box-shadow .15s;
-}
-.pt-swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
-.pt-swatch:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.pt-swatch:disabled{cursor:not-allowed}
-.pt-swatches[data-off]{opacity:.35;filter:grayscale(1)}
-.pt-note{font-size:.78rem;color:var(--muted);max-width:240px}
-@media (prefers-reduced-motion:reduce){.pt-swatch{transition:none}}
 
-/* Foaia: pe ecran e o previzualizare la scară; la print are dimensiunile fizice exacte.
+/* ---------- Printul cardului QR: studioul (/dashboard/print) ---------- */
+/* Previzualizarea stă la stânga, pe birou, și rămâne în ecran cât derulezi opțiunile din dreapta. Pe telefon:
+   cardul, apoi opțiunile, iar butonul de print stă jos, la îndemână (nu acoperă cardul). */
+main:has(.print-page){max-width:1280px}
+body:has(.print-page) .top{max-width:1280px}
+.print-page{display:grid;grid-template-columns:minmax(0,1fr) 412px;gap:var(--space-lg) var(--space-2xl);align-items:start;padding-top:var(--space-lg)}
+.ps-head{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 var(--space-md)}
+.ps-head h1{font-size:clamp(2.1rem,1.4rem + 2.4vw,3.4rem);line-height:1;letter-spacing:-.018em;margin:0}
+.ps-back{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:var(--space-2xs);min-height:44px;color:var(--muted);text-decoration:none}
+.ps-back:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent)}
+.ps-stage{position:sticky;top:var(--space-lg);display:grid;justify-items:center;gap:var(--space-lg);min-width:0;padding-bottom:var(--space-lg)}
+.ps-caption{margin:0;max-width:52ch;text-align:center;font-size:var(--text-sm);color:var(--muted);text-wrap:balance}
+
+.ps-panel{display:grid;padding:var(--space-2xs) var(--space-lg) var(--space-lg)}
+.ps-group{min-width:0;margin:0;padding:20px 0;border:0;border-top:1px solid var(--line)}
+.ps-group:first-child{border-top:0}
+.ps-group legend{float:left;width:100%;display:flex;justify-content:space-between;gap:var(--space-sm);padding:0;margin-bottom:var(--space-sm);font-weight:600}
+.ps-group legend + *{clear:both}
+.ps-group legend .muted{font-weight:400;font-size:.94rem}
+.ps-tip{margin:0;padding-top:20px;border-top:1px solid var(--line);font-size:var(--text-sm)}
+
+/* O opțiune = buton radio nativ ascuns + etichetă; inelul de focus apare pe etichetă */
+.ps-opt{position:relative;display:grid;margin:0;font-size:.94rem;font-weight:400;cursor:pointer;border-radius:var(--radius-sm)}
+.ps-opt input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;opacity:0;cursor:inherit}
+.ps-opt:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.ps-opt:has(input:checked){font-weight:600}
+.ps-group:disabled .ps-opt{cursor:not-allowed}
+
+/* Stilul: trei carduri adevărate, în miniatură */
+.ps-looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-sm)}
+.ps-looks .ps-opt{gap:var(--space-xs);justify-items:center;text-align:center;line-height:1.25}
+.ps-thumb{display:grid;width:100%;aspect-ratio:148/210;overflow:hidden;border-radius:4px;background:var(--qr-paper);box-shadow:var(--edge-stock),var(--cast-stock);transition:transform var(--dur-short) var(--ease)}
+.ps-opt:hover .ps-thumb{transform:translateY(-2px)}
+.ps-opt:has(input:checked) .ps-thumb{outline:3px solid var(--action);outline-offset:3px}
+
+.ps-swatches{display:grid;grid-template-columns:repeat(7,minmax(0,40px));justify-content:space-between;gap:var(--space-2xs)}
+.ps-swatches .ps-opt{border-radius:50%}
+.ps-swatch{display:block;width:100%;aspect-ratio:1;border-radius:50%;background:var(--sw);border:3px solid var(--card);box-shadow:0 0 0 1px var(--line-strong)}
+.ps-opt:has(input:checked) .ps-swatch{box-shadow:0 0 0 3px var(--action)}
+.ps-group:disabled .ps-swatch{background:var(--line-strong);box-shadow:0 0 0 1px var(--line)}
+
+/* Formatul: foaia desenată la scară, cu tăieturile sau îndoitura ei */
+.ps-papers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-xs)}
+.ps-papers .ps-opt{grid-template-rows:56px auto;justify-items:center;align-items:end;gap:var(--space-xs);padding:var(--space-sm) var(--space-3xs) var(--space-xs);text-align:center;font-size:.86rem;line-height:1.2}
+.ps-papers .ps-opt > span:last-child{align-self:start;min-height:2.4em}
+.ps-papers .ps-opt:hover,.ps-asks .ps-opt:hover{background:var(--soft)}
+.ps-papers .ps-opt:has(input:checked),.ps-asks .ps-opt:has(input:checked){background:var(--well);box-shadow:var(--press-groove)}
+.ps-sheet{display:grid;gap:0;width:38px;height:54px;border:1.5px solid var(--ink);border-radius:2px;background:var(--card)}
+.ps-sheet i{display:block}
+.ps-sheet[data-paper=A5]{width:27px;height:38px}
+.ps-sheet[data-paper="2A5"]{width:54px;height:38px;grid-template-columns:1fr 1fr}
+.ps-sheet[data-paper="2A5"] i + i{border-left:1.5px dashed var(--field-border)}
+.ps-sheet[data-paper="4A6"]{grid-template-columns:1fr 1fr}
+.ps-sheet[data-paper="4A6"] i:nth-child(even){border-left:1.5px dashed var(--field-border)}
+.ps-sheet[data-paper="4A6"] i:nth-child(n+3){border-top:1.5px dashed var(--field-border)}
+.ps-sheet[data-paper=TENT]{height:42px;width:46px;border:0;background:none;grid-template-columns:1fr}
+/* cortul, văzut din lateral: fața și spatele care se sprijină una pe alta */
+.ps-sheet[data-paper=TENT] i{grid-area:1/1;border:1.5px solid var(--ink);border-radius:2px;background:var(--card);transform-origin:50% 0;transform:perspective(120px) rotateX(24deg)}
+.ps-sheet[data-paper=TENT] i:first-child{margin:0 calc(-1 * var(--space-2xs)) 0 var(--space-2xs);opacity:.45}
+
+.ps-asks{display:grid;gap:var(--space-3xs);margin-inline:calc(-1 * var(--space-sm))}
+.ps-asks .ps-opt{min-height:44px;align-items:center;padding:var(--space-xs) var(--space-sm);font:680 1.16rem/1.15 var(--display);letter-spacing:-.012em;color:var(--muted)}
+.ps-asks .ps-opt:has(input:checked){color:var(--ink)}
+.ps-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 var(--space-lg);border-top:1px solid var(--line)}
+.ps-pair .ps-group{border-top:0}
+.ps-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:var(--space-2xs);border-radius:10px;background:var(--well);box-shadow:var(--press-groove)}
+.ps-seg .ps-opt{min-height:36px;place-items:center;border-radius:6px;color:var(--muted);font-weight:600}
+.ps-seg .ps-opt:has(input:checked){background:var(--card);color:var(--ink);box-shadow:var(--edge-stock),var(--cast-stock)}
+.ps-switches{display:grid;gap:var(--space-2xs)}
+.ps-switches .switch-row{min-height:40px;font-weight:400}
+@media (max-width:66rem){
+  .print-page{grid-template-columns:minmax(0,1fr);gap:var(--space-lg);padding-bottom:var(--space-3xl)}
+  .ps-stage{position:static}
+  .print-sheet{--h:min(72dvh,640px)}
+  .ps-panel{width:100%;max-width:560px;justify-self:center}
+}
+@media (max-width:40rem){
+  .ps-head{grid-template-columns:minmax(0,1fr)}
+  .ps-print{position:fixed;left:var(--space-md);right:var(--space-md);bottom:max(var(--space-md),env(safe-area-inset-bottom));z-index:200;box-shadow:0 0 0 6px var(--bg),var(--cast-lift)}
+  .ps-panel{padding-inline:var(--space-md)}
+  .ps-papers{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* Foaia: pe ecran o previzualizare la scară, la print dimensiunile fizice exacte.
    Culorile cardului sunt fixe (hârtie), nu variabile de temă: modul întunecat nu le inversează. */
 .print-sheet{
-  position:relative;display:grid;margin:var(--space-lg) auto 0;width:100%;max-width:440px;aspect-ratio:148/210;
-  background:var(--qr-paper);border-radius:var(--radius-input);box-shadow:var(--edge-stock),var(--cast-lift);overflow:hidden;color-scheme:light;
+  --r:.7048;--h:clamp(420px,calc(100dvh - 330px),720px);position:relative;display:grid;width:min(100%,calc(var(--h) * var(--r)));aspect-ratio:148/210;
+  background:var(--qr-paper);border-radius:4px;overflow:hidden;color-scheme:light;
+  box-shadow:var(--edge-stock),26px 30px 44px -26px oklch(var(--shade) / .55),10px 10px 18px -12px oklch(var(--shade) / .4);
 }
-.print-sheet[data-paper=A4]{aspect-ratio:210/297;max-width:480px}
-.print-sheet[data-paper="2A5"]{aspect-ratio:297/210;max-width:680px;grid-template-columns:1fr 1fr}
-.cut-guide{position:absolute;top:0;bottom:0;left:50%;border-left:1px dashed var(--field-border);pointer-events:none}
+.print-sheet[data-paper=A4],.print-sheet[data-paper="4A6"],.print-sheet[data-paper=TENT]{--r:.7071;aspect-ratio:210/297}
+.print-sheet[data-paper="2A5"]{--r:1.4143;aspect-ratio:297/210;grid-template-columns:repeat(2,minmax(0,1fr))}
+.print-sheet[data-paper="4A6"]{grid-template:repeat(2,minmax(0,1fr)) / repeat(2,minmax(0,1fr))}
+.print-sheet[data-paper=TENT]{grid-template-rows:repeat(2,minmax(0,1fr))}
+.print-sheet[data-paper=TENT] .qc:first-child{transform:rotate(180deg)}
+/* Liniile de tăiat, respectiv de îndoit: se printează, exact pe marginea dintre carduri */
+.print-sheet[data-paper="2A5"]::after,.print-sheet[data-paper="4A6"]::after{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:1px dashed var(--field-border)}
+.print-sheet[data-paper=TENT]::before,.print-sheet[data-paper="4A6"]::before{content:"";position:absolute;z-index:1;left:0;right:0;top:50%;border-top:1px dashed var(--field-border)}
 
-/* Culorile .qc (accent, stele, text) sunt în tokens.css și lib/print-card.ts */
-.qc{
-  position:relative;container-type:size;min-width:0;min-height:0;background:var(--qr-paper);color:var(--pc-ink);
-  font-family:var(--font);-webkit-print-color-adjust:exact;print-color-adjust:exact;
-}
-/* Ramă: inset sigur față de marginea de print (~6 mm pe A5) */
-.qc-frame{
-  position:absolute;inset:4.2cqw;display:flex;flex-direction:column;overflow:hidden;
-  border:max(1px,.22cqw) solid var(--pc-line);border-radius:3.2cqw;background:var(--qr-paper);
-}
-.qc[data-look=mono] .qc-frame{border-width:max(1px,.3cqw)}
-
-/* Antet: logo, separator, nume, titlu */
-.qc-top{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:4.6cqw 7cqw 2.6cqw;gap:1.5cqw}
-.qc[data-look=classic] .qc-top::before{content:"";position:absolute;left:0;right:0;top:0;height:1.5cqw;background:var(--pc-accent)}
-.qc[data-look=mono] .qc-top::before{content:"";position:absolute;left:7cqw;right:7cqw;top:3.2cqw;height:max(1px,.3cqw);background:var(--pc-line)}
-.qc[data-look=dark] .qc-top{background:var(--pc-accent);color:var(--pc-on);padding-bottom:4.4cqw}
-.qc-logo{display:flex;justify-content:center;max-width:100%;line-height:0}
-.qc-logo:empty{display:none}
+/* ---------- Cardul (.qc) ----------
+   Toate mărimile sunt în --u = 1% din latura scurtă a cardului A5 (1,48 mm): același desen la A4, A5, A6 și pe lat.
+   Marginea de 4,2u rămâne albă la orice stil: imprimantele de birou nu tipăresc până în margine.
+   Culorile (.qc --pc-*) sunt în tokens.css, accentul vine din lib/print-card.ts. */
+.qc{--u:1cqw;position:relative;container-type:size;min-width:0;min-height:0;background:var(--qr-paper);color:var(--pc-ink);font-family:var(--font);text-align:left;font-weight:400;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.qc[data-wide]{--u:.7048cqw}
+.qc p{margin:0;max-width:none}
+.qc-in{position:absolute;inset:0;padding:calc(4.2 * var(--u));display:flex;flex-direction:column}
+.qc-head{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:calc(3 * var(--u));padding:calc(4.8 * var(--u)) calc(4.6 * var(--u)) calc(6 * var(--u))}
+.qc-brand{display:flex;align-items:center;justify-content:space-between;gap:calc(4 * var(--u));min-width:0}
+.qc-logo{flex:none;display:flex;line-height:0}
 .qc-logo .biz-logo{height:auto !important;max-width:100% !important}
-.qc-logo .biz-logo img{max-width:64cqw !important;max-height:13cqw !important}
-/* „Cerc”: o placă albă rotundă în spatele logoului; imaginea rămâne întreagă (contain), încadrată în
-   pătratul înscris în cerc, deci un logo lat sau cu text nu e tăiat niciodată */
-/* .qc-top în selector: bate regula plăcii de la „Antet închis” (aceeași specificitate altfel) */
-.qc[data-logo=circle] .qc-top .qc-logo{
-  width:18cqw;height:18cqw;padding:0;border-radius:50%;background:var(--qr-paper);align-items:center;justify-content:center;
-  box-shadow:inset 0 0 0 max(1px,.25cqw) var(--pc-line) !important;
-}
-.qc[data-logo=circle] .qc-logo .biz-logo{display:flex;align-items:center;justify-content:center;height:auto !important}
-/* 13.2 × 12.2 cqw: orice proporție (pătrat … foarte lat) încape în cercul de 18 cqw (13.2² + 12.2² ≤ 18²) */
-.qc[data-logo=circle] .qc-logo .biz-logo img{max-width:13.2cqw !important;max-height:12.2cqw !important}
-.qc[data-look=dark][data-logo=circle] .qc-top .qc-logo{box-shadow:none !important}
-/* Antet închis: fundal alb discret în spatele logoului, ca logourile închise/transparente să rămână vizibile.
-   Fundalul e pe ramă, nu pe imagine (imaginea rămâne naturală, fără decupare). */
-.qc[data-look=dark] .qc-logo{background:var(--qr-paper);padding:1.6cqw 3cqw;border-radius:2.4cqw}
-.qc-name{
-  margin:0;max-width:100%;font-weight:600;letter-spacing:.015em;line-height:1.22;color:var(--pc-text);overflow-wrap:anywhere;text-wrap:balance;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
-}
-.qc-name[data-size=md]{font-size:4.3cqw}
-.qc-name[data-size=sm]{font-size:3.6cqw}
-.qc-name[data-size=xs]{font-size:3.1cqw}
-.qc[data-look=dark] .qc-name{color:var(--pc-on-soft)}
-/* 5 stele, auriu cald (negru la alb-negru); print-color-adjust:exact vine de pe .qc */
-.qc-stars{display:flex;gap:.8cqw;color:var(--pc-star);line-height:0;margin-top:.2cqw}
-.qc-stars svg{width:3.8cqw;height:3.8cqw;fill:currentColor}
-.qc-headline{margin:.2cqw 0 0;max-width:none;font-family:var(--display);font-size:6.2cqw;font-weight:780;line-height:1.1;letter-spacing:-.02em;color:var(--pc-ink);text-wrap:balance}
-.qc-headline[data-size=sm]{font-size:5.6cqw}
-.qc[data-look=dark] .qc-headline{color:var(--pc-on)}
+.qc-logo .biz-logo img{max-width:calc(44 * var(--u)) !important;max-height:calc(12 * var(--u)) !important}
+/* „Cerc”: o placă albă rotundă în spatele logoului; imaginea rămâne întreagă (contain), în pătratul înscris în cerc,
+   deci un logo lat sau cu text nu e tăiat niciodată (11² + 10,2² ≤ 15²) */
+.qc[data-logo=circle] .qc-logo{width:calc(15 * var(--u));height:calc(15 * var(--u));align-items:center;justify-content:center;border-radius:50%;background:var(--qr-paper);border:max(1px,calc(.25 * var(--u))) solid var(--pc-line)}
+.qc[data-logo=circle] .qc-logo .biz-logo img{max-width:calc(11 * var(--u)) !important;max-height:calc(10.2 * var(--u)) !important}
+.qc-name{min-width:0;font-weight:600;line-height:1.2;color:var(--pc-text);overflow-wrap:anywhere;text-wrap:balance;text-align:right;font-size:calc(3.8 * var(--u));display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.qc-name[data-size=sm]{font-size:calc(3.4 * var(--u))}
+.qc-name[data-size=xs]{font-size:calc(3 * var(--u))}
+/* Fără logo, numele e marca: mare, la stânga */
+.qc[data-logo=none] .qc-name{text-align:left;font:680 calc(6.4 * var(--u))/1.05 var(--display);letter-spacing:-.02em;color:var(--pc-ink)}
+.qc[data-logo=none] .qc-name[data-size=sm]{font-size:calc(5.2 * var(--u))}
+.qc[data-logo=none] .qc-name[data-size=xs]{font-size:calc(4.2 * var(--u))}
+.qc-ask{display:grid;gap:calc(4 * var(--u));min-width:0}
+.qc-headline{font:680 calc(15.4 * var(--u))/.93 var(--display);letter-spacing:-.025em;color:var(--pc-ink);text-wrap:balance}
+.qc-headline[data-size=sm]{font-size:calc(11.2 * var(--u))}
+.qc-stars{display:flex;gap:calc(1.6 * var(--u));margin-left:calc(-.6 * var(--u));color:var(--pc-accent);line-height:0}
+.qc-stars svg{width:calc(8.4 * var(--u));height:calc(8.4 * var(--u));fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 
-/* Corp: subtitlu, QR, pași, link, subsol */
-.qc-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:.8cqw;text-align:center;padding:2.6cqw 7cqw 3.2cqw}
-.qc-body > :not(.qc-qrslot){flex:none}
-.qc-sub{margin:0;font-size:3.8cqw;font-weight:400;line-height:1.3;color:var(--pc-text);text-wrap:balance}
-/* Fără ramă gri în jurul QR-ului: doar colțurile de vizor. Codul are în SVG zona liniștită albă de
-   4 module (marginSize=4); colțurile stau în padding, în afara ei. QR cu ~20% mai mare decât înainte
-   (48cqw în loc de 40cqw), aceeași proporție pe A5, A4 și 2× A5 (cardurile au același raport laturi). */
-.qc-qrslot{flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 0 2.8cqw}
-.qc-qrbox{
-  position:relative;box-sizing:border-box;height:100%;aspect-ratio:1/1;padding:2.8cqw;line-height:0;background:var(--qr-paper);
-  min-height:calc(37cqw + 5.6cqw);max-height:calc(48cqw + 5.6cqw);
-}
-.qc-qrbox > svg:not(.qc-corner){display:block;width:100%;height:100%}
-.qc-corner{position:absolute;width:5cqw;height:5cqw;color:var(--pc-accent)}
-.qc-corner.tl{top:0;left:0}
-.qc-corner.tr{top:0;right:0;transform:scaleX(-1)}
-.qc-corner.bl{bottom:0;left:0;transform:scaleY(-1)}
-.qc-corner.br{bottom:0;right:0;transform:scale(-1)}
-.qc-pill{
-  position:absolute;left:50%;bottom:0;transform:translate(-50%,50%);display:inline-flex;align-items:center;gap:1.2cqw;white-space:nowrap;
-  padding:1.1cqw 2.8cqw;border-radius:999px;background:var(--pc-accent);color:var(--pc-on);
-  font-size:2.9cqw;font-weight:600;line-height:1.2;letter-spacing:.01em;
-}
-.qc[data-look=mono] .qc-pill{background:var(--qr-paper);color:var(--qr-ink);border:max(1px,.25cqw) solid var(--qr-ink)}
-.qc-pill svg{width:3.4cqw;height:3.4cqw}
-.qc-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2cqw;width:100%}
-.qc-steps li{display:flex;flex-direction:column;align-items:center;gap:.8cqw;min-width:0;font-size:3cqw;font-weight:600;color:var(--pc-ink)}
-.qc-steps li span{overflow-wrap:anywhere}
-.qc-steps svg{width:4cqw;height:4cqw;color:var(--pc-accent);padding:.9cqw;box-sizing:content-box;border-radius:50%;background:var(--pc-accent-soft)}
-.qc[data-look=dark] .qc-steps svg{background:var(--pc-accent-soft)}
-.qc[data-look=mono] .qc-steps svg{border:max(1px,.22cqw) solid var(--qr-ink);padding:.9cqw}
-.qc-url{
-  margin:0;max-width:100%;padding:.6cqw 2.6cqw;border:max(1px,.2cqw) solid var(--pc-line);border-radius:999px;
-  font-size:2.9cqw;font-weight:600;letter-spacing:.01em;color:var(--pc-text);overflow-wrap:anywhere;line-height:1.3;
-}
-.qc-foot{margin:0;font-size:3.2cqw;font-weight:400;color:var(--pc-text);line-height:1.3}
-.qc-badge{margin:-1cqw 0 0;font-size:2.5cqw;font-weight:400;color:var(--pc-badge)}
+.qc-panel{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:calc(3.4 * var(--u)) calc(4.6 * var(--u));padding:calc(4.6 * var(--u));border-radius:calc(3.6 * var(--u));background:var(--pc-accent);color:var(--pc-on)}
+.qc-qr{width:calc(48 * var(--u));aspect-ratio:1;line-height:0;border-radius:calc(2 * var(--u));overflow:hidden;background:var(--qr-paper)}
+.qc-qr > svg{display:block;width:100%;height:100%}
+.qc-how{display:flex;flex-direction:column;justify-content:space-between;gap:calc(2 * var(--u));min-width:0}
+.qc-scan{font:680 calc(6.1 * var(--u))/1 var(--display);letter-spacing:-.02em;text-wrap:balance}
+.qc-foot{font-size:calc(3.5 * var(--u));line-height:1.3;text-wrap:pretty}
+.qc-end{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 calc(4 * var(--u));font-size:calc(2.9 * var(--u));line-height:1.35}
+.qc-url{font-weight:600;overflow-wrap:anywhere}
+
+/* Culoare plină: tot cardul pe accent; logoul primește o placă albă (pe placă, nu pe imagine) */
+.qc[data-look=dark] .qc-in::before{content:"";position:absolute;inset:calc(4.2 * var(--u));border-radius:calc(3.6 * var(--u));background:var(--pc-accent)}
+.qc[data-look=dark] :is(.qc-head,.qc-panel){position:relative}
+.qc[data-look=dark] .qc-panel{background:none}
+.qc[data-look=dark] :is(.qc-headline,.qc-name,.qc-stars){color:var(--pc-on)}
+.qc[data-look=dark][data-logo=rounded] .qc-logo{padding:calc(1.8 * var(--u)) calc(2.8 * var(--u));border-radius:calc(2 * var(--u));background:var(--qr-paper)}
+.qc[data-look=dark][data-logo=rounded] .qc-logo .biz-logo img{max-height:calc(9 * var(--u)) !important}
+
+/* Alb-negru: codul conduce, totul pe mijloc, doar linii; consumă cel mai puțin toner */
+.qc[data-look=mono] .qc-in{align-items:center}
+.qc[data-look=mono] .qc-in::before{content:"";position:absolute;inset:calc(4.2 * var(--u));border:max(1px,calc(.55 * var(--u))) solid var(--pc-line);border-radius:calc(3.6 * var(--u))}
+.qc[data-look=mono] .qc-head{flex:none;width:100%;gap:calc(3.6 * var(--u));padding:calc(5 * var(--u)) calc(6 * var(--u)) 0}
+.qc[data-look=mono] .qc-brand{flex-direction:column;justify-content:center;gap:calc(1.6 * var(--u))}
+.qc[data-look=mono] .qc-name,.qc[data-look=mono] .qc-headline{text-align:center}
+.qc[data-look=mono] .qc-ask{justify-items:center;gap:calc(1.8 * var(--u))}
+.qc[data-look=mono] .qc-headline{font-size:calc(9 * var(--u));line-height:.96}
+.qc[data-look=mono] .qc-headline[data-size=sm]{font-size:calc(8.2 * var(--u))}
+.qc[data-look=mono] .qc-stars{margin:0}
+.qc[data-look=mono] .qc-stars svg{width:calc(5.6 * var(--u));height:calc(5.6 * var(--u))}
+.qc[data-look=mono] .qc-panel{flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:calc(1.2 * var(--u));padding:0 calc(6 * var(--u)) calc(5 * var(--u));background:none;color:var(--pc-ink);text-align:center}
+.qc[data-look=mono] .qc-qr{flex:1 1 0;width:auto;min-height:0;max-height:calc(66 * var(--u));border-radius:0}
+.qc[data-look=mono] .qc-how{flex:none;gap:calc(1 * var(--u))}
+.qc[data-look=mono] .qc-scan{font-size:calc(5.4 * var(--u))}
+.qc[data-look=mono] .qc-end{flex:none;flex-direction:column;align-items:center}
+
+/* Pe lat (cortul de masă): întrebarea la stânga, codul la dreapta */
+.qc[data-wide] .qc-in{flex-direction:row}
+.qc[data-wide] .qc-head{padding:calc(4 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)) calc(4.5 * var(--u))}
+/* Numele lung trece sub logo, ca să încapă întreg */
+.qc[data-wide]:not([data-look=mono],[data-logo=none]) .qc-brand:has(.qc-name:not([data-size=md])){flex-direction:column;align-items:flex-start;gap:calc(2 * var(--u))}
+.qc[data-wide]:not([data-look=mono]) .qc-name:not([data-size=md]){text-align:left}
+.qc[data-wide] .qc-headline{font-size:calc(13 * var(--u))}
+.qc[data-wide] .qc-headline[data-size=sm]{font-size:calc(10.6 * var(--u))}
+.qc[data-wide] .qc-panel{width:calc(58 * var(--u));grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:calc(2.6 * var(--u))}
+.qc[data-wide] .qc-qr{width:100%}
+.qc[data-wide] .qc-how{justify-content:flex-start;gap:calc(1 * var(--u))}
+.qc[data-wide] .qc-scan{font-size:calc(4.7 * var(--u));white-space:nowrap}
+.qc[data-wide] :is(.qc-foot,.qc-end){line-height:1.25}
+.qc[data-wide][data-look=mono] .qc-head{flex:1 1 0;width:auto;justify-content:center;padding:calc(6 * var(--u))}
+.qc[data-wide][data-look=mono] .qc-panel{flex:none;width:calc(60 * var(--u));height:100%;padding:calc(5 * var(--u)) calc(6 * var(--u)) calc(5 * var(--u)) 0}
+.qc[data-wide][data-look=mono] .qc-headline{font-size:calc(11 * var(--u))}
 
 @media print{
   .no-print,.top{display:none !important}
   html,body{background:var(--qr-paper) !important;min-height:0 !important}
-  main{max-width:none;margin:0;padding:0}
+  main,main:has(.print-page){max-width:none;margin:0;padding:0}
+  .print-page,.ps-stage{display:block;position:static;padding:0}
   /* Dimensiuni fizice exacte; -0.5 mm evită o a doua pagină din rotunjiri */
-  .print-sheet{margin:0;max-width:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;break-inside:avoid;
-    width:148mm;height:calc(210mm - .5mm)}
-  /* [data-paper] bate max-width-ul previzualizării de pe ecran (aceeași specificitate) */
-  .print-sheet[data-paper]{max-width:none}
-  .print-sheet[data-paper=A4]{width:210mm;height:calc(297mm - .5mm)}
+  .print-sheet[data-paper]{margin:0;width:148mm;height:calc(210mm - .5mm);max-width:none;aspect-ratio:auto;border-radius:0;box-shadow:none;break-inside:avoid}
+  .print-sheet[data-paper=A4],.print-sheet[data-paper="4A6"],.print-sheet[data-paper=TENT]{width:210mm;height:calc(297mm - .5mm)}
   .print-sheet[data-paper="2A5"]{width:297mm;height:calc(210mm - .5mm)}
-  .qc,.qc *{box-shadow:none !important}
 }
 
 /* Texte lungi fără spații (mesaje, linkuri) se rup pe rânduri, nu ies din card */

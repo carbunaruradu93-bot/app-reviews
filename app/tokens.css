@@ -131,9 +131,8 @@ html[data-theme=dark],.on-board{
 }
 html[data-theme=dark]{--board:oklch(23.5% .014 38);--phone:oklch(31% .014 40);--glyph-star:oklch(58% .2 34)}
 @media (prefers-color-scheme:dark){html:not([data-theme=light]){--board:oklch(23.5% .014 38);--phone:oklch(31% .014 40);--glyph-star:oklch(58% .2 34)}}
-/* Cardul QR tipărit e mereu hârtie albă, în orice temă. Accentul vine din lib/print-card.ts (inline pe .qc); valorile de aici = Smarald */
-.qc{--pc-accent:#1f6f5c;--pc-accent-soft:#e7f2ee;--pc-star:#c58a17;--pc-ink:#1d1614;--pc-text:#3a322e;--pc-line:#d8d0ca;--pc-badge:#5c534f;--pc-on:#fff;--pc-on-soft:rgba(255,255,255,.88);}
-.qc[data-look=dark]{--pc-accent:#173a34;--pc-star:#e8b54a}
-.qc[data-look=mono]{--pc-accent:#111;--pc-accent-soft:#fff;--pc-star:#111;--pc-ink:#000;--pc-text:#1a1a1a;--pc-line:#111;--pc-badge:#333}
+/* Cardul QR tipărit e mereu hârtie albă, în orice temă. Accentul vine din lib/print-card.ts (inline pe .qc); valoarea de aici = Coral */
+.qc{--pc-accent:#cf3d1c;--pc-ink:#1d1614;--pc-text:#3a322e;--pc-line:#d8d0ca;--pc-on:#fff;}
+.qc[data-look=mono]{--pc-accent:#000;--pc-ink:#000;--pc-text:#1a1a1a;--pc-line:#000}
 @media (max-width:60rem){:root{--gutter:24px;--section-gap-s:80px;--section-gap:96px;--section-gap-l:120px}}
 @media (max-width:40rem){:root{--gutter:16px;--section-gap-s:56px;--section-gap:72px;--section-gap-l:88px;--gap-columns:16px}}

@@ -37,7 +37,7 @@ export default function Landing({ year }: { year: number }) {
         <figure className="desk" aria-label={s.previewLabel}>
           <div className="desk-card on-paper" aria-hidden="true">
             <QrCard lang={lang} name={s.previewBiz} logoUrl={null} url={APP_DOMAIN} look="dark" headline={0} showLink showBadge={false}
-              accent="espresso" logoShape="rounded" headingAs="p" qr={<DemoQr />} />
+              accent="espresso" logoShape="rounded" qr={<DemoQr />} />
           </div>
           <RatingDemo />
           <figcaption>{s.demoHint}</figcaption>

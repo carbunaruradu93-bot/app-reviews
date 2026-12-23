@@ -42,7 +42,7 @@ export default function AuthShell({ children, onBrandClick, legalNote = true }: 
       <div className="auth-desk board on-board" aria-hidden="true">
         <div className="desk-card on-paper">
           <QrCard lang={lang} name={t.site.previewBiz} logoUrl={null} url={APP_DOMAIN} look="classic" headline={0} showLink showBadge={false}
-            accent="espresso" logoShape="rounded" headingAs="p" qr={<DemoQr />} />
+            accent="espresso" logoShape="rounded" qr={<DemoQr />} />
         </div>
         <p className="auth-line">{t.site.heroTitle}</p>
       </div>

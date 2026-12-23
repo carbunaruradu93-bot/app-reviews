@@ -1,45 +1,45 @@
-// Cardul QR de printat (app/dashboard/print): stiluri, culori de accent și forma logoului.
+// Cardul QR de printat (app/dashboard/print, components/QrCard.tsx): stiluri, culori de accent, formate de hârtie.
 // Doar în browser, fără salvare (ca restul opțiunilor de print). Fără importuri (testat direct).
 //
-// Culorile de accent sunt toate închise, sigure la print: textul alb pe ele trece de 4.5:1 (WCAG AA),
-// iar iconurile pașilor (accent pe fundalul „soft”) trec de 3:1. Codul QR NU folosește niciodată
-// accentul: rămâne mereu negru pe alb.
+// Culorile de accent sunt toate sigure la print: textul alb pe ele trece de 4.5:1 (WCAG AA), pentru că la „Hârtie”
+// și „Culoare plină” instrucțiunile stau alb pe accent. Codul QR NU folosește niciodată accentul: negru pe alb.
 
+// classic = „Hârtie” (întrebarea pe alb, codul pe un bloc de culoare); dark = „Culoare plină”; mono = alb-negru, fără suprafețe pline
 export type Look = "classic" | "dark" | "mono";
+export const LOOKS: readonly Look[] = ["classic", "dark", "mono"];
 export type LogoShape = "rounded" | "circle";
-export type AccentId = "emerald" | "charcoal" | "forest" | "navy" | "burgundy" | "espresso";
+export type AccentId = "coral" | "charcoal" | "emerald" | "forest" | "navy" | "burgundy" | "espresso";
 
-export type Accent = {
-  accent: string; // bara de sus (Clasic), colțuri, insigna „Scanează”, iconuri
-  dark: string;   // fundalul antetului la „Antet închis” (mai închis, sub text alb)
-  soft: string;   // cercul deschis din spatele iconurilor pașilor
-};
-
-export const ACCENTS: Record<AccentId, Accent> = {
-  emerald:  { accent: "#1f6f5c", dark: "#173a34", soft: "#e7f2ee" }, // implicită pe cardul printat (nu urmează culorile aplicației)
-  charcoal: { accent: "#2b2f33", dark: "#1b1e21", soft: "#eceef0" },
-  forest:   { accent: "#245c34", dark: "#183f24", soft: "#e6efe8" },
-  navy:     { accent: "#1f3a6b", dark: "#15274a", soft: "#e7ebf4" },
-  burgundy: { accent: "#7a2335", dark: "#561826", soft: "#f5e9eb" },
-  espresso: { accent: "#5a3a2a", dark: "#3b261c", soft: "#f2ece8" },
+export const ACCENTS: Record<AccentId, string> = {
+  coral: "#cf3d1c", // coralul e-Kudos, închis cât să țină text alb
+  charcoal: "#2b2f33",
+  emerald: "#1f6f5c",
+  forest: "#245c34",
+  navy: "#1f3a6b",
+  burgundy: "#7a2335",
+  espresso: "#5a3a2a",
 };
 export const ACCENT_IDS = Object.keys(ACCENTS) as AccentId[];
-export const DEFAULT_ACCENT: AccentId = "emerald";
+export const DEFAULT_ACCENT: AccentId = "coral";
 export const isAccentId = (v: unknown): v is AccentId => typeof v === "string" && Object.prototype.hasOwnProperty.call(ACCENTS, v);
-
-// Stelele de sub nume: auriu cald, sigur la print (nu galben neon); pe antetul închis, unul mai deschis
-export const STAR_COLOR = { light: "#c58a17", onDark: "#e8b54a", mono: "#111111" } as const;
 
 // Variabilele CSS ale cardului. „Minimal alb-negru” ignoră accentul: {} lasă regulile CSS monocrome.
 export function cardVars(look: Look, id: AccentId): Record<string, string> {
-  if (look === "mono") return {};
-  const a = ACCENTS[isAccentId(id) ? id : DEFAULT_ACCENT];
-  return {
-    "--pc-accent": look === "dark" ? a.dark : a.accent,
-    "--pc-accent-soft": a.soft,
-    "--pc-star": look === "dark" ? STAR_COLOR.onDark : STAR_COLOR.light,
-  };
+  return look === "mono" ? {} : { "--pc-accent": ACCENTS[isAccentId(id) ? id : DEFAULT_ACCENT] };
 }
+
+// Formatele: `page` devine @page, `copies` = câte carduri pe foaie, `size` = dimensiunea unui card (mm).
+// TENT = o foaie A4 pliată la mijloc: două fețe A5 pe lat, prima întoarsă cu 180° ca să stea drept după pliere.
+export type Paper = "A5" | "TENT" | "A4" | "2A5" | "4A6";
+export type PaperSpec = { page: string; copies: number; size: readonly [number, number]; landscape?: boolean };
+export const PAPERS: Record<Paper, PaperSpec> = {
+  A5: { page: "A5 portrait", copies: 1, size: [148, 210] },
+  TENT: { page: "A4 portrait", copies: 2, size: [210, 148], landscape: true },
+  A4: { page: "A4 portrait", copies: 1, size: [210, 297] },
+  "2A5": { page: "A4 landscape", copies: 2, size: [148, 210] },
+  "4A6": { page: "A4 portrait", copies: 4, size: [105, 148] },
+};
+export const PAPER_IDS = Object.keys(PAPERS) as Paper[];
 
 // Contrast WCAG 2.x între două culori #rrggbb (1..21)
 const lum = (hex: string): number => {
