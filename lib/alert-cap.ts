@@ -6,10 +6,14 @@
 //   - un întrerupător global, ALERT_GLOBAL_DAILY_CAP (implicit 70) în 24 h pentru toate afacerile:
 //     cota Resend Free (~100/zi) e comună cu emailurile Supabase Auth (confirmare cont, resetare parolă).
 //     Ridică-l în Vercel când treci pe un plan Resend plătit.
+//   - primele ALERTS_RESERVED_PER_BUSINESS alerte pe zi ale fiecărei afaceri trec de întrerupătorul global,
+//     ca altele să nu o lase fără emailuri, dar nu peste GLOBAL_HARD_FACTOR × plafon (rămâne loc pentru Auth).
 // Orice alertă oprită de un plafon se notează în alert_failures (reason = "cap:<motiv>"), deci nu se
 // pierde în tăcere: apare în interogarea săptămânală din migrarea 010 și poate fi retrimisă.
 export const ALERTS_PER_HOUR = 15;
 export const ALERTS_PER_BUSINESS_DAY = 30;
+export const ALERTS_RESERVED_PER_BUSINESS = 5;
+export const GLOBAL_HARD_FACTOR = 1.3; // 70 → 91 din ~100 pe zi
 export const DEFAULT_GLOBAL_ALERTS_PER_DAY = 70;
 
 // Plafonul global din env: întreg 1–100000; orice altceva (lipsă, 0, text) → implicit 70.
@@ -34,7 +38,8 @@ export function capDecision(counts: CapCounts, limits: CapLimits): CapSkip | nul
   if (counts.forRow > 0) return "already_alerted";
   if (counts.businessLastHour >= limits.perHour) return "hourly_cap";
   if (counts.businessLastDay >= limits.perBusinessDay) return "daily_cap";
-  if (counts.allLastDay >= limits.globalDay) return "global_cap";
+  const reserved = counts.businessLastDay < ALERTS_RESERVED_PER_BUSINESS;
+  if (counts.allLastDay >= (reserved ? Math.floor(limits.globalDay * GLOBAL_HARD_FACTOR) : limits.globalDay)) return "global_cap";
   return null;
 }
 

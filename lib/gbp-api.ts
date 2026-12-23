@@ -264,7 +264,17 @@ export function mapReview(r: RawReview): ReviewRow | null {
   };
 }
 
-export type ReviewPage = { rows: ReviewRow[]; complete: boolean; total: number | null; average: number | null };
+export type ReviewPage = { rows: ReviewRow[]; complete: boolean; total: number | null; average: number | null; oldest: string | null };
+
+// Cea mai veche dată de actualizare citită, pentru o listă incompletă: ce avem salvat mai nou decât ea și n-a
+// venit de la Google a fost șters acolo. null dacă datele lipsesc sau nu vin descrescător (nu ne bazăm pe ordine).
+export function oldestRead(rows: readonly ReviewRow[]): string | null {
+  for (let i = 0; i < rows.length; i++) {
+    const t = rows[i].update_time;
+    if (!t || (i > 0 && t > rows[i - 1].update_time!)) return null;
+  }
+  return rows.length ? rows[rows.length - 1].update_time : null;
+}
 
 // Cele mai noi recenzii (după data actualizării), până la REVIEW_MAX_PAGES pagini.
 // complete = am citit tot (doar atunci se pot șterge din baza noastră recenziile care nu mai există la Google).
@@ -291,9 +301,9 @@ export async function listReviews(accessToken: string, location: string, fetchIm
     seen += r.data.reviews?.length ?? 0;
     token = pageToken(r.data.nextPageToken);
     // Nu e completă nici lista cu un nextPageToken pe care nu-l putem folosi, nici „0 recenzii” cu un total > 0
-    if (!token) return { ok: true, data: { rows, complete: !r.data.nextPageToken && !(seen === 0 && total), total, average } };
+    if (!token) return { ok: true, data: { rows, complete: !r.data.nextPageToken && !(seen === 0 && total), total, average, oldest: oldestRead(rows) } };
   }
-  return { ok: true, data: { rows, complete: false, total, average } };
+  return { ok: true, data: { rows, complete: false, total, average, oldest: oldestRead(rows) } };
 }
 
 // --- Răspunsuri (publicate doar la cererea explicită a proprietarului, din panou) -----------------------

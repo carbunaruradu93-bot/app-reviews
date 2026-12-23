@@ -5,9 +5,10 @@ import { useI18n } from "@/lib/i18n";
 import { APP_NAME } from "@/lib/site-config";
 import { AnimatedCheck, ExternalIcon, GoogleG, StarIcon } from "@/components/icons";
 import BusinessLogo from "@/components/BusinessLogo";
-import { trackOnce } from "@/lib/track";
+import { forgetTracked, trackOnce } from "@/lib/track";
 import { cpLength, cpSlice } from "@/lib/text";
 import { phoneInputDigits } from "@/lib/phone";
+import { startsNewVisit } from "@/lib/visit-state";
 import { useTurnstile } from "./useTurnstile";
 
 // Limite comune cu supabase/schema.sql și app/api/feedback
@@ -70,8 +71,6 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
   const ratingRef = useRef(0);
   const cooldownKey = `feedback-sent:${slug}`;
 
-  // O scanare/vizualizare per tab (sessionStorage), după montare: fără efecte în SSR
-  useEffect(() => { trackOnce(slug, "view", trackTicket); }, [slug, trackTicket]);
   const onGoogleClick = () => trackOnce(slug, "google_click", trackTicket);
   // O singură înregistrare pe vizită: prima notă o creează, restul o actualizează (același id).
   // Cererile merg pe rând (coadă), deci o atingere rapidă 4★ → 5★ nu poate crea două rânduri
@@ -87,13 +86,20 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
   const fidKey = `feedback-id:${slug}`;
   const visitKey = `feedback-visit:${slug}`;
   const msgKey = `feedback-msg:${slug}`; // id-ul rândului al cărui mesaj a fost trimis
+  const atKey = `feedback-at:${slug}`;   // ultima salvare reușită
   useEffect(() => {
     try {
+      // Probabil alt client pe același dispozitiv: vizită nouă, numărată și ea (lib/visit-state.ts)
+      if (startsNewVisit({ id: sessionStorage.getItem(fidKey), messageSentFor: sessionStorage.getItem(msgKey), savedAt: sessionStorage.getItem(atKey), now: Date.now() })) {
+        for (const k of [fidKey, visitKey, msgKey, atKey]) sessionStorage.removeItem(k);
+        forgetTracked(slug);
+      }
       fid.current = sessionStorage.getItem(fidKey);
       visit.current = sessionStorage.getItem(visitKey);
-      setMsgSent(!!fid.current && sessionStorage.getItem(msgKey) === fid.current);
     } catch {}
-  }, [fidKey, visitKey, msgKey]);
+    // O vizualizare per vizită (sessionStorage), după montare: fără efecte în SSR
+    trackOnce(slug, "view", trackTicket);
+  }, [slug, trackTicket, fidKey, visitKey, msgKey, atKey]);
 
   // POST /api/feedback. O vizită nouă (fără bilet) trimite un token Turnstile; dacă serverul îl
   // refuză (ex. biletul a expirat), cerem un token nou și reîncercăm o dată.
@@ -153,6 +159,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
       fid.current = out.id;
       try {
         sessionStorage.setItem(fidKey, out.id);
+        sessionStorage.setItem(atKey, String(Date.now()));
         if (visit.current) sessionStorage.setItem(visitKey, visit.current); else sessionStorage.removeItem(visitKey);
       } catch {}
       // Doar ultima atingere actualizează confirmarea: fără text vechi pentru o stea anterioară

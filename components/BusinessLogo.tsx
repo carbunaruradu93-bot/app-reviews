@@ -19,7 +19,7 @@ type Props = {
 };
 
 /**
- * Logoul unei afaceri, în forma lui naturală: fără decupare, fără cutie, fără fundal.
+ * Logoul unei afaceri, în forma lui naturală: fără decupare, fără cutie. Doar în dark mode are o plăcuță albă (globals.css).
  * Zona are înălțimea fixă (maxHeight), deci pagina nu „sare” când se încarcă imaginea.
  */
 export default function BusinessLogo({ name, url, alt, maxWidth, maxHeight, fallback = "initials", badgeSize, className }: Props) {
