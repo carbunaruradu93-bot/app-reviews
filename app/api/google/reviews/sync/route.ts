@@ -12,10 +12,13 @@ const COOLDOWN_MS = 60_000; // cel mult o sincronizare pe minut per afacere
 // lista, recenziile care nu mai există la Google se șterg și la noi. Rezumatul (total, medie) merge în google_tokens.
 //
 // BUG-008: locul de sincronizare se ia ATOMIC, înaintea oricărui refresh de token sau apel Google:
-// un singur UPDATE … WHERE sync_started_at IS NULL OR < acum - 1 min … RETURNING (Postgres blochează
-// rândul, deci din două cereri simultane doar una primește rândul înapoi). Cealaltă primește skipped.
-// BUG-010: înainte de salvare verificăm că locația aleasă e tot aceeași; rândurile au oricum locația lor,
-// iar panoul arată doar rândurile locației curente.
+// UPDATE … WHERE sync_started_at IS NULL (apoi, dacă nu, < acum - 1 min) … RETURNING. Postgres blochează
+// rândul, deci din două cereri simultane doar una primește rândul înapoi; cealaltă primește skipped.
+// Două UPDATE-uri cu filtre simple, nu unul cu .or(): PostgREST 12.0–14.1 respinge .or() pe UPDATE + select
+// (42703 „column google_tokens.sync_started_at does not exist”), deci ar pica orice sincronizare.
+// BUG-010: înainte de salvare verificăm că locul și locația sunt tot ale noastre, iar după salvare că mai
+// există conexiunea cu locația asta: dacă proprietarul s-a deconectat sau a schimbat locația în timp ce
+// scriam, ștergem ce am scris (ambele rute schimbă întâi google_tokens, apoi șterg recenziile).
 export async function POST(req: NextRequest) {
   const o = await requireOwner(req, { sameOrigin: true });
   if (!o.ok) return o.res;
@@ -23,10 +26,12 @@ export async function POST(req: NextRequest) {
 
   const started = new Date();
   const now = started.toISOString();
-  const claim = await admin.from("google_tokens").update({ sync_started_at: now })
-    .eq("business_id", businessId).not("refresh_token_enc", "is", null)
-    .or(`sync_started_at.is.null,sync_started_at.lt.${new Date(started.getTime() - COOLDOWN_MS).toISOString()}`)
-    .select("location_name").maybeSingle();
+  const take = () => admin.from("google_tokens").update({ sync_started_at: now })
+    .eq("business_id", businessId).not("refresh_token_enc", "is", null);
+  let claim = await take().is("sync_started_at", null).select("location_name").maybeSingle();
+  if (!claim.error && !claim.data) {
+    claim = await take().lt("sync_started_at", new Date(started.getTime() - COOLDOWN_MS).toISOString()).select("location_name").maybeSingle();
+  }
   if (claim.error) { console.error("google_sync", "claim", claim.error.code); return jsonNoStore({ ok: false, error: "save_failed" }, 500); }
   if (!claim.data) {
     // Fie o sincronizare a pornit în ultimul minut, fie nu există conexiune (ex. ștearsă după invalid_grant)
@@ -48,16 +53,26 @@ export async function POST(req: NextRequest) {
   const r = await withGoogle(o.ctx, (token) => listReviews(token, location));
   if (!r.ok) return fail({ error: r.error, reason: r.reason ?? "" }, gbpStatus(r.error));
 
-  // Locația s-a schimbat cât am citit de la Google: nu scriem recenziile vechii locații
-  const { data: still, error: stillErr } = await admin.from("google_tokens").select("location_name").eq("business_id", businessId).maybeSingle();
+  // Cât am citit de la Google s-a schimbat locația, s-a închis conexiunea sau a pornit altă sincronizare: nu scriem
+  const { data: still, error: stillErr } = await admin.from("google_tokens").select("business_id")
+    .eq("business_id", businessId).eq("location_name", location).eq("sync_started_at", now).maybeSingle();
   if (stillErr) { console.error("google_sync", "recheck", stillErr.code); return fail({ error: "load_failed" }, 500); }
-  if (still?.location_name !== location) return jsonNoStore({ ok: true, skipped: true, reason: "location_changed" });
+  if (!still) return jsonNoStore({ ok: true, skipped: true, reason: "changed" });
 
   const { rows, complete, total, average } = r.data;
   if (rows.length) {
     const { error } = await admin.from("google_reviews")
       .upsert(rows.map((x) => ({ ...x, business_id: businessId, location_name: location, synced_at: now })), { onConflict: "business_id,google_review_id" });
     if (error) { console.error("google_sync", "upsert", error.code); return fail({ error: "save_failed" }, 500); }
+    const { data: kept, error: keptErr } = await admin.from("google_tokens").select("business_id")
+      .eq("business_id", businessId).eq("location_name", location).maybeSingle();
+    if (keptErr) { console.error("google_sync", "recheck_after", keptErr.code); return fail({ error: "load_failed" }, 500); }
+    if (!kept) {
+      const { error: undoErr } = await admin.from("google_reviews").delete()
+        .eq("business_id", businessId).eq("location_name", location).eq("synced_at", now);
+      if (undoErr) console.error("google_sync", "undo", undoErr.code);
+      return jsonNoStore({ ok: true, skipped: true, reason: "changed" });
+    }
   }
   if (complete) {
     // Tot ce n-a venit de la Google la această sincronizare a fost șters acolo (sau e din altă locație)

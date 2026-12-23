@@ -48,10 +48,12 @@ test("sync (BUG-008): the slot is claimed atomically BEFORE any token refresh or
   const claim = s.indexOf('update({ sync_started_at: now })');
   assert.ok(claim > 0);
   assert.ok(claim < s.indexOf("withGoogle("), "claim before withGoogle/googleAccess");
-  assert.match(s, /\.or\(`sync_started_at\.is\.null,sync_started_at\.lt\.\$\{new Date\(started\.getTime\(\) - COOLDOWN_MS\)\.toISOString\(\)\}`\)/);
-  assert.match(s, /\.select\("location_name"\)\.maybeSingle\(\)/);
-  // BUG-010: re-check of the location before writing, rows carry their location
-  assert.match(s, /if \(still\?\.location_name !== location\) return jsonNoStore\(\{ ok: true, skipped: true, reason: "location_changed" \}\)/);
+  // Filtre simple, fără .or(): PostgREST 12.0–14.1 respinge .or() pe UPDATE + select (42703)
+  assert.match(s, /take\(\)\.is\("sync_started_at", null\)\.select\("location_name"\)\.maybeSingle\(\)/);
+  assert.match(s, /take\(\)\.lt\("sync_started_at", new Date\(started\.getTime\(\) - COOLDOWN_MS\)\.toISOString\(\)\)/);
+  assert.doesNotMatch(s.replace(/^\s*\/\/.*$/gm, ""), /\.or\(/);
+  // BUG-010: re-check of the slot and the location before writing, rows carry their location
+  assert.match(s, /\.eq\("location_name", location\)\.eq\("sync_started_at", now\)\.maybeSingle\(\)/);
   assert.match(s, /location_name: location, synced_at: now/);
   assert.doesNotMatch(s, /reviews_synced_at && started\.getTime\(\)/); // vechea verificare după refresh
 });

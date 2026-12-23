@@ -167,13 +167,18 @@ function rememberAccessToken(businessId: string, enc: string, token: string, exp
   tokenCache.set(businessId, { enc, token, expMs });
 }
 
-export type TokenRow = { refresh_token_enc: string | null; access_token_enc: string | null; expires_at: string | null; location_name: string | null; reviews_synced_at: string | null };
+export type TokenRow = {
+  refresh_token_enc: string | null; access_token_enc: string | null; expires_at: string | null;
+  location_name: string | null; reviews_synced_at: string | null; updated_at: string;
+};
 
 // Tokenul de acces al afacerii: cel salvat dacă mai e valabil, altfel unul nou din refresh token
 // (salvat criptat). Refresh token revocat / expirat → "reconnect" (conexiunea se șterge: proprietarul reconectează).
-export async function googleAccess(ctx: OwnerCtx): Promise<{ ok: true; token: string; row: TokenRow } | { ok: false; error: GbpError | "not_connected" | "config" }> {
+// Răspunsul Google poate sosi după ce proprietarul a reconectat: scriem și ștergem doar rândul citit aici
+// (același updated_at). Dacă rândul s-a schimbat între timp, îl citim din nou o dată.
+export async function googleAccess(ctx: OwnerCtx, retried = false): Promise<{ ok: true; token: string; row: TokenRow } | { ok: false; error: GbpError | "not_connected" | "config" }> {
   const { data: row, error } = await ctx.admin.from("google_tokens")
-    .select("refresh_token_enc, access_token_enc, expires_at, location_name, reviews_synced_at").eq("business_id", ctx.businessId).maybeSingle();
+    .select("refresh_token_enc, access_token_enc, expires_at, location_name, reviews_synced_at, updated_at").eq("business_id", ctx.businessId).maybeSingle();
   if (error) { console.error("google_access", "token_row_read", error.code); return { ok: false, error: "google_failed" }; }
   if (!row?.refresh_token_enc) return { ok: false, error: "not_connected" };
   let c: ReturnType<typeof serverCrypto>;
@@ -197,27 +202,34 @@ export async function googleAccess(ctx: OwnerCtx): Promise<{ ok: true; token: st
   const r = await refreshAccessToken({ refreshToken: refresh, clientId: ctx.env.clientId, clientSecret: ctx.env.clientSecret });
   if (!r.ok) {
     console.error("google_access", "refresh", r.error, r.code ?? "-");
-    if (r.error === "reconnect") await dropGoogleData(ctx);
-    return { ok: false, error: r.error };
+    if (r.error !== "reconnect") return { ok: false, error: r.error };
+    if ((await dropGoogleData(ctx, row.updated_at as string)) !== "changed") return { ok: false, error: "reconnect" };
+    return retried ? { ok: false, error: "google_failed" } : googleAccess(ctx, true);
   }
   const enc = c.encrypt(r.data.accessToken, aad);
   const expiresAt = expiresAtIso(r.data.expiresIn);
-  const { error: saveErr } = await ctx.admin.from("google_tokens").update({
+  const { data: saved, error: saveErr } = await ctx.admin.from("google_tokens").update({
     access_token_enc: enc, expires_at: expiresAt, updated_at: new Date().toISOString(),
-  }).eq("business_id", ctx.businessId);
+  }).eq("business_id", ctx.businessId).eq("updated_at", row.updated_at).select("business_id");
   if (saveErr) console.error("google_access", "token_save", saveErr.code); // tokenul merge oricum pentru cererea asta
-  else rememberAccessToken(ctx.businessId, enc, r.data.accessToken, expiresAt);
+  else if (saved?.length) rememberAccessToken(ctx.businessId, enc, r.data.accessToken, expiresAt);
   return { ok: true, token: r.data.accessToken, row: row as TokenRow };
 }
 
-// Șterge conexiunea și tot ce am preluat de la Google pentru afacere (deconectare, acces revocat)
-export async function dropGoogleData(ctx: Pick<OwnerCtx, "admin" | "businessId">) {
+// Șterge conexiunea și tot ce am preluat de la Google pentru afacere (deconectare, acces revocat).
+// ÎNTÂI conexiunea, APOI recenziile: o sincronizare în curs verifică conexiunea după ce scrie (reviews/sync),
+// deci fie își vede conexiunea dispărută și își șterge rândurile, fie rândurile ei sunt șterse aici.
+// `updatedAt` dat: doar dacă rândul e tot cel citit de apelant; altfel "changed" și nu se șterge nimic.
+export async function dropGoogleData(ctx: Pick<OwnerCtx, "admin" | "businessId">, updatedAt?: string): Promise<"ok" | "failed" | "changed"> {
   forgetAccessToken(ctx.businessId);
-  const a = await ctx.admin.from("google_reviews").delete().eq("business_id", ctx.businessId);
-  if (a.error) console.error("google_drop", "reviews", a.error.code);
-  const b = await ctx.admin.from("google_tokens").delete().eq("business_id", ctx.businessId);
-  if (b.error) console.error("google_drop", "tokens", b.error.code);
-  return !a.error && !b.error;
+  let del = ctx.admin.from("google_tokens").delete().eq("business_id", ctx.businessId);
+  if (updatedAt !== undefined) del = del.eq("updated_at", updatedAt);
+  const a = await del.select("business_id");
+  if (a.error) { console.error("google_drop", "tokens", a.error.code); return "failed"; }
+  if (updatedAt !== undefined && !a.data?.length) return "changed";
+  const b = await ctx.admin.from("google_reviews").delete().eq("business_id", ctx.businessId);
+  if (b.error) { console.error("google_drop", "reviews", b.error.code); return "failed"; }
+  return "ok";
 }
 
 // Eroare Google → status HTTP pentru panou (codul rămâne în JSON, textul se traduce în browser)

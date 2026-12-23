@@ -62,6 +62,6 @@ export async function POST(req: NextRequest) {
     if (!revoked) console.error("google_disconnect", "revoke_not_confirmed");
   }
   // Conexiunea și tot ce am preluat de la Google (recenziile sincronizate)
-  if (!(await dropGoogleData({ admin, businessId: biz.id }))) return json({ ok: false, error: "failed" }, 500);
+  if ((await dropGoogleData({ admin, businessId: biz.id })) !== "ok") return json({ ok: false, error: "failed" }, 500);
   return json({ ok: true });
 }

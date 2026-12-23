@@ -57,8 +57,22 @@ async function call<T>(url: string, accessToken: string, f: Fetch, init: Request
   }
   if (!res.ok) return failure(res);
   if (res.status === 204) return { ok: true, data: {} as T };
-  try { return { ok: true, data: (await res.json()) as T }; } catch { return { ok: true, data: {} as T }; }
+  // Corp necitibil la un 2xx (HTML, JSON tăiat, timeout la citire): la o citire e o EROARE, niciodată o listă
+  // goală (o listă goală ar șterge recenziile sincronizate). La PUT / DELETE Google a executat deja cererea.
+  let failed: GbpError = "google_failed";
+  try {
+    const data: unknown = await res.json();
+    if (data && typeof data === "object" && !Array.isArray(data)) return { ok: true, data: data as T };
+  } catch (e) {
+    if ((e as Error)?.name === "TimeoutError") failed = "timeout";
+  }
+  if (init.method && init.method !== "GET") return { ok: true, data: {} as T };
+  return badBody(res.status, failed);
 }
+
+const badBody = (status: number, error: GbpError = "google_failed") => ({ ok: false as const, error, status, reason: "BAD_BODY" });
+// Câmpurile goale lipsesc din răspunsurile Google (un cont fără recenzii dă `{}`); orice altceva decât o listă e corupt
+const badList = (v: unknown) => v !== undefined && !Array.isArray(v);
 
 // --- Token de acces nou din refresh token -------------------------------------------------------------
 export type Refreshed = { accessToken: string; expiresIn: number };
@@ -140,6 +154,7 @@ export async function listLocations(accessToken: string, fetchImpl: Fetch = fetc
     if (next) q.set("pageToken", next);
     const acc = await call<{ accounts?: RawAccount[]; nextPageToken?: unknown }>(`${ACCOUNTS_URL}?${q}`, accessToken, fetchImpl);
     if (!acc.ok) return acc;
+    if (badList(acc.data.accounts)) return badBody(200);
     for (const a of acc.data.accounts ?? []) {
       const n = typeof a?.name === "string" ? a.name : "";
       if (/^accounts\/[0-9]{1,30}$/.test(n) && !accounts.includes(n) && accounts.length < ACCOUNT_MAX) accounts.push(n);
@@ -160,6 +175,7 @@ export async function listLocations(accessToken: string, fetchImpl: Fetch = fetc
         if (r.error === "no_access" || r.error === "not_found") return page === 0 ? null : { ok: true, data: out };
         return r;
       }
+      if (badList(r.data.locations)) return badBody(200);
       for (const l of r.data.locations ?? []) {
         const m = mapLocation(account, l);
         if (m) out.push(m);
@@ -256,6 +272,7 @@ export async function listReviews(accessToken: string, location: string, fetchIm
   if (!isLocationName(location)) return { ok: false, error: "not_found", status: 0, reason: "" };
   const rows: ReviewRow[] = [];
   let token = "";
+  let seen = 0;
   let total: number | null = null;
   let average: number | null = null;
   for (let page = 0; page < REVIEW_MAX_PAGES; page++) {
@@ -264,14 +281,17 @@ export async function listReviews(accessToken: string, location: string, fetchIm
     const r = await call<{ reviews?: RawReview[]; nextPageToken?: unknown; totalReviewCount?: unknown; averageRating?: unknown }>(
       `${V4_BASE}/${location}/reviews?${q}`, accessToken, fetchImpl);
     if (!r.ok) return r;
+    if (badList(r.data.reviews)) return badBody(200);
     for (const raw of r.data.reviews ?? []) {
       const m = mapReview(raw);
       if (m && !rows.some((x) => x.google_review_id === m.google_review_id)) rows.push(m);
     }
     if (typeof r.data.totalReviewCount === "number" && r.data.totalReviewCount >= 0) total = Math.floor(r.data.totalReviewCount);
     if (typeof r.data.averageRating === "number" && r.data.averageRating >= 0 && r.data.averageRating <= 5) average = Math.round(r.data.averageRating * 100) / 100;
-    token = typeof r.data.nextPageToken === "string" && r.data.nextPageToken.length <= 2048 ? r.data.nextPageToken : "";
-    if (!token) return { ok: true, data: { rows, complete: true, total, average } };
+    seen += r.data.reviews?.length ?? 0;
+    token = pageToken(r.data.nextPageToken);
+    // Nu e completă nici lista cu un nextPageToken pe care nu-l putem folosi, nici „0 recenzii” cu un total > 0
+    if (!token) return { ok: true, data: { rows, complete: !r.data.nextPageToken && !(seen === 0 && total), total, average } };
   }
   return { ok: true, data: { rows, complete: false, total, average } };
 }

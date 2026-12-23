@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
+import { confirmGuard } from "@/lib/confirm-guard";
 import { StarsRow } from "@/components/icons";
 import ClampedMessage from "./ClampedMessage";
 import { ApiErrorLine, apiErr, type ApiErr, type GoogleReviewItem } from "./GoogleConnectCard";
@@ -102,10 +103,14 @@ function ReviewItem({ r }: { r: GoogleReviewItem }) {
   const [text, setText] = useState(r.reply ?? "");
   const [step, setStep] = useState<"" | "publish" | "delete">("");
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false); // două clicuri în aceeași randare: starea `busy` nu e încă actualizată
+  const [guard] = useState(() => confirmGuard());
   const [err, setErr] = useState<ApiErr | "replyTooLong" | "replyEmpty" | null>(null);
   const tone = r.rating >= 4 ? "good" : r.rating === 3 ? "mid" : "bad";
 
   async function send(method: "PUT" | "DELETE") {
+    if (sending.current || !guard.ready()) return;
+    sending.current = true;
     setBusy(true); setErr(null);
     try {
       const res = await fetch("/api/google/reviews/reply", {
@@ -122,6 +127,7 @@ function ReviewItem({ r }: { r: GoogleReviewItem }) {
     } catch {
       setErr("generic");
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -129,7 +135,7 @@ function ReviewItem({ r }: { r: GoogleReviewItem }) {
   function askPublish() {
     if (!text.trim()) { setErr("replyEmpty"); return; }
     if (byteLen(text) > REPLY_MAX_BYTES) { setErr("replyTooLong"); return; }
-    setErr(null); setStep("publish");
+    setErr(null); setStep("publish"); guard.open();
   }
 
   const localErr = err === "replyTooLong" ? g.replyTooLong : err === "replyEmpty" ? g.replyEmpty : null;
@@ -188,7 +194,7 @@ function ReviewItem({ r }: { r: GoogleReviewItem }) {
           ) : (
             <>
               <button type="button" className="btn alt btn-sm" onClick={() => { setEditing(true); setText(cur.reply ?? ""); }}>{cur.reply ? g.editReply : g.reply}</button>
-              {cur.reply && <button type="button" className="gl-text" onClick={() => setStep("delete")}>{g.deleteReply}</button>}
+              {cur.reply && <button type="button" className="gl-text" onClick={() => { setStep("delete"); guard.open(); }}>{g.deleteReply}</button>}
             </>
           )}
         </div>
