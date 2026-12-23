@@ -17,6 +17,7 @@ function token(id, over = {}) {
   return {
     business_id: id, refresh_token_enc: enc("refresh-secret", id), access_token_enc: enc("access-secret", id),
     expires_at: new Date(Date.now() + 3_600_000).toISOString(), location_name: LOC, sync_started_at: null, reviews_synced_at: null,
+    updated_at: "2026-12-01T00:00:00.000Z",
     google_email: "owner@example.test", ...over,
   };
 }
@@ -109,5 +110,74 @@ test("disconnect: the Google grant is revoked only when no other business uses t
     await run(disconnect, "/api/google/disconnect");
     assert.equal(revoked(db), 1);
     assert.equal(db.tables.google_tokens.length, others.length);
+  }
+});
+
+test("sync: an unreadable or contradictory Google answer keeps the synced reviews", async () => {
+  signIn("b1");
+  const cut = () => new Response('{"reviews":[{"reviewId":"new","starRa', { status: 200 });
+  const hung = () => ({ ok: true, status: 200, json: async () => { throw Object.assign(new Error("t"), { name: "TimeoutError" }); } });
+  for (const [google, error] of [[() => new Response("<html>oops</html>", { status: 200 }), "google_failed"], [cut, "google_failed"],
+    [() => json(null), "google_failed"], [() => json({ reviews: "x" }), "google_failed"], [hung, "timeout"]]) {
+    const db = fakeBackend({ tables: { google_tokens: [token("b1")], google_reviews: [review("b1")] }, google });
+    const r = await run(sync, SYNC);
+    assert.deepEqual([r.status, r.body.error], [502, error]);
+    assert.equal(db.tables.google_reviews.length, 1);
+    assert.equal(db.tables.google_tokens[0].sync_started_at, null, "the slot is free for a retry");
+  }
+  // Total > 0 fără nicio recenzie: nu ștergem nimic; `{}` = locație fără recenzii: lista se golește
+  const odd = fakeBackend({ tables: { google_tokens: [token("b1")], google_reviews: [review("b1")] }, google: () => json({ totalReviewCount: 9 }) });
+  assert.equal((await run(sync, SYNC)).body.complete, false);
+  assert.equal(odd.tables.google_reviews.length, 1);
+  const none = fakeBackend({ tables: { google_tokens: [token("b1")], google_reviews: [review("b1")] }, google: () => json({}) });
+  assert.equal((await run(sync, SYNC)).body.complete, true);
+  assert.equal(none.tables.google_reviews.length, 0);
+});
+
+test("sync racing with disconnect or a location change leaves no reviews behind", async () => {
+  signIn("b1");
+  const LOCS = (url) => url.includes("/v4/") ? reviewsOk() : url.includes("/accounts?") ? json({ accounts: [{ name: "accounts/1" }] })
+    : json({ locations: [{ name: "locations/2", title: "A" }, { name: "locations/3", title: "B" }] });
+  const other = { disconnect: () => disconnect(post("/api/google/disconnect")), location: () => pickLocation(post("/api/google/locations", { location: LOC2 })) };
+  // Una dintre rute rulează complet înaintea fiecărei cereri spre baza de date a celeilalte, în ambele sensuri
+  for (const [kind, order] of [["disconnect", "in sync"], ["disconnect", "around sync"], ["location", "in sync"], ["location", "around sync"]]) {
+    const doSync = () => sync(post(SYNC));
+    const [outer, inner] = order === "in sync" ? [doSync, other[kind]] : [other[kind], doSync];
+    for (let at = 1; at <= 7; at++) {
+      let n = 0, inside = false, ran = false;
+      const db = fakeBackend({
+        tables: { google_tokens: [token("b1")], google_reviews: [review("b1")] }, google: LOCS,
+        onQuery: async () => {
+          if (inside || ++n !== at) return;
+          inside = ran = true;
+          await inner();
+          inside = false;
+        },
+      });
+      await captureLogs(() => outer());
+      if (!ran) continue;
+      assert.deepEqual(db.tables.google_reviews.filter((r) => r.location_name === LOC), [], `${kind}, order ${order}, query ${at}`);
+      assert.equal(db.tables.google_tokens.length, kind === "disconnect" ? 0 : 1);
+    }
+  }
+});
+
+test("a late answer for the old refresh token does not touch a connection made in the meantime", async () => {
+  signIn("b1");
+  for (const answer of [() => json({ error: "invalid_grant" }, 400), () => json({ access_token: "old-account-access", expires_in: 3600 })]) {
+    let first = true;
+    const fresh = token("b1", { access_token_enc: enc("new-access", "b1"), refresh_token_enc: enc("new-refresh", "b1"), updated_at: "2026-12-02T00:00:00.000Z" });
+    const db = fakeBackend({
+      tables: { google_tokens: [token("b1", { expires_at: null })], google_reviews: [review("b1")] },
+      google: (url) => {
+        if (!url.includes("oauth2")) return reviewsOk();
+        if (first) { first = false; db.tables.google_tokens[0] = fresh; } // proprietarul a reconectat între timp
+        return answer();
+      },
+    });
+    await run(sync, SYNC);
+    assert.equal(db.tables.google_tokens.length, 1);
+    assert.equal(db.tables.google_tokens[0].access_token_enc, fresh.access_token_enc);
+    assert.equal(db.tables.google_reviews.length >= 1, true);
   }
 });

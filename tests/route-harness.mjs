@@ -43,15 +43,13 @@ export function signIn(id) {
 
 // PostgREST minimal în memorie (filtrele folosite de rutele Google) + răspunsurile Google date de test.
 // `google(url, init)` întoarce un Response; `calls` = URL-urile Google cerute.
-export function fakeBackend({ tables, google }) {
+// `onQuery({ name, method, tables })` rulează înaintea fiecărei cereri spre baza de date (curse între rute).
+export function fakeBackend({ tables, google, onQuery }) {
   const calls = [];
   const match = (row, params) => [...params].every(([k, v]) => {
     if (["select", "limit", "order", "columns", "on_conflict"].includes(k)) return true;
-    if (k === "or") {
-      const lt = /sync_started_at\.lt\.([^)]+)\)/.exec(v)[1];
-      return row.sync_started_at === null || Date.parse(row.sync_started_at) < Date.parse(lt);
-    }
     if (v === "not.is.null") return row[k] != null;
+    if (v === "is.null") return row[k] == null;
     const [, op, val] = /^(eq|neq|lt)\.(.*)$/s.exec(v);
     return op === "eq" ? String(row[k]) === val : op === "neq" ? String(row[k]) !== val : row[k] < val;
   });
@@ -59,9 +57,12 @@ export function fakeBackend({ tables, google }) {
     const u = new URL(typeof input === "string" ? input : input.url ?? input);
     if (u.origin !== "http://supabase.test") { calls.push(u.href); return google(u.href, init); }
     const name = u.pathname.split("/").pop();
-    const rows = tables[name];
-    const hit = rows.filter((r) => match(r, u.searchParams));
     const method = init.method ?? "GET";
+    await onQuery?.({ name, method, tables });
+    const rows = tables[name]; // de aici fără await: filtrarea și scrierea sunt atomice, ca un UPDATE în Postgres
+    // Ca PostgREST 12.0–14.1: .or() pe o scriere cu return=representation dă 42703 (G2), deci rutele nu îl folosesc
+    if (u.searchParams.has("or")) return json({ code: "42703", message: "column does not exist" }, 400);
+    const hit = rows.filter((r) => match(r, u.searchParams));
     if (method === "PATCH") hit.forEach((r) => Object.assign(r, JSON.parse(init.body)));
     if (method === "DELETE") tables[name] = rows.filter((r) => !hit.includes(r));
     if (method === "POST") {
@@ -70,7 +71,7 @@ export function fakeBackend({ tables, google }) {
         if (old) Object.assign(old, n); else rows.push(n);
       }
     }
-    return json(method === "GET" || method === "PATCH" ? hit : [], method === "POST" ? 201 : 200);
+    return json(method === "POST" ? [] : hit, method === "POST" ? 201 : 200);
   };
   return { calls, tables };
 }

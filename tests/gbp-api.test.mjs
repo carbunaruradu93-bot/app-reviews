@@ -172,3 +172,19 @@ test("listLocations (BUG-009) follows nextPageToken for accounts and locations, 
   assert.ok(maxInFlight >= 2, "accounts are fetched in parallel");
   assert.equal(seen.filter((s) => s.url.includes("accounts/1/locations")).length, 2);
 });
+
+test("a 2xx answer that is not readable JSON: an error when reading, a success when writing", async () => {
+  const html = fake([[() => true, () => new Response("<html>", { status: 200 })]]);
+  const loc = "accounts/1/locations/2", bad = { ok: false, error: "google_failed", status: 200, reason: "BAD_BODY" };
+  assert.deepEqual(await listReviews("at", loc, html), bad);
+  assert.deepEqual(await listLocations("at", html), bad);
+  // Google a publicat / șters deja răspunsul: o eroare l-ar face pe proprietar să creadă că nu s-a publicat
+  assert.deepEqual(await putReply("at", loc, "r1", "Mulțumim!", html), { ok: true, data: { comment: "Mulțumim!", updateTime: null } });
+  assert.equal((await deleteReply("at", loc, "r1", html)).ok, true);
+  // Pagina 2 coruptă: nu întoarcem o listă parțială ca și cum ar fi completă
+  const page2 = fake([[(u) => u.includes("pageToken="), () => new Response("{", { status: 200 })],
+    [() => true, () => json(200, { reviews: [{ reviewId: "a", starRating: "FIVE" }], nextPageToken: "p2" })]]);
+  assert.deepEqual(await listReviews("at", loc, page2), bad);
+  const longToken = fake([[() => true, () => json(200, { reviews: [{ reviewId: "a", starRating: "FIVE" }], nextPageToken: "x".repeat(3000) })]]);
+  assert.equal((await listReviews("at", loc, longToken)).data.complete, false);
+});

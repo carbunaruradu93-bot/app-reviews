@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import type { GoogleBanner } from "@/lib/google-status";
+import { confirmGuard } from "@/lib/confirm-guard";
 import { CONTACT_EMAIL } from "@/lib/site-config";
 
 export type GoogleReviewItem = {
@@ -53,7 +54,9 @@ export default function GoogleConnectCard({ conn, banner, onDisconnected }: {
   const g = t.gbp;
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
+  const [guard] = useState(() => confirmGuard());
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const [failed, setFailed] = useState(false);
   const [msg, setMsg] = useState<GoogleBanner | "disconnected" | null>(banner);
   const [picking, setPicking] = useState(false);
@@ -62,7 +65,8 @@ export default function GoogleConnectCard({ conn, banner, onDisconnected }: {
   useEffect(() => { if (banner) clearGoogleParams(); }, [banner]);
 
   async function disconnect() {
-    if (busy) return;
+    if (sending.current || !guard.ready()) return;
+    sending.current = true;
     setBusy(true); setFailed(false);
     let ok = false;
     try {
@@ -74,6 +78,7 @@ export default function GoogleConnectCard({ conn, banner, onDisconnected }: {
     }
     // Toate schimbările de stare de aici intră în aceeași randare (React grupează actualizările):
     // pastila, textul, butonul „Conectează”, bannerul și dispariția recenziilor apar odată.
+    sending.current = false;
     setBusy(false);
     if (!ok) { setFailed(true); return; }
     setConfirm(false);
@@ -157,7 +162,7 @@ export default function GoogleConnectCard({ conn, banner, onDisconnected }: {
                 <button type="button" className="gl-text" onClick={() => { setConfirm(false); setFailed(false); }} disabled={busy}>{g.cancel}</button>
               </>
             ) : (
-              <button type="button" className="btn alt btn-sm" onClick={() => { setConfirm(true); setMsg(null); }}>{g.disconnect}</button>
+              <button type="button" className="btn alt btn-sm" onClick={() => { setConfirm(true); setMsg(null); guard.open(); }}>{g.disconnect}</button>
             )}
           </div>
           {confirm && <p className="muted hint">{g.disconnectHint}</p>}

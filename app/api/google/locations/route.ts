@@ -29,11 +29,6 @@ export async function POST(req: NextRequest) {
   if (!picked) return jsonNoStore({ ok: false, error: "not_found" }, 404);
 
   const { admin, businessId } = o.ctx;
-  if (r.row.location_name !== picked.name) {
-    // Altă locație: recenziile vechi nu mai sunt ale ei
-    const del = await admin.from("google_reviews").delete().eq("business_id", businessId);
-    if (del.error) { console.error("google_location", "reviews_delete", del.error.code); return jsonNoStore({ ok: false, error: "save_failed" }, 500); }
-  }
   // Altă locație: sync_started_at = null, ca prima sincronizare a noii locații să poată porni imediat
   // (o sincronizare a vechii locații încă în curs nu-și mai salvează recenziile: vezi reviews/sync)
   const { error } = await admin.from("google_tokens").update({
@@ -43,5 +38,12 @@ export async function POST(req: NextRequest) {
     updated_at: new Date().toISOString(),
   }).eq("business_id", businessId);
   if (error) { console.error("google_location", "save", error.code); return jsonNoStore({ ok: false, error: "save_failed" }, 500); }
+  if (r.row.location_name !== picked.name) {
+    // Recenziile locației vechi se șterg DUPĂ salvarea celei noi: o sincronizare în curs vede schimbarea și își
+    // retrage rândurile. Dacă ștergerea eșuează, rămân ascunse (panoul arată doar locația curentă) și le
+    // curăță următoarea sincronizare completă.
+    const del = await admin.from("google_reviews").delete().eq("business_id", businessId).neq("location_name", picked.name);
+    if (del.error) console.error("google_location", "reviews_delete", del.error.code);
+  }
   return jsonNoStore({ ok: true });
 }
