@@ -1,6 +1,6 @@
 // Planurile și prețurile: singura sursă pentru pagina /pricing și, mai târziu, pentru verificarea accesului
 // pe server (etapa 2: tabelul subscriptions + getEntitlements). Fără importuri „@/”: testele îl citesc direct.
-// Prețuri finale în RON, cu TVA inclus. Nimic nu se încasează în pilot.
+// Prețuri finale în RON; firma e neplătitoare de TVA (lib/legal-entity.ts), deci nu se adaugă TVA. Nimic nu se încasează în pilot.
 
 export type PlanId = "start" | "pro";
 
@@ -34,7 +34,7 @@ export const FEATURE_LIVE: Record<Feature, FeatureStatus> = {
 
 export type Plan = {
   id: PlanId;
-  priceRon: number; // pe lună, TVA inclus
+  priceRon: number; // pe lună, preț final
   features: readonly Feature[];
   limits: { locations: number; aiDraftsPerMonth: number };
 };

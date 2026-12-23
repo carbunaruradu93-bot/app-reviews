@@ -7,7 +7,7 @@ import { PLANS } from "@/lib/plans";
 export const metadata: Metadata = {
   alternates: { canonical: "/pricing" },
   title: "Pricing",
-  description: `${APP_NAME} plans: Start at ${PLANS.start.priceRon} RON and Pro at ${PLANS.pro.priceRon} RON per month, VAT included, with a free trial.`,
+  description: `${APP_NAME} plans: Start at ${PLANS.start.priceRon} RON and Pro at ${PLANS.pro.priceRon} RON per month, final prices, with a free trial.`,
 };
 
 export default function Page() {
