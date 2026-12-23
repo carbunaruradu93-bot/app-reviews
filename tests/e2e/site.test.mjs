@@ -103,6 +103,17 @@ test("/accessibility, /privacy and /terms: footer link, no unresolved token, the
   }))));
 });
 
+test("/, /pricing and /login fit 320 px in EN and RO, nav inside the margins; the site font never loads on /r", { skip }, async () => {
+  await Promise.all(["/", "/pricing", "/login"].flatMap((path) => ["en", "ro"].map((lang) => open(path, { lang, width: 320 }, async (page) => {
+    assert.ok(await overflow(page) <= 0, `${path} ${lang} overflows`);
+    const end = await page.locator(".site-nav-end").boundingBox();
+    assert.ok(end.x + end.width <= 304.5, `${path} ${lang}: nav ends at ${end.x + end.width}`);
+  }))));
+  const fonts = (page) => page.evaluate(() => performance.getEntriesByType("resource").filter((e) => /\.woff2/.test(e.name)).length);
+  await open("/", { lang: "ro" }, async (page) => assert.ok(await fonts(page) > 0));
+  await open(R, { lang: "ro" }, async (page) => assert.equal(await fonts(page), 0));
+});
+
 test("stars: a radiogroup that works from the keyboard, with a visible focus", { skip }, async () => {
   await open(R, { lang: "ro" }, async (page) => {
     const state = () => page.evaluate(() => {

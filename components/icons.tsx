@@ -114,59 +114,11 @@ export const InfoIcon = ({ size = 14 }: P) => (
   </svg>
 );
 
-// Iconuri pentru site-ul public (landing)
+// Cardul QR ilustrativ (SampleCard.tsx)
 export const QrIcon = ({ size = 22 }: P) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
     <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" />
     <path d="M14 14h3v3M21 14v.01M14 21h3M21 18v3M17.5 17.5h.01" />
-  </svg>
-);
-
-export const InboxIcon = ({ size = 22 }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
-    <path d="M3 13l2.5-8h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /><path d="M3 13h5l1.5 3h5L16 13h5" />
-  </svg>
-);
-
-export const ChartIcon = ({ size = 22 }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
-    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-  </svg>
-);
-
-export const GlobeIcon = ({ size = 22 }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
-    <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
-  </svg>
-);
-
-export const SparkIcon = ({ size = 22 }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
-    <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />
-  </svg>
-);
-
-export const BellIcon = ({ size = 22 }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
-    <path d="M18 16V11a6 6 0 0 0-12 0v5l-2 2h16zM10 21h4" />
-  </svg>
-);
-
-export const ShieldIcon = ({ size = 22 }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
-    <path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" />
-  </svg>
-);
-
-export const LinkIcon = ({ size = 22 }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
-    <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />
-  </svg>
-);
-
-export const UserCheckIcon = ({ size = 22 }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
-    <circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0M16 11l2 2 4-4" />
   </svg>
 );
 

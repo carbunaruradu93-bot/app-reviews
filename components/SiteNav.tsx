@@ -8,6 +8,7 @@ import { LEGAL_ENTITY, companyLine } from "@/lib/legal-entity";
 import { CONTACT_EMAIL } from "@/lib/site-config";
 import BrandMark from "./BrandMark";
 import SignOutButton from "./SignOutButton";
+import { siteFont } from "@/app/fonts/site-font";
 
 // Starea de autentificare pentru site-ul public (care rămâne static, fără cookie-uri citite pe server).
 // null = încă necunoscută: SSR și primul render pe client sunt identice (fără erori de hidratare), iar
@@ -41,8 +42,8 @@ export default function SiteNav({ home = false }: { home?: boolean }) {
   const signedIn = useSignedIn();
   const base = home ? "" : "/"; // pe paginile legale ancorele duc înapoi la landing
   return (
-    <header className="site-nav">
-      <div className="site-wrap site-nav-in">
+    <header className={`site-nav ${siteFont}`}>
+      <div className="pub-wrap site-nav-in">
         <Wordmark />
         <nav aria-label={t.site.navLabel} className="site-links">
           <a href={`${base}#how-it-works`}>{t.site.navHow}</a>
@@ -54,8 +55,8 @@ export default function SiteNav({ home = false }: { home?: boolean }) {
           <ThemeToggle />
           <LangToggle />
           {signedIn
-            ? <Link className="btn btn-sm" href="/dashboard">{t.site.dashboard}</Link>
-            : <Link className={`btn btn-sm${pending(signedIn)}`} href="/login">{t.site.signIn}</Link>}
+            ? <Link className="btn alt btn-sm" href="/dashboard">{t.site.dashboard}</Link>
+            : <Link className={`btn alt btn-sm${pending(signedIn)}`} href="/login">{t.site.signIn}</Link>}
         </div>
       </div>
     </header>
@@ -67,14 +68,9 @@ export function SiteFooter({ year }: { year: number }) {
   const { t, lang } = useI18n();
   const signedIn = useSignedIn();
   return (
-    <footer className="site-footer">
-      <div className="site-wrap site-footer-in">
-        <div className="site-footer-brand">
-          <Wordmark />
-          <p className="muted site-contact">
-            {t.site.footerContact}: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-          </p>
-        </div>
+    <footer className={`site-footer ${siteFont}`}>
+      <div className="pub-wrap site-footer-in">
+        <Wordmark />
         <nav className="site-footer-links" aria-label={t.site.footerNavLabel}>
           <Link href="/pricing">{t.site.navPricing}</Link>
           <Link href="/privacy">{t.site.footerPrivacy}</Link>
@@ -85,8 +81,11 @@ export function SiteFooter({ year }: { year: number }) {
             ? <SignOutButton variant="link" redirectTo="/" />
             : <Link className={pending(signedIn).trim() || undefined} href="/login">{t.site.footerSignIn}</Link>}
         </nav>
-        <p className="muted site-copy">{t.site.copyright(year, LEGAL_ENTITY.name)}</p>
-        <p className="muted site-copy site-company">{companyLine(lang)}</p>
+        <p className="site-copy">
+          {t.site.footerContact}: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+        </p>
+        <p className="site-copy">{t.site.copyright(year, LEGAL_ENTITY.name)}</p>
+        <p className="site-copy">{companyLine(lang)}</p>
       </div>
     </footer>
   );

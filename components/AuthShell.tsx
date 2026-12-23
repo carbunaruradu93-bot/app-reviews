@@ -5,20 +5,22 @@ import { useI18n, LangToggle } from "@/lib/i18n";
 import ThemeToggle from "./ThemeToggle";
 import { GoogleG } from "./icons";
 import BrandMark from "./BrandMark";
+import { siteFont } from "@/app/fonts/site-font";
 
-// Cadrul comun pentru /login și /reset-password: bara ca pe „/”, card centrat, notă legală.
+// Cadrul comun pentru /login și /reset-password: bara ca pe „/”, formular pe o coloană, notă legală.
 // Rădăcina .site ascunde bara .top a aplicației (vezi globals.css).
 // onBrandClick: /reset-password închide întâi sesiunea de resetare, apoi merge la „/”.
 // legalNote={false}: pagini fără cont sau acord (ex. /alerts/unsubscribe).
-export default function AuthShell({ children, onBrandClick, legalNote = true }: {
-  children: React.ReactNode; onBrandClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void; legalNote?: boolean;
+// aside: panou ilustrativ lângă formular, doar pe ecrane late (/login).
+export default function AuthShell({ children, onBrandClick, legalNote = true, aside }: {
+  children: React.ReactNode; onBrandClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void; legalNote?: boolean; aside?: React.ReactNode;
 }) {
   const { t } = useI18n();
   const a = t.auth;
   return (
-    <div className="site auth-page">
+    <div className={`site pub auth-page ${siteFont}`}>
       <header className="site-nav">
-        <div className="site-wrap site-nav-in">
+        <div className="pub-wrap site-nav-in">
           <BrandMark onClick={onBrandClick} />
           <div className="site-nav-end">
             <ThemeToggle />
@@ -26,13 +28,16 @@ export default function AuthShell({ children, onBrandClick, legalNote = true }: 
           </div>
         </div>
       </header>
-      <div className="auth-wrap">
-        <div className="card auth-card">{children}</div>
-        {legalNote && (
-          <p className="muted auth-legal">
-            {a.legal} <Link href="/terms">{a.terms}</Link> {a.and} <Link href="/privacy">{a.privacy}</Link>.
-          </p>
-        )}
+      <div className={aside ? "auth-main has-aside" : "auth-main"}>
+        <div className="auth-wrap">
+          {children}
+          {legalNote && (
+            <p className="muted auth-legal">
+              {a.legal} <Link href="/terms">{a.terms}</Link> {a.and} <Link href="/privacy">{a.privacy}</Link>.
+            </p>
+          )}
+        </div>
+        {aside && <div className="auth-aside">{aside}</div>}
       </div>
     </div>
   );

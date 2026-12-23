@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { useDocTitle } from "@/components/useDocTitle";
 import AuthShell, { GoogleG, PasswordInput } from "@/components/AuthShell";
+import SampleCard from "@/components/SampleCard";
 import { AnimatedCheck } from "@/components/icons";
 import { authErrorKey, DEFAULT_NEXT, emailLooksValid, PASSWORD_MIN, passwordTooLong, type AuthErrorKey } from "@/lib/auth";
 
@@ -162,7 +163,7 @@ export default function LoginClient({ initialMode, next, initialError, resetDone
   if (view === "checkEmail" || view === "forgotDone") {
     const check = view === "checkEmail";
     return (
-      <AuthShell>
+      <AuthShell aside={<SampleCard />}>
         <div className="auth-done">
           <AnimatedCheck size={60} />
           <h1 ref={headingRef} tabIndex={-1}>{check ? a.checkTitle : a.forgotDoneTitle}</h1>
@@ -188,7 +189,7 @@ export default function LoginClient({ initialMode, next, initialError, resetDone
     : (busy === "form" ? a.sending : a.sendReset);
 
   return (
-    <AuthShell>
+    <AuthShell aside={<SampleCard />}>
       <h1 ref={headingRef} tabIndex={-1} className="auth-title">{title}</h1>
       <p className="muted auth-sub">{sub}</p>
       {/* role="alert" se anunță singur; fără aria-live în jur (altfel ar fi citit de două ori) */}
