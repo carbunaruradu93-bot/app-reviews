@@ -7,6 +7,8 @@ import {
 } from "@/lib/alert-cap";
 import { alertFrom, networkDetail, resendKey, webhookSecret } from "@/lib/alert-env";
 import { alertLang } from "@/lib/alert-lang";
+import { muteKey, muteLinks, signMuteToken } from "@/lib/alert-mute";
+import { APP_DOMAIN } from "@/lib/site-config";
 
 // Webhook Supabase (Database → Webhooks) pe tabelul `feedback`, la INSERT și UPDATE.
 // Trimite proprietarului un e-mail (Resend) când un client lasă un mesaj la o notă de 1–3★.
@@ -125,6 +127,8 @@ async function handle(req: NextRequest) {
   }
   if (!biz) return ignored("business_not_found");
   if (!biz.owner_id || typeof biz.name !== "string") return failed("business_incomplete", { key_kind: keyKind });
+  // Oprite de proprietar (panou sau linkul din email, migrarea 021): alegerea lui, deci nu e un eșec de notat
+  if (biz.email_alerts === false) return ignored("alerts_muted");
 
   const { data: owner, error: ownerErr } = await sb.auth.admin.getUserById(biz.owner_id);
   if (ownerErr) {
@@ -138,6 +142,10 @@ async function handle(req: NextRequest) {
 
   // Limba proprietarului (aleasă în panou, salvată în user_metadata.lang), nu limba paginii clientului
   const lang: AlertLang = alertLang(owner.user?.user_metadata?.lang, biz.default_lang);
+  // Linkul de oprire apare doar dacă poate funcționa: coloana există (021) și avem cu ce semna
+  const key = biz.email_alerts === true ? muteKey(process.env) : null;
+  if (biz.email_alerts === true && !key) console.warn("notify: NOTIFY_WEBHOOK_SECRET is too short to sign; the alert has no turn-off link");
+  const mute = key ? muteLinks(APP_DOMAIN, signMuteToken(key, rec.business_id), lang) : null;
   const mail = renderFeedbackAlert({
     lang,
     businessName: biz.name,
@@ -145,6 +153,7 @@ async function handle(req: NextRequest) {
     message,
     createdAt: rec.created_at ?? new Date().toISOString(),
     phone: clean(rec.contact) || null,
+    muteUrl: mute?.page ?? null,
   });
 
   // Aceeași cheie pentru același rând + mesaj: o reîncercare a webhookului nu trimite de două ori
@@ -155,6 +164,7 @@ async function handle(req: NextRequest) {
     subject: mail.subject,
     html: mail.html,
     text: mail.text,
+    ...(mute && { headers: mute.headers }),
     tags: [{ name: "kind", value: "feedback_alert" }],
   });
   // Plafoanele (lib/alert-cap.ts): locul se ia ATOMIC în Postgres, chiar înainte de Resend, ca o rafală de

@@ -1,4 +1,5 @@
 import "server-only";
+import { completeCompanyLine } from "@/lib/legal-entity";
 import { APP_DOMAIN, APP_NAME } from "@/lib/site-config";
 import { dialNumber, telHref, toWhatsAppNumber } from "@/lib/phone";
 
@@ -24,6 +25,8 @@ const T = {
     noCountry: "Country code missing: add it before calling or messaging.",
     cta: "Open dashboard",
     footer: (app: string) => `You get this email because you own this business on ${app}.`,
+    mute: "Turn off these alerts",
+    muteNote: "You can turn them back on any time from the dashboard.",
     locale: "en-GB",
   },
   ro: {
@@ -41,6 +44,8 @@ const T = {
     noCountry: "Lipsește prefixul țării: adaugă-l înainte să suni sau să scrii.",
     cta: "Deschide panoul",
     footer: (app: string) => `Primești acest e-mail pentru că deții această afacere în ${app}.`,
+    mute: "Oprește aceste alerte",
+    muteNote: "Le poți porni din nou oricând din panou.",
     locale: "ro-RO",
   },
 } as const;
@@ -61,6 +66,7 @@ export type AlertInput = {
   message: string;
   createdAt: string;
   phone: string | null;
+  muteUrl?: string | null; // linkul semnat „Oprește aceste alerte” (lib/alert-mute.ts)
 };
 
 export function renderFeedbackAlert(a: AlertInput) {
@@ -76,6 +82,7 @@ export function renderFeedbackAlert(a: AlertInput) {
   const waNumber = phone ? toWhatsAppNumber(phone) : null;
   const wa = waNumber ? `https://wa.me/${waNumber}` : null;
 
+  const company = completeCompanyLine(a.lang);
   const biz = escapeHtml(a.businessName);
   const msg = escapeHtml(a.message);
   const row = (label: string, valueHtml: string) =>
@@ -101,7 +108,8 @@ ${row(t.phone, phone
     : `<span style="color:#5b6b66">${escapeHtml(t.noPhone)}</span>`)}
 </table></td></tr>
 <tr><td style="padding-top:22px"><a href="${escapeHtml(dashboard)}" style="display:inline-block;background:#1f6f5c;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">${escapeHtml(t.cta)}</a></td></tr>
-<tr><td style="padding-top:22px;font-size:12px;color:#5b6b66">${escapeHtml(t.footer(APP_NAME))}</td></tr>
+<tr><td style="padding-top:22px;font-size:12px;color:#5b6b66">${escapeHtml(t.footer(APP_NAME))}${a.muteUrl
+    ? `<br><a href="${escapeHtml(a.muteUrl)}" style="color:#1f6f5c">${escapeHtml(t.mute)}</a>. ${escapeHtml(t.muteNote)}` : ""}${company ? `<br>${escapeHtml(company)}` : ""}</td></tr>
 </table></td></tr></table></body></html>`;
 
   const text = [
@@ -118,6 +126,10 @@ ${row(t.phone, phone
     ...(wa ? [`${t.whatsapp}: ${wa}`] : []),
     "",
     `${t.cta}: ${dashboard}`,
+    "",
+    t.footer(APP_NAME),
+    ...(a.muteUrl ? [`${t.mute}: ${a.muteUrl}`, t.muteNote] : []),
+    ...(company ? [company] : []),
   ].join("\n");
 
   return { subject: oneLine(t.subject(stars, a.businessName)), html, text };

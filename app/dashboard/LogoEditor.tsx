@@ -128,8 +128,9 @@ export default function LogoEditor({ biz, onChange }: { biz: Biz; onChange: (url
   return (
     <>
       <button type="button" className={`logo-slot${has ? " has" : ""}`} onClick={open}
-        aria-label={has ? t.editLogo : t.addLogo} title={has ? t.editLogo : t.addLogo}>
+        title={has ? t.editLogo : t.addLogo}>
         <BusinessLogo name={biz.name} url={biz.logo_url} alt={t.logoAlt(biz.name)} maxWidth={160} maxHeight={48} badgeSize={44} />
+        <span className="sr-only">{has ? t.editLogo : t.addLogo}</span>
         <span className="logo-slot-icon" aria-hidden="true">{has ? <PencilIcon /> : <PlusIcon />}</span>
       </button>
 
@@ -142,7 +143,7 @@ export default function LogoEditor({ biz, onChange }: { biz: Biz; onChange: (url
             <button type="button" className="icon-btn" onClick={close} aria-label={t.close}>×</button>
           </div>
 
-          <div className={`checker${shown ? "" : " empty"}`} aria-label={t.logoPreview} role="img">
+          <div className={`checker${shown ? "" : " empty"}`}>
             {shown
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={shown} alt={t.logoAlt(biz.name)} decoding="async" />

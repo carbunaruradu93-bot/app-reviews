@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import type { GoogleBanner } from "@/lib/google-status";
-import { confirmGuard, ignoreKeyRepeat } from "@/lib/confirm-guard";
+import { confirmGuard } from "@/lib/confirm-guard";
+import { useInlineConfirm } from "@/components/useInlineConfirm";
 import { CONTACT_EMAIL } from "@/lib/site-config";
 
 export type GoogleReviewItem = {
@@ -60,6 +61,8 @@ export default function GoogleConnectCard({ conn, banner, onDisconnected }: {
   const [failed, setFailed] = useState(false);
   const [msg, setMsg] = useState<GoogleBanner | "disconnected" | null>(banner);
   const [picking, setPicking] = useState(false);
+  const closeConfirm = () => { if (!busy) { setConfirm(false); setFailed(false); } };
+  const { box, onKeyDown } = useInlineConfirm<HTMLDivElement>(confirm, closeConfirm);
 
   // Rezultatul din URL se arată o dată: scoatem ?google=… ca reîncărcarea să nu-l repete
   useEffect(() => { if (banner) clearGoogleParams(); }, [banner]);
@@ -153,16 +156,16 @@ export default function GoogleConnectCard({ conn, banner, onDisconnected }: {
               onSaved={() => { setPicking(false); router.refresh(); }} />
           )}
 
-          <div className="gbp-actions" onKeyDown={ignoreKeyRepeat}>
+          <div className="gbp-actions" ref={box} onKeyDown={onKeyDown}>
             {confirm ? (
               <>
-                <button type="button" className="gl-text danger" onClick={disconnect} disabled={busy} aria-busy={busy}>
+                <button key="confirm" type="button" className="gl-text danger" onClick={disconnect} disabled={busy} aria-busy={busy}>
                   {busy ? g.disconnecting : g.confirmDisconnect}
                 </button>
-                <button type="button" className="gl-text" onClick={() => { setConfirm(false); setFailed(false); }} disabled={busy}>{g.cancel}</button>
+                <button key="cancel" type="button" className="gl-text" data-cancel onClick={closeConfirm} disabled={busy}>{g.cancel}</button>
               </>
             ) : (
-              <button type="button" className="btn alt btn-sm" onClick={() => { setConfirm(true); setMsg(null); guard.open(); }}>{g.disconnect}</button>
+              <button key="ask" type="button" className="btn alt btn-sm" data-ask onClick={() => { setConfirm(true); setMsg(null); guard.open(); }}>{g.disconnect}</button>
             )}
           </div>
           {confirm && <p className="muted hint">{g.disconnectHint}</p>}

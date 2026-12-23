@@ -1,0 +1,4 @@
+Contact: mailto:contact@e-kudos.com
+Expires: 2027-12-23T00:00:00.000Z
+Preferred-Languages: ro, en
+Canonical: https://e-kudos.com/.well-known/security.txt

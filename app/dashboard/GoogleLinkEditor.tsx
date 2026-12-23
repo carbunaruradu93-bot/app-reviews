@@ -6,6 +6,7 @@ import { ExternalIcon, PencilIcon } from "@/components/icons";
 import { isAuthExpiredError } from "@/lib/auth";
 import { isGoogleReviewUrl } from "@/lib/google-review-url";
 import ErrorLine from "./ErrorLine";
+import { useInlineConfirm } from "@/components/useInlineConfirm";
 
 const SAVED_MS = 2500; // cât stă afișat „Salvat ✓” după salvare
 
@@ -55,6 +56,8 @@ export default function GoogleLinkEditor({ bizId, saved, onSaved }: { bizId: str
   const focusEdit = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  const { box, onKeyDown } = useInlineConfirm<HTMLSpanElement>(confirmRemove, () => { if (!busy) setConfirmRemove(false); });
 
   const open = editing || !saved; // fără link salvat, formularul e mereu deschis
 
@@ -170,14 +173,14 @@ export default function GoogleLinkEditor({ bizId, saved, onSaved }: { bizId: str
             </button>
             {saved && <button type="button" className="btn alt btn-sm" onClick={cancel} disabled={busy}>{t.glCancel}</button>}
             {saved && (
-              <span className="gl-remove">
+              <span className="gl-remove" ref={box} onKeyDown={onKeyDown}>
                 {confirmRemove ? (
                   <>
-                    <button type="button" className="gl-text danger" onClick={remove} disabled={busy}>{t.glConfirmRemove}</button>
-                    <button type="button" className="gl-text" onClick={() => setConfirmRemove(false)} disabled={busy}>{t.glCancel}</button>
+                    <button key="confirm" type="button" className="gl-text danger" onClick={remove} disabled={busy}>{t.glConfirmRemove}</button>
+                    <button key="cancel" type="button" className="gl-text" data-cancel onClick={() => setConfirmRemove(false)} disabled={busy}>{t.glCancel}</button>
                   </>
                 ) : (
-                  <button type="button" className="gl-text" onClick={() => setConfirmRemove(true)} disabled={busy}>{t.glRemove}</button>
+                  <button key="ask" type="button" className="gl-text" data-ask onClick={() => setConfirmRemove(true)} disabled={busy}>{t.glRemove}</button>
                 )}
               </span>
             )}

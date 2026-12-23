@@ -34,7 +34,7 @@ export default function Pricing({ year }: { year: number }) {
   return (
     <div className="site">
       <SiteNav />
-      <main className="site-wrap pricing">
+      <div className="site-wrap pricing">
         <Link href="/" className="back-link">← {t.site.backHome}</Link>
         <h1>{p.title}</h1>
         <p className="muted section-intro">{p.intro}</p>
@@ -105,7 +105,7 @@ export default function Pricing({ year }: { year: number }) {
             ))}
           </div>
         </section>
-      </main>
+      </div>
       <SiteFooter year={year} />
     </div>
   );

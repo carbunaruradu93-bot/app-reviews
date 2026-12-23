@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
-import { confirmGuard, ignoreKeyRepeat } from "@/lib/confirm-guard";
+import { confirmGuard } from "@/lib/confirm-guard";
+import { useInlineConfirm } from "@/components/useInlineConfirm";
 import { StarsRow } from "@/components/icons";
 import ClampedMessage from "./ClampedMessage";
 import { ApiErrorLine, apiErr, type ApiErr, type GoogleReviewItem } from "./GoogleConnectCard";
@@ -107,6 +108,9 @@ function ReviewItem({ r }: { r: GoogleReviewItem }) {
   const [guard] = useState(() => confirmGuard());
   const [err, setErr] = useState<ApiErr | "replyTooLong" | "replyEmpty" | null>(null);
   const tone = r.rating >= 4 ? "good" : r.rating === 3 ? "mid" : "bad";
+  const closeStep = () => { if (!busy) setStep(""); };
+  const pub = useInlineConfirm<HTMLDivElement>(step === "publish", closeStep);
+  const del = useInlineConfirm<HTMLDivElement>(step === "delete", closeStep);
 
   async function send(method: "PUT" | "DELETE") {
     if (sending.current || !guard.ready()) return;
@@ -168,34 +172,35 @@ function ReviewItem({ r }: { r: GoogleReviewItem }) {
       {editing ? (
         <div className="gbr-form">
           <label htmlFor={`gbr-${r.id}`}>{g.replyLabel}</label>
-          <textarea id={`gbr-${r.id}`} value={text} onChange={(e) => { setText(e.target.value); setStep(""); }} disabled={busy} rows={4} />
+          {/* Formularul înlocuiește butonul apăsat: focusul trece în câmp */}
+          <textarea id={`gbr-${r.id}`} autoFocus value={text} onChange={(e) => { setText(e.target.value); setStep(""); }} disabled={busy} rows={4} />
           <p className="muted hint">{g.replyHint}</p>
           {/* `key`: butonul de confirmare e un element nou, deci nu moștenește focusul celui apăsat */}
-          <div className="gbp-actions" onKeyDown={ignoreKeyRepeat}>
+          <div className="gbp-actions" ref={pub.box} onKeyDown={pub.onKeyDown}>
             {step === "publish" ? (
               <>
                 <button key="confirm" type="button" className="btn btn-sm" onClick={() => send("PUT")} disabled={busy}>{busy ? g.publishing : g.confirmPublish}</button>
-                <button type="button" className="gl-text" onClick={() => setStep("")} disabled={busy}>{g.cancel}</button>
+                <button key="cancel" type="button" className="gl-text" data-cancel onClick={closeStep} disabled={busy}>{g.cancel}</button>
               </>
             ) : (
               <>
-                <button key="ask" type="button" className="btn btn-sm" onClick={askPublish} disabled={busy}>{g.publish}</button>
+                <button key="ask" type="button" className="btn btn-sm" data-ask onClick={askPublish} disabled={busy}>{g.publish}</button>
                 <button type="button" className="gl-text" onClick={() => { setEditing(false); setText(cur.reply ?? ""); setErr(null); }} disabled={busy}>{g.cancel}</button>
               </>
             )}
           </div>
         </div>
       ) : (
-        <div className="gbp-actions gbr-actions" onKeyDown={ignoreKeyRepeat}>
+        <div className="gbp-actions gbr-actions" ref={del.box} onKeyDown={del.onKeyDown}>
           {step === "delete" ? (
             <>
               <button key="confirm" type="button" className="gl-text danger" onClick={() => send("DELETE")} disabled={busy}>{g.confirmDeleteReply}</button>
-              <button type="button" className="gl-text" onClick={() => setStep("")} disabled={busy}>{g.cancel}</button>
+              <button key="cancel" type="button" className="gl-text" data-cancel onClick={closeStep} disabled={busy}>{g.cancel}</button>
             </>
           ) : (
             <>
               <button type="button" className="btn alt btn-sm" onClick={() => { setEditing(true); setText(cur.reply ?? ""); }}>{cur.reply ? g.editReply : g.reply}</button>
-              {cur.reply && <button type="button" className="gl-text" onClick={() => { setStep("delete"); guard.open(); }}>{g.deleteReply}</button>}
+              {cur.reply && <button key="ask" type="button" className="gl-text" data-ask onClick={() => { setStep("delete"); guard.open(); }}>{g.deleteReply}</button>}
             </>
           )}
         </div>

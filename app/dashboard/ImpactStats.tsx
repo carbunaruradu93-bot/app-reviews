@@ -156,7 +156,7 @@ function Trend({ stats }: { stats: Stats }) {
           const tip = t.trendTip(fmtDay(d.d, t.dateLocale), d.scans, d.ratings);
           const edge = i < 3 ? " left" : i > days.length - 4 ? " right" : "";
           return (
-            <div key={d.d} className={`trend-col${edge}`} tabIndex={0} aria-label={tip}>
+            <div key={d.d} className={`trend-col${edge}`} role="img" tabIndex={0} aria-label={tip}>
               <span className="tb scans" style={h(d.scans)} />
               <span className="tb ratings" style={h(d.ratings)} />
               <span className="trend-tip" aria-hidden="true">{tip}</span>

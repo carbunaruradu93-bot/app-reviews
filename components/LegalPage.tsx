@@ -1,27 +1,34 @@
 "use client";
-// Paginile /privacy și /terms. Textele (EN/RO) sunt în lib/i18n.tsx → privacy / terms, cu marcajele
-// {app}, {domain}, {email} și linkuri [text](url). Prima randare e mereu în engleză (SSR), ca recenzenții
-// (ex. Google) să citească pagina în engleză fără JavaScript; EN/RO se schimbă din bara de sus.
+// Paginile /privacy, /terms și /accessibility. Textele (EN/RO) sunt în lib/legal.ts, cu marcajele din `fill` și linkuri
+// [text](url); datele firmei și termenele vin din lib/legal-entity.ts. Prima randare e mereu în engleză (SSR), ca
+// recenzenții (ex. Google) să citească pagina în engleză fără JavaScript; EN/RO se schimbă din bara de sus.
 // ⚠ Recomandat: revizuire juridică înainte de lansarea comercială (entitate, DPA, limitarea răspunderii).
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useI18n } from "@/lib/i18n";
-import { LEGAL, type LegalBlock } from "@/lib/legal";
+import { useI18n, type Lang } from "@/lib/i18n";
+import { LEGAL, type LegalBlock, type LegalKind, type LegalTable } from "@/lib/legal";
+import { DB_REGION, DELETION_DAYS, GDPR_EMAIL, LEGAL_ENTITY, LEGAL_UPDATED, RETENTION, SECURITY_EMAIL } from "@/lib/legal-entity";
 import { useDocTitle } from "@/components/useDocTitle";
 import SiteNav, { SiteFooter } from "@/components/SiteNav";
-import { APP_DOMAIN, APP_NAME, COMPANY_LEGAL_NAME, COMPANY_LOCATION, CONTACT_EMAIL, LEGAL_UPDATED } from "@/lib/site-config";
+import { APP_DOMAIN, APP_NAME, CONTACT_EMAIL } from "@/lib/site-config";
 
 const fmt = (d: string, locale: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString(locale, { timeZone: "Europe/Bucharest", day: "numeric", month: "long", year: "numeric" });
 
-const fill = (s: string) =>
-  s.replaceAll("{app}", APP_NAME).replaceAll("{domain}", APP_DOMAIN).replaceAll("{email}", CONTACT_EMAIL);
+const E = LEGAL_ENTITY;
+const TOKENS: Record<string, (lang: Lang) => string> = {
+  app: () => APP_NAME, domain: () => APP_DOMAIN, email: () => CONTACT_EMAIL, gdprEmail: () => GDPR_EMAIL, securityEmail: () => SECURITY_EMAIL,
+  company: () => E.name, cui: () => E.cui, reg: () => E.tradeRegister, address: () => E.address, vat: (l) => E.vat[l],
+  dbRegion: (l) => DB_REGION[l], days: () => String(DELETION_DAYS),
+  ...Object.fromEntries(Object.entries(RETENTION).map(([k, v]) => [`ret.${k}`, (l: Lang) => v[l]])),
+};
+const fill = (s: string, lang: Lang) => s.replace(/\{([a-zA-Z.]+)\}/g, (all, k: string) => TOKENS[k]?.(lang) ?? all);
 
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 
 // Text cu linkuri [text](url): doar https:, mailto: sau căi interne („/…”); restul rămâne text simplu
 function Rich({ text }: { text: string }) {
-  const s = fill(text);
+  const s = fill(text, useI18n().lang);
   const out: ReactNode[] = [];
   let last = 0;
   for (const m of s.matchAll(LINK)) {
@@ -42,15 +49,35 @@ function Rich({ text }: { text: string }) {
 function Block({ b }: { b: LegalBlock }) {
   if (typeof b === "string") return <p><Rich text={b} /></p>;
   if ("h3" in b) return <h3><Rich text={b.h3} /></h3>;
-  if ("quote" in b) return <blockquote className="legal-quote"><p><Rich text={b.quote} /></p></blockquote>;
+  // Citatul (Limited Use) rămâne în engleză și pe pagina în română: lang="en" pentru cititoarele de ecran (WCAG 3.1.2)
+  if ("quote" in b) return <blockquote className="legal-quote" lang="en"><p><Rich text={b.quote} /></p></blockquote>;
+  if ("table" in b) return <Table t={b.table} />;
   return <ul>{b.ul.map((li, i) => <li key={i}><Rich text={li} /></li>)}</ul>;
 }
 
-export default function LegalPage({ kind, year }: { kind: "privacy" | "terms"; year: number }) {
+// Pe ecrane înguste rândurile devin carduri (CSS), iar eticheta coloanei apare lângă fiecare valoare. Rolurile sunt
+// explicite, fiindcă `display:block` pe un <table> îi șterge semantica în unele browsere.
+function Table({ t }: { t: LegalTable }) {
+  return (
+    <table className="legal-table" role="table">
+      <caption><Rich text={t.caption} /></caption>
+      <thead role="rowgroup"><tr role="row">{t.head.map((h) => <th key={h} scope="col" role="columnheader">{h}</th>)}</tr></thead>
+      <tbody role="rowgroup">
+        {t.rows.map((r) => (
+          <tr key={r[0]} role="row">
+            <th scope="row" role="rowheader"><Rich text={r[0]} /></th>
+            {r.slice(1).map((c, i) => <td key={i} role="cell" data-label={t.head[i + 1]}><Rich text={c} /></td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export default function LegalPage({ kind, year }: { kind: LegalKind; year: number }) {
   const { t, lang } = useI18n();
   const doc = LEGAL[lang][kind];
   useDocTitle(doc.title);
-  const company = COMPANY_LEGAL_NAME ? [COMPANY_LEGAL_NAME, COMPANY_LOCATION].filter(Boolean).join(", ") : null;
   return (
     <div className="site">
       <SiteNav />
@@ -60,7 +87,6 @@ export default function LegalPage({ kind, year }: { kind: "privacy" | "terms"; y
           <h1>{doc.title}</h1>
           <p className="muted">{t.site.lastUpdated(fmt(LEGAL_UPDATED, lang === "en" ? "en-US" : t.dateLocale))}</p>
           <p><Rich text={doc.intro} /></p>
-          {company && <p className="muted">{company}</p>}
           <nav className="legal-toc" aria-label={t.site.legalToc}>
             <p className="legal-toc-h">{t.site.legalToc}</p>
             <ol>

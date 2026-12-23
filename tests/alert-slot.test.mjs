@@ -1,5 +1,5 @@
 // Plafoanele alertelor (SEC-01 / A1): locul se rezervă înainte de Resend. npm test
-// Ultimul test rulează migrarea 020 pe un Postgres real, cu conexiuni simultane: doar cu TEST_DATABASE_URL (CI îl setează;
+// Ultimele două teste rulează migrările 020 și 021 pe un Postgres real: doar cu TEST_DATABASE_URL (CI îl setează;
 // baza trebuie să fie de unică folosință: testul creează și șterge tabele).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -115,4 +115,50 @@ test("migration 020 on Postgres: the caps hold with simultaneous connections", {
   assert.equal(sql(`select string_agg(r.rolname, ',') from pg_roles r where r.rolname in ('anon','authenticated','service_role')
     and has_function_privilege(r.oid, 'public.reserve_alert(uuid,uuid,uuid,int,int,int,int,int)', 'execute')`), "service_role");
   sql("drop table public.alert_log, public.feedback, public.businesses cascade; drop function public.release_alert(uuid); drop function public.reserve_alert(uuid,uuid,uuid,int,int,int,int,int);");
+});
+
+// Aici, nu în alt fișier: ambele teste folosesc tabelul public.businesses, iar fișierele de test rulează în paralel
+test("migration 021 on Postgres: owners switch their own alerts, the email link can only turn them off", { skip: DB ? false : "set TEST_DATABASE_URL to a throwaway database" }, () => {
+  const file = new URL("../supabase/migrations/021_mute_alert_emails.sql", import.meta.url).pathname;
+  const sql = (s) => execFileSync("psql", [DB, "-v", "ON_ERROR_STOP=1", "-qAtc", s], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  // Rolul și utilizatorul (test.uid, în locul lui auth.uid()) durează cât tranzacția
+  const as = (role, uid, s) => sql(`begin; set local role ${role}; set local test.uid = '${uid}'; ${s}; commit;`);
+  const denied = (fn) => assert.throws(fn, /permission denied/);
+  // Interogările read-only din antetul migrării, exact cum le lipește proprietarul
+  const header = readFileSync(file, "utf8").split("\nbegin;")[0].split("\n").map((l) => l.replace(/^--\s?/, ""));
+  const query = (from) => { const a = header.findIndex((l) => l.startsWith(from)); const b = header.findIndex((l, i) => i > a && /^\s+select /.test(l)); return header.slice(b, header.findIndex((l, i) => i >= b && l.endsWith(";")) + 1).join("\n"); };
+  const [a, b] = ["00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"];
+  sql(`do $$ declare r text; begin foreach r in array array['anon','authenticated','service_role'] loop
+         if not exists (select 1 from pg_roles where rolname = r) then execute format('create role %I nologin', r); end if; end loop; end $$;
+       drop table if exists public.alert_log, public.feedback, public.businesses cascade;
+       create table public.businesses (id uuid primary key, owner_id uuid, name text, google_review_url text, logo_url text, default_lang text);
+       alter table public.businesses enable row level security;
+       create policy sel on public.businesses for select using (owner_id::text = current_setting('test.uid', true));
+       create policy upd on public.businesses for update using (owner_id::text = current_setting('test.uid', true));
+       grant usage on schema public to anon, authenticated, service_role;
+       grant select on public.businesses to authenticated, service_role;
+       grant update (google_review_url, logo_url, default_lang) on public.businesses to authenticated;
+       insert into public.businesses (id, owner_id, name) values ('${a}', '${a}', 'A'), ('${b}', '${b}', 'B');`);
+  assert.equal(sql(query("READ-ONLY CHECK FIRST")), "businesses|f|f|{default_lang,google_review_url,logo_url}|f");
+  const run = () => execFileSync("psql", [DB, "-v", "ON_ERROR_STOP=1", "-q", "-f", file], { stdio: ["ignore", "ignore", "pipe"] });
+  run();
+  assert.equal(sql(query("VERIFY AFTERWARDS")), "boolean|t|true|0|{default_lang,email_alerts,google_review_url,logo_url}|f|f|t|{service_role}");
+  const state = () => sql("select string_agg(name || email_alerts::text, ',' order by name) from public.businesses");
+  // Linkul din email: doar service_role, doar oprire
+  denied(() => as("anon", a, `select public.mute_alerts('${a}')`));
+  denied(() => as("authenticated", a, `select public.mute_alerts('${b}')`));
+  denied(() => as("service_role", "", "update public.businesses set email_alerts = true"));
+  assert.equal(as("service_role", "", `select public.mute_alerts('${a}')`), "t");
+  assert.equal(as("service_role", "", `select public.mute_alerts('${a.replace("a", "f")}')`), "f");
+  assert.equal(state(), "Afalse,Btrue");
+  run(); // rulată din nou: nu repornește alertele nimănui
+  assert.equal(state(), "Afalse,Btrue");
+  // Panoul: doar rândul lui și doar coloanele permise
+  as("authenticated", a, "update public.businesses set email_alerts = true");
+  assert.equal(state(), "Atrue,Btrue");
+  as("authenticated", a, `update public.businesses set email_alerts = false where id = '${b}'`);
+  assert.equal(state(), "Atrue,Btrue");
+  denied(() => as("authenticated", a, "update public.businesses set name = 'x'"));
+  denied(() => as("anon", a, "update public.businesses set email_alerts = false"));
+  sql("drop table public.businesses cascade; drop function public.mute_alerts(uuid);");
 });

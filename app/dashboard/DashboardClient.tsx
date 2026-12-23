@@ -12,10 +12,12 @@ import WhatsAppReply from "./WhatsAppReply";
 import ImpactStats from "./ImpactStats";
 import GoogleLinkEditor from "./GoogleLinkEditor";
 import PageLangSetting from "./PageLangSetting";
+import AlertEmailSetting from "./AlertEmailSetting";
 import GoogleConnectCard, { type GoogleConn } from "./GoogleConnectCard";
 import GoogleReviews from "./GoogleReviews";
 import type { GoogleBanner } from "@/lib/google-status";
 import ClampedMessage from "./ClampedMessage";
+import FeedbackDelete from "./FeedbackDelete";
 import { FEEDBACK_PAGE, type FeedbackCounts, type Stats } from "./stats";
 import { isAuthExpiredError } from "@/lib/auth";
 import ErrorLine, { type ErrKey } from "./ErrorLine";
@@ -24,7 +26,7 @@ import { makeSlug } from "@/lib/slug";
 import { countsAfterRemove, countsAfterResolve, isResolved, isSilent, isUnread, mergeOlderUnread, mergeServerFeedback, withOlderUnread } from "@/lib/feedback-sync";
 import { feedbackView, isSortOrder, isStarFilter, STAR_VALUES, type SortOrder, type StarFilter } from "@/lib/feedback-list";
 
-type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null; default_lang?: Lang | null };
+type Biz = { id: string; name: string; slug: string; google_review_url: string | null; logo_url: string | null; default_lang?: Lang | null; email_alerts?: boolean };
 type Item = { id: string; rating: number; message: string | null; contact: string | null; status: string; created_at: string };
 type Tab = "unread" | "resolved" | "all";
 
@@ -415,6 +417,10 @@ export default function DashboardClient({ business, initialItems, olderUnread, o
           onSaved={(url) => setBiz((b) => (b ? { ...b, google_review_url: url } : b))} />
         <PageLangSetting bizId={biz.id} value={biz.default_lang ?? null}
           onSaved={(v) => setBiz((b) => (b ? { ...b, default_lang: v } : b))} />
+        {/* Până la migrarea 021 coloana lipsește: fără comutator, alertele pleacă normal */}
+        {typeof biz.email_alerts === "boolean" && (
+          <AlertEmailSetting bizId={biz.id} value={biz.email_alerts} onSaved={(v) => setBiz((b) => (b ? { ...b, email_alerts: v } : b))} />
+        )}
       </div>
 
       {gconn && (
@@ -511,19 +517,8 @@ export default function DashboardClient({ business, initialItems, olderUnread, o
                           <CheckIcon size={14} /> {t.markResolved}
                         </button>
                       )}
-                      {confirmDel === i.id ? (
-                        <>
-                          <button type="button" className="gl-text danger" disabled={leaving.has(i.id)} onClick={() => remove(i.id)}>
-                            {t.fbConfirmDelete}
-                          </button>
-                          <button type="button" className="gl-text" onClick={() => setConfirmDel(null)}>{t.glCancel}</button>
-                        </>
-                      ) : (
-                        <button type="button" className="gl-text" disabled={leaving.has(i.id)} aria-label={t.fbDeleteAria}
-                          onClick={() => setConfirmDel(i.id)}>
-                          {t.fbDelete}
-                        </button>
-                      )}
+                      <FeedbackDelete open={confirmDel === i.id} disabled={leaving.has(i.id)}
+                        onAsk={() => setConfirmDel(i.id)} onCancel={() => setConfirmDel(null)} onConfirm={() => remove(i.id)} />
                     </div>
                   </div>
                   {/* Faza 2: aici se poate pasa actions={...} cu butonul „Generează cu AI” */}

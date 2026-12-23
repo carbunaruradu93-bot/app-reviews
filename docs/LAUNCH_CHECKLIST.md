@@ -104,6 +104,14 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 
 - [ ] **Migration 020** (`020_reserve_alert.sql`): alert email caps checked atomically before sending. Read-only check first, then the verify query (both in the file header): two rows, `security_definer = true`, `can_execute = {service_role}`. No deploy order; until it runs, `/api/notify` logs `reserve_alert is missing` and counts as before.
 
+## 3i. EU compliance: company data and migration 021
+
+- [ ] **Before merging to production**: replace every `[COMPLETAȚI: …]` value in `lib/legal-entity.ts` (company name, CUI, Trade Register no., registered office, VAT status, Supabase region, log and backup retention). They are shown on purpose in the footer, `/privacy` and `/terms`.
+- [ ] **Migration 021** (`021_mute_alert_emails.sql`): `businesses.email_alerts` + `mute_alerts`. Read-only check first, then the verify query (both in the file header). No deploy order, but run it before the merge: `/privacy` already says that owners can turn alerts off. After any re-run of 011, run 021 again.
+- [ ] `NOTIFY_WEBHOOK_SECRET` has at least 16 characters (it also signs the turn-off link).
+- [ ] After the deploy: send a test alert, check "Turn off these alerts" at the bottom, turn alerts off, then on again in the dashboard. In Gmail → Show original, the DKIM `h=` list must include `List-Unsubscribe` and `List-Unsubscribe-Post`.
+- [ ] Renew `Expires` in `public/.well-known/security.txt` before 2027-12-23.
+
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 
 - [ ] Create a dedicated Google Cloud project with the `contact@e-kudos.com` Google account. Write down the numeric **Project Number** (not the Project ID).
@@ -148,7 +156,7 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 
 ## 7. Pre-pilot review & cleanup
 
-- [ ] Before billing: once the company exists, set `COMPANY_LEGAL_NAME` and `COMPANY_LOCATION` in `lib/site-config.ts` (until then they are `null` and the pages show `e-Kudos`), and add the registration number (CUI) and registered address to the Privacy Policy and Terms.
+- [ ] Before billing: fill in the company data in `lib/legal-entity.ts` (§3i), and check that "VAT included" on `/pricing` matches the VAT status.
 - [x] Privacy Policy and Terms rewritten (2026-12-18) for the Google Business Profile API / OAuth review: Limited Use disclosure, controller/processor roles, subprocessors, provider logs, retention, GDPR rights, no review gating.
 - [ ] Have a lawyer review `/privacy` and `/terms` before commercial launch (especially the liability cap in Terms §9, the DPA you offer on request, and governing law).
 - [ ] Make sure `contact@e-kudos.com` really receives mail (Cloudflare Email Routing, §2): the Privacy Policy names Cloudflare as forwarding it, and Google reviewers may write to it.

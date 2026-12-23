@@ -460,24 +460,25 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
           <label htmlFor="c">{t.phoneOptional}</label>
           <input id="c" type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="tel"
             value={contact}
-            aria-invalid={showPhoneErr} aria-describedby={showPhoneErr ? "c-hint c-privacy c-err" : "c-hint c-privacy"}
+            aria-invalid={showPhoneErr} aria-describedby={showPhoneErr ? "c-hint c-err" : "c-hint"}
             onChange={(e) => setContact(digitsOnly(e.target.value))}
             onPaste={onPhonePaste}
             onBlur={() => setPhoneTouched(true)} />
           <p id="c-hint" className="muted hint">{t.phoneHint(name)}</p>
-          {/* Informarea de la colectare (art. 13 GDPR): cine primește datele și unde e politica */}
-          <p id="c-privacy" className="muted hint privacy-note">
-            {t.privacyNote(name, APP_NAME)}{" "}
-            <Link href="/privacy" prefetch={false} target="_blank" rel="noopener">{t.privacyLink}</Link>
-          </p>
           {showPhoneErr && <p id="c-err" role="alert" className="err field-err">{t.phoneInvalid}</p>}
           {/* Honeypot anti-spam: ascuns vizual și pentru cititoarele de ecran, sărit de Tab */}
           <div className="hp" aria-hidden="true">
             <label htmlFor="website">{t.honeypot}</label>
             <input id="website" name="website" ref={honeypot} type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
           </div>
+          {/* Informarea de la colectare (art. 13 GDPR), chiar lângă „Trimite”: cine primește datele și unde e politica.
+              Filă nouă, ca textul completat să nu se piardă. */}
+          <p id="c-privacy" className="muted hint privacy-note">
+            {t.privacyNote(name, APP_NAME)}{" "}
+            <Link href="/privacy" prefetch={false} target="_blank" rel="noopener noreferrer">{t.privacyLink}</Link>
+          </p>
           <button className="btn btn-block" disabled={!msg.trim() || sending} aria-busy={sending} onClick={submit}
-            aria-describedby={msg.trim() ? undefined : "m-req"}>
+            aria-describedby={msg.trim() ? "c-privacy" : "m-req c-privacy"}>
             {verifying && sending ? t.verifying : sending ? t.sending : t.sendFeedback}
           </button>
           {/* De ce e dezactivat butonul: fără mesaj nu e nimic de trimis (nota e deja salvată) */}
@@ -499,7 +500,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
     </div>
     {/* Discret, sub card: politica de confidențialitate (filă nouă, ca nota să nu se piardă) */}
     <p className="r-foot">
-      <Link href="/privacy" prefetch={false} target="_blank" rel="noopener">{t.privacyLink}</Link>
+      <Link href="/privacy" prefetch={false} target="_blank" rel="noopener noreferrer">{t.privacyLink}</Link>
     </p>
     </>
   );

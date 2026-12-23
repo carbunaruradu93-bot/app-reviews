@@ -9,8 +9,9 @@ import BrandMark from "./BrandMark";
 // Cadrul comun pentru /login și /reset-password: bara ca pe „/”, card centrat, notă legală.
 // Rădăcina .site ascunde bara .top a aplicației (vezi globals.css).
 // onBrandClick: /reset-password închide întâi sesiunea de resetare, apoi merge la „/”.
-export default function AuthShell({ children, onBrandClick }: {
-  children: React.ReactNode; onBrandClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+// legalNote={false}: pagini fără cont sau acord (ex. /alerts/unsubscribe).
+export default function AuthShell({ children, onBrandClick, legalNote = true }: {
+  children: React.ReactNode; onBrandClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void; legalNote?: boolean;
 }) {
   const { t } = useI18n();
   const a = t.auth;
@@ -27,9 +28,11 @@ export default function AuthShell({ children, onBrandClick }: {
       </header>
       <div className="auth-wrap">
         <div className="card auth-card">{children}</div>
-        <p className="muted auth-legal">
-          {a.legal} <Link href="/terms">{a.terms}</Link> {a.and} <Link href="/privacy">{a.privacy}</Link>.
-        </p>
+        {legalNote && (
+          <p className="muted auth-legal">
+            {a.legal} <Link href="/terms">{a.terms}</Link> {a.and} <Link href="/privacy">{a.privacy}</Link>.
+          </p>
+        )}
       </div>
     </div>
   );

@@ -1,19 +1,86 @@
-// Documentele legale (/privacy, /terms), EN/RO, randate de components/LegalPage.tsx.
+// Documentele legale (/privacy, /terms, /accessibility), EN/RO, randate de components/LegalPage.tsx.
 // Separat de lib/i18n.tsx: altfel intră în JavaScript-ul fiecărei pagini (inclusiv /r/[slug]).
-// Marcaje: {app}, {domain}, {email} se înlocuiesc în LegalPage; [text](url) devine link
-// (https:, mailto: sau cale internă). Blocuri: text, { h3 }, { ul }, { quote }.
+// Marcaje: {app}, {domain}, {email} și datele firmei din lib/legal-entity.ts ({company}, {cui}, {ret.feedback}…)
+// se înlocuiesc în LegalPage; [text](url) devine link (https:, mailto: sau cale internă).
+// Blocuri: text, { h3 }, { ul }, { quote } (mereu în engleză), { table }.
 // Dezvăluirea Google API Services Limited Use rămâne în engleză în ambele limbi.
 import type { Lang } from "./lang";
 
-export type LegalBlock = string | { h3: string } | { ul: string[] } | { quote: string };
+export type LegalTable = { caption: string; head: string[]; rows: string[][] };
+export type LegalBlock = string | { h3: string } | { ul: string[] } | { quote: string } | { table: LegalTable };
 export type LegalDoc = {
   title: string;
   intro: string;
   sections: { id: string; h: string; body: LegalBlock[] }[];
   contactLabel: string;
 };
-type LegalDocs = { privacy: LegalDoc; terms: LegalDoc };
+export type LegalKind = "privacy" | "terms" | "accessibility";
+type LegalDocs = Record<LegalKind, LegalDoc>;
 const legalDoc = (d: LegalDoc) => d;
+
+// Tot ce ține site-ul în browser (cookie-uri, localStorage, sessionStorage), 1:1 cu codul: tests/compliance.test.mjs
+// caută în cod cheile scrise și pică dacă lista de aici rămâne în urmă. Prima coloană = numele cheii.
+// Durata de 400 de zile e cea implicită din @supabase/ssr. `<slug>` = adresa paginii afacerii.
+const STORAGE: { name: string; where: "cookie" | "local" | "session"; en: [string, string]; ro: [string, string]; by?: "supabase"; stats?: true }[] = [
+  { name: "sb-<project>-auth-token", where: "cookie", by: "supabase",
+    en: ["Keeps a business user signed in (may be split into parts .0, .1).", "Until sign-out; at most 400 days since the last use"],
+    ro: ["Ține utilizatorul de business autentificat (poate fi împărțit în părți .0, .1).", "Până la deconectare; cel mult 400 de zile de la ultima folosire"] },
+  { name: "sb-<project>-auth-token-…-code-verifier", where: "cookie", by: "supabase",
+    en: ["Set when you create an account, ask for a password reset or use Google sign-in: ties the link you get to the browser that asked for it (PKCE).", "Until the link is used or you sign out; at most 400 days"],
+    ro: ["Setat când creezi un cont, ceri resetarea parolei sau folosești autentificarea cu Google: leagă linkul primit de browserul care l-a cerut (PKCE).", "Până când linkul este folosit sau te deconectezi; cel mult 400 de zile"] },
+  { name: "ek_recovery", where: "cookie",
+    en: ["Set after you open a password reset link: that session can only change the password.", "Valid for 15 minutes; deleted when you finish. An unfinished one stays at most 30 days, only so that we can close that session"],
+    ro: ["Setat după ce deschizi un link de resetare a parolei: sesiunea poate doar să schimbe parola.", "Valabil 15 minute; șters la final. Unul neterminat rămâne cel mult 30 de zile, doar ca să putem închide acea sesiune"] },
+  { name: "ek_goauth", where: "cookie",
+    en: ["Encrypted; protects the step in which a business user connects Google Business Profile.", "10 minutes"],
+    ro: ["Criptat; protejează pasul în care un utilizator de business conectează Google Business Profile.", "10 minute"] },
+  { name: "lang", where: "local",
+    en: ["Your language choice (EN/RO), saved when you switch it.", "Until you clear the browser data"],
+    ro: ["Limba aleasă (EN/RO), salvată când o schimbi.", "Până când ștergi datele browserului"] },
+  { name: "theme", where: "local",
+    en: ["Your light or dark theme choice, saved when you switch it.", "Until you clear the browser data"],
+    ro: ["Tema aleasă (luminoasă sau întunecată), salvată când o schimbi.", "Până când ștergi datele browserului"] },
+  { name: "feedback-sent:<slug>", where: "local",
+    en: ["On a review page: the time of your last message, to prevent sending it twice within 45 seconds.", "Until you clear the browser data"],
+    ro: ["Pe pagina de recenzie: ora ultimului mesaj trimis, ca să nu fie trimis de două ori în 45 de secunde.", "Până când ștergi datele browserului"] },
+  { name: "feedback-id:<slug>", where: "session",
+    en: ["On a review page: the identifier of the rating you just gave, so you can change it during the same visit.", "Until you close the tab"],
+    ro: ["Pe pagina de recenzie: identificatorul notei tocmai date, ca să o poți schimba în aceeași vizită.", "Până când închizi fila"] },
+  { name: "feedback-visit:<slug>", where: "session",
+    en: ["On a review page: a signed pass for that rating, so the anti-bot check isn’t repeated at every tap.", "Until you close the tab (the pass works for 55 minutes)"],
+    ro: ["Pe pagina de recenzie: un permis semnat pentru acea notă, ca verificarea anti-bot să nu se repete la fiecare atingere.", "Până când închizi fila (permisul este valabil 55 de minute)"] },
+  { name: "feedback-at:<slug>", where: "session",
+    en: ["On a review page: the time of the last save, to start a new visit after a long pause (shared tablets).", "Until you close the tab"],
+    ro: ["Pe pagina de recenzie: ora ultimei salvări, ca să înceapă o vizită nouă după o pauză lungă (tablete comune).", "Până când închizi fila"] },
+  { name: "feedback-msg:<slug>", where: "session",
+    en: ["On a review page: marks that the message was sent, so the next visit starts clean.", "Until you close the tab"],
+    ro: ["Pe pagina de recenzie: marchează că mesajul a fost trimis, ca următoarea vizită să înceapă de la zero.", "Până când închizi fila"] },
+  { name: "funnel:view:<slug>", where: "session", stats: true,
+    en: ["On a review page: marks that this visit was counted, so a reload isn’t counted again. Contains no identifier.", "Until you close the tab"],
+    ro: ["Pe pagina de recenzie: marchează că vizita a fost numărată, ca o reîncărcare să nu o numere din nou. Nu conține niciun identificator.", "Până când închizi fila"] },
+  { name: "funnel:google_click:<slug>", where: "session", stats: true,
+    en: ["On a review page: marks that the click on the Google button was counted. Contains no identifier.", "Until you close the tab"],
+    ro: ["Pe pagina de recenzie: marchează că clicul pe butonul Google a fost numărat. Nu conține niciun identificator.", "Până când închizi fila"] },
+];
+const STORAGE_LABELS = {
+  en: {
+    caption: "Cookies and browser storage used by {app}", head: ["Name", "Type", "Purpose", "Kept for", "Set by", "Category"],
+    cookie: "Cookie", local: "Local storage", session: "Session storage", own: "{app}", supabase: "{app}, through the Supabase library",
+    needed: "Strictly necessary", stats: "Anonymous visit count, first party",
+  },
+  ro: {
+    caption: "Cookie-uri și stocare în browser folosite de {app}", head: ["Nume", "Tip", "Scop", "Durată", "Setat de", "Categorie"],
+    cookie: "Cookie", local: "Stocare locală", session: "Stocare de sesiune", own: "{app}", supabase: "{app}, prin biblioteca Supabase",
+    needed: "Strict necesar", stats: "Numărare anonimă a vizitelor, proprie",
+  },
+} as const;
+const storageTable = (lang: Lang): LegalTable => {
+  const l = STORAGE_LABELS[lang];
+  return {
+    caption: l.caption, head: [...l.head],
+    rows: STORAGE.map((s) => [s.name, l[s.where], ...s[lang], s.by ? l.supabase : l.own, s.stats ? l.stats : l.needed]),
+  };
+};
 
 const en: LegalDocs = {
   privacy: legalDoc({
@@ -21,13 +88,14 @@ const en: LegalDocs = {
     intro: "This Privacy Policy explains how {app} ([{domain}]({domain})) collects, uses, shares and protects personal data when you use our website and service. For any privacy question or data request, contact us at [{email}](mailto:{email}).",
     sections: [
       { id: "who-we-are", h: "1. Who we are and how to contact us", body: [
-        "{app} is an online service that helps local businesses collect customer feedback, follow their review activity and manage replies from one dashboard. The service and the website {domain} are operated by {app}.",
-        "Contact for all privacy questions, data access and deletion requests: [{email}](mailto:{email}).",
+        "{app} is an online service that helps local businesses collect customer feedback, follow their review activity and manage replies from one dashboard. The service and the website {domain} are operated by:",
+        { ul: ["{company}", "Tax ID (CUI): {cui}", "Trade Register no.: {reg}", "Registered office: {address}", "VAT: {vat}"] },
+        "Contact for all privacy questions, data access and deletion requests: [{gdprEmail}](mailto:{gdprEmail}). Security reports: [{securityEmail}](mailto:{securityEmail}).",
       ] },
       { id: "roles", h: "2. Our role under the GDPR: controller and processor", body: [
         { ul: [
-          "{app} is the data controller for the data of business users (account, authentication, communication with us) and for the data we process to keep the service secure and reliable.",
-          "{app} is a data processor for customer feedback submitted through a business’s {app} page, and for Google Business Profile data processed on the business’s instructions. For this data the business is the data controller: it decides why the data is collected, and we process it only to provide the service to that business.",
+          "{app} is the data controller for the data of business users (account, authentication, settings, communication with us and, once paid plans start, billing) and for the data we process to keep the service secure and reliable.",
+          "{app} is a data processor for customer feedback (rating, message, phone number) submitted through a business’s {app} page, at {domain}/r/…, and for Google Business Profile data processed on the business’s instructions. For this data the business is the data controller: it decides why the data is collected, and we process it only to provide the service to that business.",
         ] },
         "Business customers can request a Data Processing Addendum (DPA) by writing to [{email}](mailto:{email}).",
         "If you left feedback for a business, you can exercise your rights with that business directly or write to us, and we will forward or handle your request.",
@@ -37,8 +105,9 @@ const en: LegalDocs = {
         { ul: [
           "Email address and password. Authentication is handled by Supabase Auth; the password is stored only as a secure hash and we never see it in plain text.",
           "If you choose “Continue with Google”, the basic profile information Google shares for sign-in: email address, name and profile picture.",
-          "The business profile and settings you enter: business name, public page address, Google review link, optional logo and page language. The business name, logo and Google review link are shown publicly on your review page.",
+          "The business profile and settings you enter: business name, public page address, Google review link, optional logo, page language, dashboard language and whether you want email alerts. The business name, logo and Google review link are shown publicly on your review page.",
           "Messages you send us.",
+          "A record of the alert emails sent or not sent to you: which feedback, when and, if it failed, a technical reason. It does not contain the message or your email address.",
         ] },
         { h3: "Customer feedback data" },
         "When a customer opens a business’s review page ({domain}/r/…) and chooses to rate their visit, we process the star rating (1–5), the date and time and, only if the customer chooses to add them, a written message and a phone number so the business can follow up. We do not ask customers for their name, email address or an account. The message and phone number are always optional.",
@@ -55,16 +124,17 @@ const en: LegalDocs = {
         "We request only what is needed to show your reviews and to publish, edit or delete the replies you approve. We never post, change or delete anything on Google without your explicit action in the dashboard.",
         { h3: "Technical data, cookies and browser storage" },
         { ul: [
-          "Essential cookies, for signed-in business users only: Supabase Auth session cookies that keep you signed in, a short-lived cookie (15 minutes) set only after you open a password reset link, and an encrypted security cookie (10 minutes) set only while you connect Google, to protect the connection step. They are strictly necessary and are not used for tracking.",
-          "Browser storage (not cookies): your language and theme choice; on review pages, a per-tab marker so the same visit is not counted twice, the identifier of the rating just given so it can be changed during the same visit, and the time of the last feedback sent, to prevent repeated submissions.",
           "Server and security logs kept by our hosting and database providers (for example IP address, browser type, requested page and time), used for security, abuse prevention and troubleshooting.",
-          "We do not use advertising cookies, analytics or tracking cookies, or third-party trackers.",
+          "Your IP address is also used for a short time in the server’s memory to limit repeated requests, and is sent to Cloudflare for the bot check on review pages. We do not save it in our database.",
+          "We do not use advertising cookies, analytics or tracking cookies, or third-party trackers. That is why there is no cookie banner. The full list of what we keep in your browser is below.",
         ] },
+        { table: storageTable("en") },
+        "Review pages also load Cloudflare Turnstile, the bot check, in its own frame from challenges.cloudflare.com. Our code does not set or read any cookie for it. If Cloudflare needs a technical cookie for that check, Cloudflare sets it, as described in its [Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/).",
       ] },
       { id: "how-we-use", h: "4. How we use data and our legal bases", body: [
         { ul: [
           "To provide the service (performance of a contract, GDPR Art. 6(1)(b)): create and secure your account, show your feedback, statistics and QR materials in the dashboard, and let you follow up with customers who chose to leave a phone number.",
-          "To send transactional email notifications (performance of a contract): when a customer leaves a written message with a rating that needs attention, we email the business owner so they can respond promptly. These emails are sent through Resend and contain the business name, the rating, the message, the time and any phone number the customer chose to give.",
+          "To send transactional email notifications (performance of a contract): when a customer leaves a written message with a rating that needs attention, we email the business owner so they can respond promptly. These emails are sent through Resend and contain the business name, the rating, the message, the time and any phone number the customer chose to give. The owner can turn them off in the dashboard or from the link in each alert; account emails (confirmation, password reset) are not affected.",
           "If you connect Google Business Profile (your consent, Art. 6(1)(a), and performance of a contract): show your Google reviews and rating summary in the dashboard, and publish, edit or delete on Google only the replies you have written or reviewed and explicitly confirmed.",
           "Optional AI-assisted reply drafts (planned, only when you ask for a draft; performance of a contract): the minimum text needed is used to generate a suggested reply. Drafts are never posted or sent automatically; you review, edit and approve every reply.",
           "Security, abuse prevention and reliability (legitimate interests, Art. 6(1)(f)): rate limits, spam protection, logs and troubleshooting.",
@@ -98,25 +168,31 @@ const en: LegalDocs = {
         "No system is perfectly secure, but we work to protect your data and will notify affected users and the competent authority of a personal data breach where the law requires it.",
       ] },
       { id: "subprocessors", h: "7. Service providers (subprocessors) and international transfers", body: [
-        { ul: [
-          "[Vercel](https://vercel.com): website hosting and serverless functions.",
-          "[Supabase](https://supabase.com): database, authentication and file storage (business logos).",
-          "[Resend](https://resend.com): delivery of transactional email notifications.",
-          "[Cloudflare](https://www.cloudflare.com): domain name (DNS) services, forwarding of emails sent to {email} and bot protection on review pages (Cloudflare Turnstile, which checks technical data such as the IP address and browser characteristics to tell people from automated traffic).",
-          "Google: Google sign-in, if you choose it, and the Google Business Profile API, if you connect it.",
-        ] },
+        { table: { caption: "Providers that process personal data for {app}", head: ["Provider", "What for", "Data", "Where"], rows: [
+          ["[Vercel](https://vercel.com/legal/dpa)", "Website hosting and server functions", "Everything sent to the site passes through it; logs with IP address, browser type, page and time", "USA and Vercel’s worldwide network"],
+          ["[Supabase](https://supabase.com/legal/customer-resources/data-processing-addendum)", "Database, authentication and file storage", "Accounts, business profiles, logos, customer feedback, anonymous counts, encrypted Google tokens and Google reviews", "Our database: {dbRegion}. The company also has operations in the USA"],
+          ["[Resend](https://resend.com/legal/dpa)", "Sending emails: feedback alerts and account emails", "The owner’s email address and the content of the email (for alerts: business name, rating, message, time and phone number, if given)", "USA"],
+          ["[Cloudflare](https://www.cloudflare.com/cloudflare-customer-dpa/)", "Domain name (DNS), forwarding of emails sent to {email}, bot check on review pages (Turnstile)", "The emails you send us; for the bot check, technical data such as the IP address and browser characteristics. Cloudflare is itself a controller for the part of this data it uses to improve Turnstile", "USA and worldwide"],
+          ["[Google](https://policies.google.com/privacy)", "Google sign-in, if available and you choose it; Google Business Profile API, if you connect it", "The data described in sections 3 and 5", "Worldwide, including the USA"],
+        ] } },
+        "Two services receive data only through your own action and are not our subprocessors: Google, when a customer taps the Google review button and leaves our site, and WhatsApp (Meta), when a business user taps “Reply on WhatsApp”, which opens WhatsApp with the customer’s phone number and the reply text. Their own privacy policies apply.",
         "We do not currently use any AI provider, analytics service or advertising network. We will update this list before adding a new provider that processes personal data.",
-        "These providers may process data outside your country and outside the European Economic Area, for example in the United States. Such transfers rely on appropriate safeguards, such as the European Commission’s Standard Contractual Clauses or an adequacy decision (for example the EU–U.S. Data Privacy Framework, where the provider is certified).",
+        "These providers may process data outside your country and outside the European Economic Area (EEA), mainly in the United States. Such transfers rely on appropriate safeguards: the European Commission’s Standard Contractual Clauses included in the provider’s data processing agreement, or an adequacy decision (the EU–U.S. Data Privacy Framework, where the provider is certified). Write to us if you want to know which one applies to a provider.",
       ] },
       { id: "retention", h: "8. Data retention, disconnecting Google and deletion", body: [
         { ul: [
-          "Account, business profile and feedback data are kept while the account is active, unless you or the business ask us to delete them earlier, and longer only where the law requires it.",
-          "Anonymous visit and click counts are kept as long as the business account exists.",
-          "Server and security logs are kept for a limited period by our providers, under their own retention policies.",
+          "Account and business profile, including the logo: while the account is active.",
+          "Customer feedback (rating, message, phone number): {ret.feedback}.",
+          "Anonymous visit and click counts: {ret.funnelEvents}.",
+          "Records of alert emails: {ret.alertLog}.",
+          "Server and security logs, at our hosting and database providers: {ret.providerLogs}.",
+          "Database backups: {ret.backups}.",
+          "Data of a deleted account: {ret.deletedAccounts}; it can remain in backups until they expire. We keep data longer only where the law requires it (for example invoices, once paid plans start).",
           "Google data: Google review data is kept while Google is connected and is refreshed from Google; reviews removed on Google are deleted at the next complete refresh, and choosing another location deletes the previous location’s reviews.",
           "Disconnecting Google: you can disconnect Google at any time from the dashboard (Disconnect), or revoke {app}’s access in your [Google Account permissions](https://myaccount.google.com/permissions). When you disconnect, we ask Google to revoke our access and immediately delete the stored tokens and Google review data; if access is revoked on Google’s side, we delete them the next time the connection is used.",
         ] },
-        "Deletion requests: business users can ask us to delete their account by writing to [{email}](mailto:{email}) from the account’s email address. Customers who left feedback can ask for their rating, message or phone number to be deleted, by contacting the business or by writing to us with the business name and the approximate date and time. Business users can also delete an individual feedback entry themselves from the dashboard. We complete deletion within 30 days, including any connected Google data and tokens. Copies in our providers’ backups are removed as those backups expire, and we keep data longer only where the law requires it.",
+        "The dashboard does not have a button for deleting the account or for downloading all its data yet. Business users can ask for either by writing to [{gdprEmail}](mailto:{gdprEmail}) from the account’s email address; we do it by hand, including the logo files, and answer within {days} days at most.",
+        "Customers who left feedback can ask for their rating, message or phone number to be deleted, by contacting the business or by writing to us with the business name and the approximate date and time. Business users can also delete an individual feedback entry themselves from the dashboard. We complete deletion within {days} days, including any connected Google data and tokens.",
       ] },
       { id: "rights", h: "9. Your rights", body: [
         "Under the GDPR and applicable law, you have the right to:",
@@ -129,7 +205,7 @@ const en: LegalDocs = {
           "object to processing based on legitimate interests;",
           "withdraw your consent at any time (for example by revoking Google access), without affecting processing carried out before.",
         ] },
-        "To exercise these rights, write to [{email}](mailto:{email}). We answer within one month, which the law allows us to extend in some cases, and we may ask you to confirm your identity. Where we act as a processor for a business, we forward your request to that business or help it respond.",
+        "To exercise these rights, write to [{gdprEmail}](mailto:{gdprEmail}). It is free. We answer within {days} days at most; if a complex request needs longer, as the law allows, we tell you why within that time. We may ask you to confirm your identity. Where we act as a processor for a business, we forward your request to that business or help it respond.",
         "You also have the right to lodge a complaint with a supervisory authority: in Romania, the [National Supervisory Authority for Personal Data Processing (ANSPDCP)](https://www.dataprotection.ro), or the authority of the EU country where you live or work.",
       ] },
       { id: "children", h: "10. Children", body: [
@@ -146,9 +222,12 @@ const en: LegalDocs = {
     intro: "These Terms of Service (“Terms”) govern your use of {app} ([{domain}]({domain})). By creating an account or using the service you agree to these Terms. If you use {app} on behalf of a business, you accept them for that business.",
     sections: [
       { id: "service", h: "1. The service", body: [
+        "The service is operated by {company}, Tax ID (CUI) {cui}, Trade Register no. {reg}, registered office: {address} (“{app}”, “we”).",
+        "{app} is a business-to-business (B2B) service. Accounts are only for companies and professionals who use it for their trade or profession, not for consumers.",
         "{app} helps local businesses collect customer feedback through a QR code or link, receive email notifications about new written feedback, follow their review activity and manage replies. If you connect your Google Business Profile, you can also see your Google reviews in the dashboard and publish replies to them after you confirm each one. Optional AI-assisted reply drafts are planned.",
         "Every customer who uses a business’s {app} page sees the same, neutral invitation to leave a public Google review, whatever rating they give. Sending private feedback to the business is optional and never replaces or blocks access to Google reviews.",
         "Pilot: {app} is currently in a pilot phase and is offered free of charge. Features may change, be added or be removed. If we introduce paid plans or change pricing, we will tell you in advance, and nothing will be charged without your agreement.",
+        "Beta: the Google Business Profile features are in Beta, by invitation, until Google completes its verification of {app}. During the Beta the Google connection expires every 7 days: the synced Google reviews are cleared, and they load again after you reconnect from the dashboard. Beta features may change or stop, and we do not promise their availability.",
       ] },
       { id: "accounts", h: "2. Eligibility, account security and Google authorization", body: [
         { ul: [
@@ -175,6 +254,7 @@ const en: LegalDocs = {
           "pressure customers to change or remove their reviews.",
         ] },
         "We may suspend accounts that break these rules.",
+        "{app} is an independent service. It is not affiliated with, endorsed by or sponsored by Google. Google and Google Business Profile are trademarks of Google LLC.",
       ] },
       { id: "acceptable-use", h: "5. Acceptable use", body: [
         "You must not:",
@@ -213,6 +293,40 @@ const en: LegalDocs = {
     ],
     contactLabel: "Contact:",
   }),
+  accessibility: legalDoc({
+    title: "Accessibility",
+    intro: "We want everyone to be able to rate a visit, read our pages and use the {app} dashboard, including people who use a keyboard, a screen reader, zoom or high contrast.",
+    sections: [
+      { id: "target", h: "1. Our target", body: [
+        "We aim for level AA of the Web Content Accessibility Guidelines (WCAG) 2.1, and also for the level AA criteria added in WCAG 2.2.",
+      ] },
+      { id: "status", h: "2. Where we are now", body: [
+        "We check the pages ourselves, with automated tests (axe-core) and by keyboard, in English and Romanian, in the light and dark themes and on screens from 320 px wide. No independent audit has been made yet, so we do not claim full conformance.",
+        { ul: [
+          "The 1–5 star rating works with the keyboard: arrow keys change it, Enter or Space selects it, and screen readers announce each star.",
+          "The language of the page is announced correctly in English and Romanian.",
+          "Errors and confirmations are announced, and Esc closes dialogs and cancels confirmations.",
+          "Animations are turned off if your device asks for reduced motion.",
+        ] },
+      ] },
+      { id: "limits", h: "3. Known limits", body: [
+        { ul: [
+          "Printed QR cards, and the PDF you can save from the print window, are made for paper: the PDF is created by your browser and may not be readable by a screen reader. The same review page can always be opened from its link.",
+          "The bot check on review pages (Cloudflare Turnstile) comes from Cloudflare. It is usually invisible; if it asks for an action, we do not control how accessible that step is.",
+          "Business names, logos and messages come from businesses and their customers, and we cannot guarantee their quality.",
+          "Google and WhatsApp pages opened from {app} are not under our control.",
+          "We have not tested with every combination of browser and screen reader.",
+        ] },
+      ] },
+      { id: "law", h: "4. Legal context", body: [
+        "{app} is a service for businesses (B2B). The European Accessibility Act (Directive (EU) 2019/882, in Romania Law no. 232/2022) covers certain products and services for consumers, and exempts microenterprises that provide services. Depending on the case, these rules may not apply to {app}. We keep the target above in any case, because the review pages are used by any customer.",
+      ] },
+      { id: "feedback", h: "5. Tell us about a problem", body: [
+        "Write to [{email}](mailto:{email}) with the address of the page, what you were trying to do and, if you want, the browser and assistive technology you use. If you cannot use a page, tell us what you need and we will help you by email.",
+      ] },
+    ],
+    contactLabel: "Accessibility reports:",
+  }),
 };
 
 const ro: LegalDocs = {
@@ -221,13 +335,14 @@ const ro: LegalDocs = {
     intro: "Această politică explică modul în care {app} ([{domain}]({domain})) colectează, folosește, transmite și protejează datele personale atunci când folosești site-ul și serviciul nostru. Pentru orice întrebare sau cerere privind datele, scrie-ne la [{email}](mailto:{email}).",
     sections: [
       { id: "who-we-are", h: "1. Cine suntem și cum ne contactezi", body: [
-        "{app} este un serviciu online care ajută afacerile locale să colecteze feedback de la clienți, să își urmărească activitatea de recenzii și să gestioneze răspunsurile dintr-un singur panou. Serviciul și site-ul {domain} sunt operate de {app}.",
-        "Contact pentru întrebări despre confidențialitate și cereri de acces sau ștergere a datelor: [{email}](mailto:{email}).",
+        "{app} este un serviciu online care ajută afacerile locale să colecteze feedback de la clienți, să își urmărească activitatea de recenzii și să gestioneze răspunsurile dintr-un singur panou. Serviciul și site-ul {domain} sunt operate de:",
+        { ul: ["{company}", "CUI: {cui}", "Nr. Registrul Comerțului: {reg}", "Sediu social: {address}", "TVA: {vat}"] },
+        "Contact pentru întrebări despre confidențialitate și cereri de acces sau ștergere a datelor: [{gdprEmail}](mailto:{gdprEmail}). Sesizări de securitate: [{securityEmail}](mailto:{securityEmail}).",
       ] },
       { id: "roles", h: "2. Rolul nostru conform GDPR: operator și persoană împuternicită", body: [
         { ul: [
-          "{app} este operator pentru datele utilizatorilor de business (cont, autentificare, comunicarea cu noi) și pentru datele prelucrate ca serviciul să rămână sigur și fiabil.",
-          "{app} este persoană împuternicită pentru feedbackul trimis de clienți prin pagina {app} a unei afaceri și pentru datele Google Business Profile prelucrate la instrucțiunile afacerii. Pentru aceste date, afacerea este operatorul: ea decide de ce sunt colectate, iar noi le prelucrăm doar ca să îi furnizăm serviciul.",
+          "{app} este operator pentru datele utilizatorilor de business (cont, autentificare, setări, comunicarea cu noi și, după pornirea planurilor plătite, facturare) și pentru datele prelucrate ca serviciul să rămână sigur și fiabil.",
+          "{app} este persoană împuternicită pentru feedbackul clienților (notă, mesaj, telefon) trimis prin pagina {app} a unei afaceri, la {domain}/r/…, și pentru datele Google Business Profile prelucrate la instrucțiunile afacerii. Pentru aceste date, afacerea este operatorul: ea decide de ce sunt colectate, iar noi le prelucrăm doar ca să îi furnizăm serviciul.",
         ] },
         "Clienții business pot cere un acord de prelucrare a datelor (DPA) la [{email}](mailto:{email}).",
         "Dacă ai lăsat feedback unei afaceri, îți poți exercita drepturile direct față de acea afacere sau ne poți scrie, iar noi îi transmitem cererea sau o soluționăm.",
@@ -237,8 +352,9 @@ const ro: LegalDocs = {
         { ul: [
           "Adresa de email și parola. Autentificarea este gestionată de Supabase Auth; parola este stocată doar ca hash securizat și nu o vedem niciodată în clar.",
           "Dacă alegi „Continuă cu Google”, informațiile de profil de bază pe care Google le transmite la autentificare: adresa de email, numele și fotografia de profil.",
-          "Profilul afacerii și setările introduse: numele afacerii, adresa paginii publice, linkul de recenzie Google, logoul opțional și limba paginii. Numele afacerii, logoul și linkul de recenzie Google sunt afișate public pe pagina ta de recenzie.",
+          "Profilul afacerii și setările introduse: numele afacerii, adresa paginii publice, linkul de recenzie Google, logoul opțional, limba paginii, limba panoului și dacă vrei alerte prin email. Numele afacerii, logoul și linkul de recenzie Google sunt afișate public pe pagina ta de recenzie.",
           "Mesajele pe care ni le trimiți.",
+          "O evidență a emailurilor de alertă trimise sau netrimise către tine: pentru ce feedback, când și, dacă au eșuat, un motiv tehnic. Nu conține mesajul sau adresa ta de email.",
         ] },
         { h3: "Datele din feedbackul clienților" },
         "Când un client deschide pagina de recenzie a unei afaceri ({domain}/r/…) și alege să noteze vizita, prelucrăm nota (1–5 stele), data și ora și, doar dacă clientul alege să le adauge, un mesaj scris și un număr de telefon, ca afacerea să poată reveni la el. Nu le cerem clienților numele, adresa de email sau un cont. Mesajul și telefonul sunt întotdeauna opționale.",
@@ -255,16 +371,17 @@ const ro: LegalDocs = {
         "Cerem doar ce este necesar pentru a-ți afișa recenziile și a publica, modifica sau șterge răspunsurile pe care le aprobi. Nu publicăm, nu modificăm și nu ștergem nimic pe Google fără o acțiune explicită a ta în panou.",
         { h3: "Date tehnice, cookie-uri și stocare în browser" },
         { ul: [
-          "Cookie-uri esențiale, doar pentru utilizatorii de business autentificați: cookie-urile de sesiune Supabase Auth care te mențin conectat un cookie de scurtă durată (15 minute) setat doar după ce deschizi un link de resetare a parolei și un cookie de securitate criptat (10 minute) setat doar cât timp conectezi Google, pentru a proteja pasul de conectare. Sunt strict necesare și nu sunt folosite pentru urmărire.",
-          "Stocare în browser (nu cookie-uri): limba și tema alese; pe paginile de recenzie, un marcaj per filă ca aceeași vizită să nu fie numărată de două ori, identificatorul notei date, ca să poată fi modificată în aceeași vizită, și ora ultimului feedback trimis, pentru a preveni trimiterile repetate.",
           "Jurnale de server și de securitate păstrate de furnizorii de găzduire și de bază de date (de exemplu adresa IP, tipul browserului, pagina accesată și ora), folosite pentru securitate, prevenirea abuzurilor și depanare.",
-          "Nu folosim cookie-uri de publicitate, de analiză sau de urmărire și nici instrumente de urmărire ale terților.",
+          "Adresa ta IP este folosită și pentru scurt timp în memoria serverului, ca să limităm cererile repetate, și este transmisă către Cloudflare pentru verificarea anti-bot de pe paginile de recenzie. Nu o salvăm în baza noastră de date.",
+          "Nu folosim cookie-uri de publicitate, de analiză sau de urmărire și nici instrumente de urmărire ale terților. De aceea nu există un banner de cookie-uri. Lista completă a ce păstrăm în browserul tău este mai jos.",
         ] },
+        { table: storageTable("ro") },
+        "Paginile de recenzie încarcă și Cloudflare Turnstile, verificarea anti-bot, într-un cadru propriu de la challenges.cloudflare.com. Codul nostru nu setează și nu citește niciun cookie pentru el. Dacă Cloudflare are nevoie de un cookie tehnic pentru această verificare, îl setează Cloudflare, așa cum descrie în [Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/).",
       ] },
       { id: "how-we-use", h: "4. Cum folosim datele și temeiurile legale", body: [
         { ul: [
           "Pentru a furniza serviciul (executarea contractului, art. 6 alin. (1) lit. b) GDPR): crearea și securizarea contului, afișarea feedbackului, a statisticilor și a materialelor QR în panou și posibilitatea de a reveni la clienții care au ales să lase un număr de telefon.",
-          "Pentru notificări tranzacționale prin email (executarea contractului): când un client lasă un mesaj scris la o notă care cere atenție, trimitem un email proprietarului afacerii, ca să poată răspunde repede. Emailurile sunt trimise prin Resend și conțin numele afacerii, nota, mesajul, ora și numărul de telefon, dacă clientul a ales să îl dea.",
+          "Pentru notificări tranzacționale prin email (executarea contractului): când un client lasă un mesaj scris la o notă care cere atenție, trimitem un email proprietarului afacerii, ca să poată răspunde repede. Emailurile sunt trimise prin Resend și conțin numele afacerii, nota, mesajul, ora și numărul de telefon, dacă clientul a ales să îl dea. Proprietarul le poate opri din panou sau din linkul aflat în fiecare alertă; emailurile de cont (confirmare, resetare parolă) nu sunt afectate.",
           "Dacă conectezi Google Business Profile (consimțământul tău, art. 6 alin. (1) lit. a), și executarea contractului): afișarea în panou a recenziilor Google și a notei medii și publicarea, modificarea sau ștergerea pe Google doar a răspunsurilor pe care le-ai scris sau verificat și le-ai confirmat explicit.",
           "Propuneri opționale de răspuns redactate cu ajutorul AI (planificate, doar când ceri o propunere; executarea contractului): se folosește textul minim necesar pentru a genera o sugestie. Propunerile nu sunt niciodată publicate sau trimise automat; tu verifici, editezi și aprobi fiecare răspuns.",
           "Securitate, prevenirea abuzurilor și fiabilitate (interes legitim, art. 6 alin. (1) lit. f)): limite de trimitere, protecție anti-spam, jurnale și depanare.",
@@ -298,25 +415,31 @@ const ro: LegalDocs = {
         "Niciun sistem nu este perfect sigur, dar lucrăm pentru a-ți proteja datele și vom notifica utilizatorii afectați și autoritatea competentă în cazul unei încălcări a securității datelor, atunci când legea o cere.",
       ] },
       { id: "subprocessors", h: "7. Furnizori de servicii (subîmputerniciți) și transferuri internaționale", body: [
-        { ul: [
-          "[Vercel](https://vercel.com): găzduirea site-ului și funcții serverless.",
-          "[Supabase](https://supabase.com): bază de date, autentificare și stocare de fișiere (logourile afacerilor).",
-          "[Resend](https://resend.com): livrarea notificărilor tranzacționale prin email.",
-          "[Cloudflare](https://www.cloudflare.com): servicii de nume de domeniu (DNS), redirecționarea emailurilor trimise la {email} și protecție anti-bot pe paginile de recenzie (Cloudflare Turnstile, care verifică date tehnice precum adresa IP și caracteristicile browserului, ca să deosebească oamenii de traficul automat).",
-          "Google: autentificarea cu Google, dacă o alegi, și Google Business Profile API, dacă îl conectezi.",
-        ] },
+        { table: { caption: "Furnizori care prelucrează date personale pentru {app}", head: ["Furnizor", "Pentru ce", "Date", "Unde"], rows: [
+          ["[Vercel](https://vercel.com/legal/dpa)", "Găzduirea site-ului și funcțiile de server", "Tot ce este trimis către site trece prin el; jurnale cu adresa IP, tipul browserului, pagina și ora", "SUA și rețeaua mondială Vercel"],
+          ["[Supabase](https://supabase.com/legal/customer-resources/data-processing-addendum)", "Bază de date, autentificare și stocare de fișiere", "Conturi, profilurile afacerilor, logouri, feedbackul clienților, numărători anonime, tokenuri Google criptate și recenzii Google", "Baza noastră de date: {dbRegion}. Compania are activitate și în SUA"],
+          ["[Resend](https://resend.com/legal/dpa)", "Trimiterea emailurilor: alerte de feedback și emailuri de cont", "Adresa de email a proprietarului și conținutul emailului (pentru alerte: numele afacerii, nota, mesajul, ora și telefonul, dacă a fost lăsat)", "SUA"],
+          ["[Cloudflare](https://www.cloudflare.com/cloudflare-customer-dpa/)", "Numele de domeniu (DNS), redirecționarea emailurilor trimise la {email}, verificarea anti-bot pe paginile de recenzie (Turnstile)", "Emailurile pe care ni le trimiți; pentru verificarea anti-bot, date tehnice precum adresa IP și caracteristicile browserului. Pentru partea din aceste date folosită ca să îmbunătățească Turnstile, Cloudflare este el însuși operator", "SUA și la nivel mondial"],
+          ["[Google](https://policies.google.com/privacy)", "Autentificarea cu Google, dacă este disponibilă și o alegi; Google Business Profile API, dacă îl conectezi", "Datele descrise în secțiunile 3 și 5", "La nivel mondial, inclusiv SUA"],
+        ] } },
+        "Două servicii primesc date doar prin acțiunea ta și nu sunt subîmputerniciții noștri: Google, când un client apasă butonul de recenzie Google și părăsește site-ul nostru, și WhatsApp (Meta), când un utilizator de business apasă „Răspunde pe WhatsApp”, care deschide WhatsApp cu numărul clientului și textul răspunsului. Se aplică politicile lor de confidențialitate.",
         "În prezent nu folosim niciun furnizor AI, serviciu de analiză sau rețea de publicitate. Vom actualiza această listă înainte de a adăuga un nou furnizor care prelucrează date personale.",
-        "Acești furnizori pot prelucra date în afara țării tale și a Spațiului Economic European, de exemplu în Statele Unite. Astfel de transferuri se bazează pe garanții adecvate, cum ar fi clauzele contractuale standard ale Comisiei Europene sau o decizie de adecvare (de exemplu cadrul UE–SUA privind protecția datelor, dacă furnizorul este certificat).",
+        "Acești furnizori pot prelucra date în afara țării tale și a Spațiului Economic European (SEE), în principal în Statele Unite. Astfel de transferuri se bazează pe garanții adecvate: clauzele contractuale standard ale Comisiei Europene, incluse în acordul de prelucrare a datelor al furnizorului, sau o decizie de adecvare (cadrul UE–SUA privind confidențialitatea datelor, dacă furnizorul este certificat). Scrie-ne dacă vrei să știi care se aplică unui furnizor.",
       ] },
       { id: "retention", h: "8. Păstrarea datelor, deconectarea Google și ștergerea", body: [
         { ul: [
-          "Datele contului, ale profilului afacerii și feedbackul sunt păstrate cât timp contul este activ, cu excepția cazului în care tu sau afacerea ne cereți ștergerea mai devreme, și mai mult doar dacă legea o cere.",
-          "Numărătorile anonime de vizite și clicuri sunt păstrate cât timp există contul afacerii.",
-          "Jurnalele de server și de securitate sunt păstrate o perioadă limitată de furnizorii noștri, conform propriilor politici de păstrare.",
+          "Contul și profilul afacerii, inclusiv logoul: cât timp contul este activ.",
+          "Feedbackul clienților (notă, mesaj, telefon): {ret.feedback}.",
+          "Numărătorile anonime de vizite și clicuri: {ret.funnelEvents}.",
+          "Evidența emailurilor de alertă: {ret.alertLog}.",
+          "Jurnalele de server și de securitate, la furnizorii de găzduire și de bază de date: {ret.providerLogs}.",
+          "Backup-urile bazei de date: {ret.backups}.",
+          "Datele unui cont șters: {ret.deletedAccounts}; pot rămâne în backup-uri până când acestea expiră. Păstrăm date mai mult doar dacă legea o cere (de exemplu facturile, după pornirea planurilor plătite).",
           "Datele Google: datele recenziilor Google sunt păstrate cât timp Google este conectat și sunt actualizate de la Google; recenziile șterse pe Google sunt șterse la următoarea actualizare completă, iar alegerea altei locații șterge recenziile locației anterioare.",
           "Deconectarea Google: poți deconecta Google oricând din panou (Deconectează) sau poți revoca accesul {app} din [permisiunile contului Google](https://myaccount.google.com/permissions). La deconectare îi cerem lui Google să revoce accesul și ștergem imediat tokenurile și datele de recenzii Google stocate; dacă accesul este revocat din partea Google, le ștergem la următoarea folosire a conexiunii.",
         ] },
-        "Cereri de ștergere: utilizatorii de business ne pot cere ștergerea contului scriind la [{email}](mailto:{email}) de pe adresa de email a contului. Clienții care au lăsat feedback pot cere ștergerea notei, a mesajului sau a numărului de telefon contactând afacerea sau scriindu-ne, cu numele afacerii și data și ora aproximative. Utilizatorii de business pot șterge și singuri un feedback din panou. Finalizăm ștergerea în cel mult 30 de zile, inclusiv a datelor și tokenurilor Google conectate. Copiile din backupurile furnizorilor sunt eliminate pe măsură ce aceste backupuri expiră, iar datele sunt păstrate mai mult doar dacă legea o cere.",
+        "Panoul nu are încă un buton pentru ștergerea contului sau pentru descărcarea tuturor datelor. Utilizatorii de business le pot cere scriind la [{gdprEmail}](mailto:{gdprEmail}) de pe adresa de email a contului; le facem manual, inclusiv ștergerea fișierelor cu logoul, și răspundem în cel mult {days} de zile.",
+        "Clienții care au lăsat feedback pot cere ștergerea notei, a mesajului sau a numărului de telefon contactând afacerea sau scriindu-ne, cu numele afacerii și data și ora aproximative. Utilizatorii de business pot șterge și singuri un feedback din panou. Finalizăm ștergerea în cel mult {days} de zile, inclusiv a datelor și tokenurilor Google conectate.",
       ] },
       { id: "rights", h: "9. Drepturile tale", body: [
         "Conform GDPR și legislației aplicabile, ai dreptul:",
@@ -329,7 +452,7 @@ const ro: LegalDocs = {
           "de a te opune prelucrării bazate pe interesul legitim;",
           "de a-ți retrage oricând consimțământul (de exemplu prin revocarea accesului Google), fără a afecta prelucrarea făcută înainte.",
         ] },
-        "Pentru a-ți exercita drepturile, scrie-ne la [{email}](mailto:{email}). Răspundem în cel mult o lună, termen pe care legea ne permite să îl prelungim în anumite cazuri, și îți putem cere să îți confirmi identitatea. Când acționăm ca persoană împuternicită pentru o afacere, îi transmitem cererea sau o ajutăm să răspundă.",
+        "Pentru a-ți exercita drepturile, scrie-ne la [{gdprEmail}](mailto:{gdprEmail}). Este gratuit. Răspundem în cel mult {days} de zile; dacă o cerere complexă are nevoie de mai mult, așa cum permite legea, îți spunem de ce în acest termen. Îți putem cere să îți confirmi identitatea. Când acționăm ca persoană împuternicită pentru o afacere, îi transmitem cererea sau o ajutăm să răspundă.",
         "Ai și dreptul de a depune o plângere la o autoritate de supraveghere: în România, [Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP)](https://www.dataprotection.ro), sau autoritatea din țara UE în care locuiești sau lucrezi.",
       ] },
       { id: "children", h: "10. Copii", body: [
@@ -346,9 +469,12 @@ const ro: LegalDocs = {
     intro: "Acești Termeni și condiții („Termenii”) reglementează folosirea {app} ([{domain}]({domain})). Prin crearea unui cont sau folosirea serviciului ești de acord cu acești Termeni. Dacă folosești {app} în numele unei afaceri, îi accepți pentru acea afacere.",
     sections: [
       { id: "service", h: "1. Serviciul", body: [
+        "Serviciul este operat de {company}, CUI {cui}, nr. Registrul Comerțului {reg}, sediu social: {address} („{app}”, „noi”).",
+        "{app} este un serviciu între profesioniști (B2B). Conturile sunt doar pentru firme și profesioniști care îl folosesc în activitatea lor comercială sau profesională, nu pentru consumatori.",
         "{app} ajută afacerile locale să colecteze feedback de la clienți printr-un cod QR sau un link, să primească notificări prin email despre feedbackul scris nou, să își urmărească activitatea de recenzii și să gestioneze răspunsurile. Dacă îți conectezi profilul Google Business Profile, poți vedea și recenziile Google în panou și poți publica răspunsuri la ele după ce confirmi fiecare răspuns. Propunerile opționale de răspuns redactate cu ajutorul AI sunt planificate.",
         "Fiecare client care folosește pagina {app} a unei afaceri vede aceeași invitație neutră de a lăsa o recenzie publică pe Google, indiferent de nota pe care o dă. Trimiterea unui feedback privat către afacere este opțională și nu înlocuiește și nu blochează niciodată accesul la recenziile Google.",
         "Pilot: {app} este în prezent în faza pilot și este oferit gratuit. Funcțiile se pot schimba, pot fi adăugate sau eliminate. Dacă introducem planuri plătite sau modificăm prețurile, te anunțăm din timp și nu se va percepe nicio sumă fără acordul tău.",
+        "Beta: funcțiile Google Business Profile sunt în Beta, pe bază de invitație, până când Google finalizează verificarea {app}. În Beta, conexiunea Google expiră la fiecare 7 zile: recenziile Google sincronizate sunt șterse și se încarcă din nou după ce te reconectezi din panou. Funcțiile Beta se pot schimba sau opri și nu garantăm disponibilitatea lor.",
       ] },
       { id: "accounts", h: "2. Eligibilitate, securitatea contului și autorizarea Google", body: [
         { ul: [
@@ -375,6 +501,7 @@ const ro: LegalDocs = {
           "să faci presiuni asupra clienților ca să își modifice sau să își șteargă recenziile.",
         ] },
         "Putem suspenda conturile care încalcă aceste reguli.",
+        "{app} este un serviciu independent. Nu este afiliat cu Google și nu este aprobat sau sponsorizat de Google. Google și Google Business Profile sunt mărci ale Google LLC.",
       ] },
       { id: "acceptable-use", h: "5. Utilizare acceptabilă", body: [
         "Nu ai voie:",
@@ -412,6 +539,40 @@ const ro: LegalDocs = {
       ] },
     ],
     contactLabel: "Contact:",
+  }),
+  accessibility: legalDoc({
+    title: "Accesibilitate",
+    intro: "Vrem ca oricine să poată nota o vizită, citi paginile noastre și folosi panoul {app}, inclusiv persoanele care folosesc tastatura, un cititor de ecran, mărirea textului sau contrastul ridicat.",
+    sections: [
+      { id: "target", h: "1. Ținta noastră", body: [
+        "Ținta noastră este nivelul AA din Web Content Accessibility Guidelines (WCAG) 2.1 și criteriile de nivel AA adăugate în WCAG 2.2.",
+      ] },
+      { id: "status", h: "2. Unde suntem acum", body: [
+        "Verificăm singuri paginile, cu teste automate (axe-core) și din tastatură, în engleză și română, pe temele luminoasă și întunecată și pe ecrane de la 320 px lățime. Nu s-a făcut încă un audit independent, deci nu afirmăm conformitate deplină.",
+        { ul: [
+          "Nota de 1–5 stele merge din tastatură: săgețile o schimbă, Enter sau Spațiu o alege, iar cititoarele de ecran anunță fiecare stea.",
+          "Limba paginii este anunțată corect în engleză și română.",
+          "Erorile și confirmările sunt anunțate, iar Esc închide ferestrele și renunță la confirmări.",
+          "Animațiile sunt oprite dacă dispozitivul tău cere mișcare redusă.",
+        ] },
+      ] },
+      { id: "limits", h: "3. Limitări cunoscute", body: [
+        { ul: [
+          "Cardurile QR tipărite și PDF-ul care se poate salva din fereastra de printare sunt făcute pentru hârtie: PDF-ul este creat de browserul tău și este posibil să nu poată fi citit de un cititor de ecran. Aceeași pagină de recenzie se poate deschide oricând din link.",
+          "Verificarea anti-bot de pe paginile de recenzie (Cloudflare Turnstile) vine de la Cloudflare. De obicei este invizibilă; dacă cere o acțiune, nu controlăm cât de accesibil este acel pas.",
+          "Numele afacerilor, logourile și mesajele vin de la afaceri și de la clienții lor, iar noi nu le putem garanta calitatea.",
+          "Paginile Google și WhatsApp deschise din {app} nu sunt controlate de noi.",
+          "Nu am testat toate combinațiile de browser și cititor de ecran.",
+        ] },
+      ] },
+      { id: "law", h: "4. Contextul legal", body: [
+        "{app} este un serviciu pentru afaceri (B2B). Actul european privind accesibilitatea (Directiva (UE) 2019/882, în România Legea nr. 232/2022) acoperă anumite produse și servicii pentru consumatori și exceptează microîntreprinderile care oferă servicii. În funcție de situație, este posibil ca aceste reguli să nu se aplice {app}. Păstrăm oricum ținta de mai sus, fiindcă paginile de recenzie sunt folosite de orice client.",
+      ] },
+      { id: "feedback", h: "5. Spune-ne despre o problemă", body: [
+        "Scrie-ne la [{email}](mailto:{email}) cu adresa paginii, ce încercai să faci și, dacă vrei, browserul și tehnologia asistivă folosite. Dacă nu poți folosi o pagină, spune-ne de ce ai nevoie și te ajutăm prin email.",
+      ] },
+    ],
+    contactLabel: "Sesizări despre accesibilitate:",
   }),
 };
 
