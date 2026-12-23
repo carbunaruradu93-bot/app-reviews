@@ -16,7 +16,7 @@ export type Accent = {
 };
 
 export const ACCENTS: Record<AccentId, Accent> = {
-  emerald:  { accent: "#1f6f5c", dark: "#173a34", soft: "#e7f2ee" }, // culoarea e-Kudos (implicită)
+  emerald:  { accent: "#1f6f5c", dark: "#173a34", soft: "#e7f2ee" }, // implicită pe cardul printat (nu urmează culorile aplicației)
   charcoal: { accent: "#2b2f33", dark: "#1b1e21", soft: "#eceef0" },
   forest:   { accent: "#245c34", dark: "#183f24", soft: "#e6efe8" },
   navy:     { accent: "#1f3a6b", dark: "#15274a", soft: "#e7ebf4" },
