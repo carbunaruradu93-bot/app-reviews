@@ -41,6 +41,12 @@ export function CheckIcon({ size = 16 }: P) {
 
 const line = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
+export const BackIcon = ({ size = 16 }: P) => (
+  <svg className="ic-back" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+    <path d="M14.5 5.5L8 12l6.5 6.5" />
+  </svg>
+);
+
 export const PhoneIcon = ({ size = 14 }: P) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
     <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
@@ -57,6 +63,10 @@ export const DownloadIcon = ({ size = 16 }: P) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}>
     <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />
   </svg>
+);
+
+export const MenuIcon = ({ size = 20 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...line}><path d="M4 8h16M4 16h16" /></svg>
 );
 
 export const ExternalIcon = ({ size = 16 }: P) => (

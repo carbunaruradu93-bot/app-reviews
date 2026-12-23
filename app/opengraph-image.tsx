@@ -9,25 +9,34 @@ export const alt = `${APP_NAME}: ${APP_DESCRIPTION}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+// Satori nu citește variabile CSS și nici woff2: culorile temei deschise (app/tokens.css) și titlul ca .ttf
+const C = { paper: "#f2eee9", ink: "#1d1614", soft: "#4a403b", coral: "#e7441e" };
+
 export default async function OpengraphImage() {
-  const icon = await readFile(join(process.cwd(), "app/icon.svg"));
+  const [icon, font] = await Promise.all([
+    readFile(join(process.cwd(), "app/icon.svg")),
+    readFile(join(process.cwd(), "app/fonts/bricolage-grotesque-og.ttf")),
+  ]);
   const iconSrc = `data:image/svg+xml;base64,${icon.toString("base64")}`;
   const host = APP_DOMAIN.replace(/^https?:\/\//, "");
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "center",
-        padding: "80px 96px", background: "#f3f6f4", color: "#14232b", fontFamily: "sans-serif" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
-          <img src={iconSrc} width={112} height={112} alt="" />
-          <div style={{ fontSize: 96, fontWeight: 700, letterSpacing: -2 }}>{APP_NAME}</div>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column",
+        padding: "72px 84px", background: C.paper, color: C.ink, fontFamily: "Bricolage" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 20, fontSize: 48, letterSpacing: -1 }}>
+          <img src={iconSrc} width={72} height={72} alt="" />
+          {APP_NAME}
         </div>
-        <div style={{ marginTop: 40, fontSize: 44, lineHeight: 1.3, maxWidth: 960, color: "#2d3f47" }}>{APP_DESCRIPTION}</div>
-        <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: 16, fontSize: 32, color: "#1f6f5c", fontWeight: 600 }}>
-          <div style={{ width: 56, height: 8, borderRadius: 4, background: "#1f6f5c" }} />
+        <div style={{ marginTop: 56, fontSize: 122, lineHeight: 0.98, letterSpacing: -3, maxWidth: 1000 }}>Give every customer a say.</div>
+        <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: 22, fontSize: 34, color: C.soft }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ width: 52, height: 11, borderRadius: 2, background: C.coral }} />
+            <div style={{ width: 52, height: 11, borderRadius: 2, background: C.coral }} />
+          </div>
           {host}
         </div>
       </div>
     ),
-    size,
+    { ...size, fonts: [{ name: "Bricolage", data: font, weight: 400, style: "normal" }] },
   );
 }

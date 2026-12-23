@@ -43,7 +43,7 @@ test("the privacy policy lists exactly the cookies and browser storage the code 
   const users = sources.filter((f) => /\b(localStorage|sessionStorage)\.|document\.cookie|cookies\.set\(|createBrowserClient\(|createServerClient\(/.test(read(f)));
   assert.deepEqual(users.sort(), [
     "app/api/google/callback/route.ts", "app/api/google/connect/route.ts", "app/layout.tsx", "app/r/[slug]/RatingFlow.tsx",
-    "components/ThemeToggle.tsx", "lib/auth-landing.ts", "lib/i18n.tsx", "lib/supabase/client.ts", "lib/supabase/server.ts", "lib/track.ts", "middleware.ts",
+    "components/ThemeToggle.tsx", "lib/auth-landing.ts", "lib/i18n.tsx", "lib/session-hint.ts", "lib/supabase/client.ts", "lib/supabase/server.ts", "lib/track.ts", "middleware.ts",
   ]);
   const flow = read("app/r/[slug]/RatingFlow.tsx");
   const inCode = [

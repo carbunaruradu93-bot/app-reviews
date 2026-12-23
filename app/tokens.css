@@ -1,0 +1,139 @@
+/* Tokenii e-Kudos (Hallmark, tema Coral adaptată): culori OKLCH, hârtie caldă, cerneală, un singur coral.
+ * .on-paper = obiect de hârtie, mereu deschis (card, bilet), în orice temă; .on-board = placa de cerneală, mereu închisă.
+ * Setul „dark” apare de două ori (alegere explicită + preferința sistemului): schimbă-le împreună. */
+:root,.on-paper{
+  --bg:oklch(95.2% .009 78);
+  --bg-2:oklch(91.6% .013 76);
+  --well:oklch(96% .007 80);
+  --card:oklch(99.1% .004 80);
+  --field:oklch(99.6% .003 80);
+  --ink:oklch(21% .012 38);
+  --ink-2:oklch(33% .014 40);
+  --muted:oklch(45% .014 45);
+  --line:oklch(87% .011 74);
+  --line-strong:oklch(76% .014 70);
+  --field-border:oklch(57% .015 45);
+  --action:oklch(23% .012 38);
+  --action-2:oklch(34% .02 36);
+  --on-action:oklch(97% .006 70);
+  --accent:oklch(62% .205 34);
+  --accent-text:oklch(51% .18 32);
+  --focus:oklch(54% .195 33);
+  --soft:oklch(93.6% .01 78);
+  --star:var(--accent);
+  --star-edge:oklch(54% .185 33);
+  --star-off:oklch(60% .014 45);
+  --good:oklch(46% .1 152);
+  --good-50:oklch(94.5% .03 150);
+  --warn:oklch(49% .115 62);
+  --warn-50:oklch(94.5% .035 80);
+  --bad:oklch(48% .18 25);
+  --bad-50:oklch(94.8% .022 25);
+  --shade:32% .03 50;
+  --lit:100% .005 80;
+  --edge-stock:inset 0 1px 0 oklch(var(--lit) / .9),inset 0 -1px 0 oklch(var(--shade) / .07),0 0 0 .5px oklch(var(--shade) / .24),0 1px 0 oklch(var(--shade) / .1);
+  --cast-stock:6px 6px 12px -7px oklch(var(--shade) / .32);
+  --cast-lift:12px 12px 22px -9px oklch(var(--shade) / .34);
+  --press-groove:inset 1px 1.5px 2px oklch(var(--shade) / .18),inset -1px -1px 0 oklch(var(--lit) / .9),0 0 0 .5px oklch(var(--shade) / .22);
+  --tex-cotton:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .2 0 0 0 .34 -.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tex-felt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .28 0 0 0 0 .22 0 0 0 0 .15 0 0 0 .4 -.17'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme:light;
+}
+html[data-theme=dark],.on-board{
+  --bg:oklch(16.5% .01 40);
+  --bg-2:oklch(20% .011 40);
+  --well:oklch(18.8% .01 40);
+  --card:oklch(22.4% .011 40);
+  --field:oklch(18.5% .01 40);
+  --ink:oklch(94.5% .008 70);
+  --ink-2:oklch(86% .009 65);
+  --muted:oklch(74% .012 58);
+  --line:oklch(32% .012 42);
+  --line-strong:oklch(42% .013 44);
+  --field-border:oklch(58% .014 48);
+  --action:oklch(95% .007 72);
+  --action-2:oklch(86% .012 66);
+  --on-action:oklch(20% .012 38);
+  --accent:oklch(72% .165 36);
+  --accent-text:oklch(78% .125 36);
+  --focus:oklch(75% .15 36);
+  --soft:oklch(27.5% .012 42);
+  --star:var(--accent);
+  --star-edge:oklch(78% .14 38);
+  --star-off:oklch(61% .013 48);
+  --good:oklch(80% .11 152);
+  --good-50:oklch(28% .035 152);
+  --warn:oklch(82% .115 78);
+  --warn-50:oklch(29% .038 72);
+  --bad:oklch(77% .125 24);
+  --bad-50:oklch(29% .05 24);
+  --shade:6% .01 40;
+  --lit:100% .01 70;
+  --edge-stock:inset 0 1px 0 oklch(var(--lit) / .08),0 0 0 1px oklch(var(--lit) / .07);
+  --cast-stock:6px 6px 14px -7px oklch(var(--shade) / .7);
+  --cast-lift:12px 12px 24px -9px oklch(var(--shade) / .8);
+  --press-groove:inset 1px 1.5px 2px oklch(var(--shade) / .6),inset -1px -1px 0 oklch(var(--lit) / .06),0 0 0 1px oklch(var(--lit) / .07);
+  --tex-cotton:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .96 0 0 0 0 .92 0 0 0 .2 -.085'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tex-felt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .9 0 0 0 .22 -.095'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]){
+  --bg:oklch(16.5% .01 40);
+  --bg-2:oklch(20% .011 40);
+  --well:oklch(18.8% .01 40);
+  --card:oklch(22.4% .011 40);
+  --field:oklch(18.5% .01 40);
+  --ink:oklch(94.5% .008 70);
+  --ink-2:oklch(86% .009 65);
+  --muted:oklch(74% .012 58);
+  --line:oklch(32% .012 42);
+  --line-strong:oklch(42% .013 44);
+  --field-border:oklch(58% .014 48);
+  --action:oklch(95% .007 72);
+  --action-2:oklch(86% .012 66);
+  --on-action:oklch(20% .012 38);
+  --accent:oklch(72% .165 36);
+  --accent-text:oklch(78% .125 36);
+  --focus:oklch(75% .15 36);
+  --soft:oklch(27.5% .012 42);
+  --star:var(--accent);
+  --star-edge:oklch(78% .14 38);
+  --star-off:oklch(61% .013 48);
+  --good:oklch(80% .11 152);
+  --good-50:oklch(28% .035 152);
+  --warn:oklch(82% .115 78);
+  --warn-50:oklch(29% .038 72);
+  --bad:oklch(77% .125 24);
+  --bad-50:oklch(29% .05 24);
+  --shade:6% .01 40;
+  --lit:100% .01 70;
+  --edge-stock:inset 0 1px 0 oklch(var(--lit) / .08),0 0 0 1px oklch(var(--lit) / .07);
+  --cast-stock:6px 6px 14px -7px oklch(var(--shade) / .7);
+  --cast-lift:12px 12px 24px -9px oklch(var(--shade) / .8);
+  --press-groove:inset 1px 1.5px 2px oklch(var(--shade) / .6),inset -1px -1px 0 oklch(var(--lit) / .06),0 0 0 1px oklch(var(--lit) / .07);
+  --tex-cotton:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .96 0 0 0 0 .92 0 0 0 .2 -.085'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tex-felt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .9 0 0 0 .22 -.095'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme:dark;
+}}
+/* Placa de cerneală: pe pagina deschisă e cerneala însăși; pe cea închisă, cu o treaptă mai deschisă decât fundalul */
+:root{
+  --board:oklch(20.5% .013 38);
+  /* Alb și negru pur doar unde cer regulile: G-ul Google, codul QR, plăcuța din spatele logoului */
+  --g-plate:#fff;--qr-paper:#fff;--qr-ink:#000;--logo-plate:#fff;--checker:oklch(93% .008 60);--phone:oklch(19% .012 38);--glyph-star:oklch(62% .205 34);--scrim:oklch(16% .012 38 / .55);
+  --space-3xs:2px;--space-2xs:4px;--space-xs:8px;--space-sm:12px;--space-md:16px;--space-lg:24px;--space-xl:40px;--space-2xl:64px;--space-3xl:96px;--space-4xl:144px;
+  --container:1440px;--gutter:64px;--gap-columns:32px;--section-gap-s:120px;--section-gap:144px;--section-gap-l:176px;
+  --text-sm:.875rem;--text-md:1rem;--text-lead:clamp(1.125rem,.35vw + 1rem,1.375rem);--text-title:clamp(1.25rem,.6vw + 1rem,1.625rem);
+  --text-section:clamp(2.1rem,2.7vw + 1rem,3.6rem);--text-display:clamp(2.9rem,5.2vw + 1rem,5.75rem);
+  --font:var(--font-text),system-ui,-apple-system,"Segoe UI",sans-serif;--display:var(--font-head),var(--font-text),system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);--ease-in-out:cubic-bezier(.65,0,.35,1);--dur-micro:120ms;--dur-short:220ms;--dur-long:420ms;
+  --radius:10px;--radius-sm:8px;--radius-input:6px;--radius-pill:999px;
+}
+html[data-theme=dark]{--board:oklch(23.5% .014 38);--phone:oklch(31% .014 40);--glyph-star:oklch(58% .2 34)}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]){--board:oklch(23.5% .014 38);--phone:oklch(31% .014 40);--glyph-star:oklch(58% .2 34)}}
+/* Cardul QR tipărit e mereu hârtie albă, în orice temă. Accentul vine din lib/print-card.ts (inline pe .qc); valorile de aici = Smarald */
+.qc{--pc-accent:#1f6f5c;--pc-accent-soft:#e7f2ee;--pc-star:#c58a17;--pc-ink:#1d1614;--pc-text:#3a322e;--pc-line:#d8d0ca;--pc-badge:#5c534f;--pc-on:#fff;--pc-on-soft:rgba(255,255,255,.88);}
+.qc[data-look=dark]{--pc-accent:#173a34;--pc-star:#e8b54a}
+.qc[data-look=mono]{--pc-accent:#111;--pc-accent-soft:#fff;--pc-star:#111;--pc-ink:#000;--pc-text:#1a1a1a;--pc-line:#111;--pc-badge:#333}
+@media (max-width:60rem){:root{--gutter:24px;--section-gap-s:80px;--section-gap:96px;--section-gap-l:120px}}
+@media (max-width:40rem){:root{--gutter:16px;--section-gap-s:56px;--section-gap:72px;--section-gap-l:88px;--gap-columns:16px}}

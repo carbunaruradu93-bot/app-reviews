@@ -6,7 +6,7 @@ import { useI18n, type Lang } from "@/lib/i18n";
 import { useDocTitle } from "@/components/useDocTitle";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckIcon, CopyIcon, DownloadIcon, MessageIcon, PhoneIcon, PrinterIcon, StarIcon, StarsRow } from "@/components/icons";
+import { BackIcon, CheckIcon, CopyIcon, DownloadIcon, MessageIcon, PhoneIcon, PrinterIcon, StarIcon, StarsRow } from "@/components/icons";
 import LogoEditor from "./LogoEditor";
 import WhatsAppReply from "./WhatsAppReply";
 import ImpactStats from "./ImpactStats";
@@ -530,9 +530,9 @@ export default function DashboardClient({ business, initialItems, olderUnread, o
         </div>
         {view.pages > 1 && (
           <nav className="fb-pager" aria-label={t.fbPagerLabel}>
-            <button type="button" className="btn alt btn-sm" disabled={view.page <= 1} onClick={() => goPage(view.page - 1)}>← {t.fbPrev}</button>
+            <button type="button" className="btn alt btn-sm" disabled={view.page <= 1} onClick={() => goPage(view.page - 1)}><BackIcon /> {t.fbPrev}</button>
             <span className="fb-page" aria-current="page">{t.fbPageOf(view.page, view.pages)}</span>
-            <button type="button" className="btn alt btn-sm" disabled={view.page >= view.pages} onClick={() => goPage(view.page + 1)}>{t.fbNext} →</button>
+            <button type="button" className="btn alt btn-sm" disabled={view.page >= view.pages} onClick={() => goPage(view.page + 1)}>{t.fbNext} <span className="ic-next"><BackIcon /></span></button>
           </nav>
         )}
         {/* Rânduri mai vechi decât cele 200 încărcate: butonul apare doar pe ultima pagină a listei */}

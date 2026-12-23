@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
 import { useDocTitle } from "@/components/useDocTitle";
 import SiteNav, { SiteFooter, pending, useSignedIn } from "@/components/SiteNav";
-import { CheckIcon } from "@/components/icons";
+import { BackIcon, CheckIcon } from "@/components/icons";
 import { CONTACT_EMAIL } from "@/lib/site-config";
 import {
   EXTRA_LOCATION_RON, FEATURE_LIVE, PLANS, TRIAL_DAYS, extraFeatures, type Feature, type PlanId,
@@ -17,6 +17,9 @@ export default function Pricing({ year }: { year: number }) {
   useDocTitle(t.docTitle.pricing);
   const signedIn = useSignedIn();
   const price = (n: number) => `${n} ${p.currency}`;
+  const figure = (n: number) => (
+    <p className="price"><strong><span className="price-n">{n}</span> {p.currency}</strong> <span className="muted">{p.perMonth} · {p.finalPrice}</span></p>
+  );
   const label = (plan: PlanId, f: Feature) =>
     f === "ai_drafts" ? p.aiDrafts(PLANS[plan].limits.aiDraftsPerMonth) : p.features[f];
   const mail = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(p.contactSubject)}`;
@@ -35,16 +38,20 @@ export default function Pricing({ year }: { year: number }) {
     <div className="site">
       <SiteNav />
       <div className="site-wrap pricing">
-        <Link href="/" className="back-link">← {t.site.backHome}</Link>
-        <h1>{p.title}</h1>
-        <p className="muted section-intro">{p.intro}</p>
-        <p className="pricing-pilot">{p.pilotNote}</p>
+        <Link href="/" className="back-link"><BackIcon /> {t.site.backHome}</Link>
+        <div className="price-head">
+          <div>
+            <h1>{p.title}</h1>
+            <p className="lead">{p.intro}</p>
+          </div>
+          <p className="pricing-pilot">{p.pilotNote}</p>
+        </div>
 
         <div className="price-grid">
-          <section className="site-card price-card" aria-labelledby="plan-start">
+          <section className="price-card price-start on-board" aria-labelledby="plan-start">
             <h2 id="plan-start">{p.plans.start.name}</h2>
-            <p className="muted">{p.plans.start.tagline}</p>
-            <p className="price"><strong>{price(PLANS.start.priceRon)}</strong> <span className="muted">{p.perMonth} · {p.finalPrice}</span></p>
+            <p className="price-tag muted">{p.plans.start.tagline}</p>
+            {figure(PLANS.start.priceRon)}
             <p className="muted price-loc">{p.oneLocation}</p>
             <ul className="price-list">
               {PLANS.start.features.map((f) => item("start", f))}
@@ -57,10 +64,10 @@ export default function Pricing({ year }: { year: number }) {
             </div>
           </section>
 
-          <section className="site-card price-card" aria-labelledby="plan-pro">
+          <section className="price-card price-pro stock" aria-labelledby="plan-pro">
             <h2 id="plan-pro">{p.plans.pro.name}</h2>
-            <p className="muted">{p.plans.pro.tagline}</p>
-            <p className="price"><strong>{price(PLANS.pro.priceRon)}</strong> <span className="muted">{p.perMonth} · {p.finalPrice}</span></p>
+            <p className="price-tag muted">{p.plans.pro.tagline}</p>
+            {figure(PLANS.pro.priceRon)}
             <p className="muted price-loc">{p.oneLocation}</p>
             <p className="price-plus">{p.includesStart}</p>
             <ul className="price-list">
@@ -71,21 +78,21 @@ export default function Pricing({ year }: { year: number }) {
               <p className="muted">{p.proNote}</p>
             </div>
           </section>
+
+          {/* Google Business Profile e în Beta (COMP-001): o spunem lângă planuri, nu doar printr-o etichetă */}
+          <p className="muted pricing-beta">{p.betaNote}</p>
         </div>
 
-        {/* Google Business Profile e în Beta (COMP-001): o spunem lângă planuri, nu doar printr-o etichetă */}
-        <p className="muted pricing-beta">{p.betaNote}</p>
-
-        <section className="site-card price-extra" aria-labelledby="extras-h">
-          <div className="card-top">
-            <h2 id="extras-h">{p.extrasTitle}</h2>
+        <section className="price-extra" aria-labelledby="extras-h">
+          <h2 id="extras-h">{p.extrasTitle}</h2>
+          <div>
+            <p className="lead">{p.extraLocation(price(EXTRA_LOCATION_RON))}</p>
+            <p className="muted">{p.extraLocationNote}</p>
             <span className="soon">{p.soon}</span>
           </div>
-          <p>{p.extraLocation(price(EXTRA_LOCATION_RON))}</p>
-          <p className="muted">{p.extraLocationNote}</p>
         </section>
 
-        <section className="site-section" aria-labelledby="every-h">
+        <section className="price-rows" aria-labelledby="every-h">
           <h2 id="every-h">{p.everyPlanTitle}</h2>
           <ul className="price-list every">
             {p.everyPlan.map((x, i) => (
@@ -94,11 +101,11 @@ export default function Pricing({ year }: { year: number }) {
           </ul>
         </section>
 
-        <section className="site-section" aria-labelledby="faq-h">
+        <section className="price-rows" aria-labelledby="faq-h">
           <h2 id="faq-h">{p.faqTitle}</h2>
           <div className="faq">
             {p.faq.map((x, i) => (
-              <details key={i} className="site-card">
+              <details key={i}>
                 <summary>{x.q}</summary>
                 <p className="muted">{x.a.replaceAll("{days}", String(TRIAL_DAYS))}</p>
               </details>
