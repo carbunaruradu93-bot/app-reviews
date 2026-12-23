@@ -6,7 +6,7 @@ import {
   openOAuthState, pickRefreshToken, readOAuthEnv, revokeGoogleToken, safeAppUrl, statesMatch, type OAuthEnv,
 } from "@/lib/google-oauth";
 import { dashboardPath, type GoogleReason, type GoogleStatus } from "@/lib/google-status";
-import { noStore, ownerBusiness, serverCrypto, tokenAad } from "@/lib/google-server";
+import { noStore, ownerBusiness, recoveryPending, serverCrypto, tokenAad } from "@/lib/google-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,8 +51,11 @@ export async function GET(req: NextRequest) {
   if (!saved || !statesMatch(state, saved.state)) return fail("state_invalid");
 
   const sb = await supabaseServer();
-  const { data: { user } } = await sb.auth.getUser().catch(() => ({ data: { user: null } }));
+  const [{ data: { user } }, resetting] = await Promise.all([
+    sb.auth.getUser().catch(() => ({ data: { user: null } })), recoveryPending(req, sb),
+  ]);
   if (!user) return clearState(NextResponse.redirect(safeAppUrl(env.redirectUri, "/login?next=/dashboard"), 302));
+  if (resetting) return clearState(NextResponse.redirect(safeAppUrl(env.redirectUri, "/reset-password"), 302));
   if (user.id !== saved.userId) return fail("session_mismatch");
 
   const biz = await ownerBusiness(sb, user.id, saved.businessId);

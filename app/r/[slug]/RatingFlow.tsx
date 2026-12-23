@@ -8,7 +8,7 @@ import BusinessLogo from "@/components/BusinessLogo";
 import { forgetTracked, trackOnce } from "@/lib/track";
 import { cpLength, cpSlice } from "@/lib/text";
 import { phoneInputDigits } from "@/lib/phone";
-import { startsNewVisit } from "@/lib/visit-state";
+import { startsNewVisit, VISIT_IDLE_MS } from "@/lib/visit-state";
 import { useTurnstile } from "./useTurnstile";
 
 // Limite comune cu supabase/schema.sql și app/api/feedback
@@ -37,6 +37,13 @@ type Props = { slug: string; name: string; googleUrl: string | null; logoUrl: st
 type ErrKey = "save" | "msg" | "rate" | "captcha";
 type SaveOk = { id: string; visit: string | null };
 
+// Vizita curentă în sessionStorage: rândul, biletul lui, rândul al cărui mesaj a fost trimis, ultima salvare reușită
+const visitKeys = (slug: string) => ({ fid: `feedback-id:${slug}`, visit: `feedback-visit:${slug}`, msg: `feedback-msg:${slug}`, at: `feedback-at:${slug}` });
+function forgetVisit(slug: string) {
+  try { for (const k of Object.values(visitKeys(slug))) sessionStorage.removeItem(k); } catch {}
+  forgetTracked(slug);
+}
+
 export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket = null }: Props) {
   const { t } = useI18n();
   // Cloudflare cere o verificare vizibilă: o aducem în ecran și spunem ce e de făcut
@@ -60,9 +67,6 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
   // Cheia repornește animația „pop” chiar și la click repetat pe aceeași stea
   const [pop, setPop] = useState({ n: 0, k: 0 });
   const [cooldownLeft, setCooldownLeft] = useState(0);
-  // Mesajul acestei vizite a fost deja trimis: serverul îl păstrează pe primul (migrarea 009),
-  // deci nu mai arătăm formularul, doar confirmarea că mesajul a ajuns la proprietar
-  const [msgSent, setMsgSent] = useState(false);
   const honeypot = useRef<HTMLInputElement>(null);
   const sentHeading = useRef<HTMLHeadingElement>(null);
   const focusSent = useRef(false);
@@ -81,25 +85,34 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
   const fid = useRef<string | null>(null);
   const visit = useRef<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const savedAt = useRef<string | null>(null); // ultima salvare reușită (și fără sessionStorage)
+  const viewDue = useRef(false);   // vizită începută pe același ecran: se numără la prima stea, nu la resetarea ecranului
   const seq = useRef(0);           // numărul ultimei atingeri pe stele
   const savedOnce = useRef(false); // prima confirmare spune „salvată”, următoarele „actualizată”
-  const fidKey = `feedback-id:${slug}`;
-  const visitKey = `feedback-visit:${slug}`;
-  const msgKey = `feedback-msg:${slug}`; // id-ul rândului al cărui mesaj a fost trimis
-  const atKey = `feedback-at:${slug}`;   // ultima salvare reușită
   useEffect(() => {
+    const k = visitKeys(slug);
     try {
       // Probabil alt client pe același dispozitiv: vizită nouă, numărată și ea (lib/visit-state.ts)
-      if (startsNewVisit({ id: sessionStorage.getItem(fidKey), messageSentFor: sessionStorage.getItem(msgKey), savedAt: sessionStorage.getItem(atKey), now: Date.now() })) {
-        for (const k of [fidKey, visitKey, msgKey, atKey]) sessionStorage.removeItem(k);
-        forgetTracked(slug);
-      }
-      fid.current = sessionStorage.getItem(fidKey);
-      visit.current = sessionStorage.getItem(visitKey);
+      if (startsNewVisit({ id: sessionStorage.getItem(k.fid), messageSentFor: sessionStorage.getItem(k.msg), savedAt: sessionStorage.getItem(k.at), now: Date.now() })) forgetVisit(slug);
+      fid.current = sessionStorage.getItem(k.fid);
+      visit.current = sessionStorage.getItem(k.visit);
+      savedAt.current = sessionStorage.getItem(k.at);
     } catch {}
     // O vizualizare per vizită (sessionStorage), după montare: fără efecte în SSR
     trackOnce(slug, "view", trackTicket);
-  }, [slug, trackTicket, fidKey, visitKey, msgKey, atKey]);
+  }, [slug, trackTicket]);
+
+  // Următorul client pe același ecran (tabletă la recepție): nota lui creează alt rând, cu altă verificare
+  // anti-bot, și nimic din ce a scris cel dinainte nu rămâne pe ecran
+  function newVisit() {
+    forgetVisit(slug);
+    fid.current = visit.current = savedAt.current = null;
+    savedOnce.current = false;
+    viewDue.current = true;
+    ratingRef.current = 0;
+    setRating(0); setMsg(""); setContact(""); setPhoneTouched(false);
+    setNote(null); setErr(null); setCooldownLeft(0); setSent(false);
+  }
 
   // POST /api/feedback. O vizită nouă (fără bilet) trimite un token Turnstile; dacă serverul îl
   // refuză (ex. biletul a expirat), cerem un token nou și reîncercăm o dată.
@@ -151,16 +164,14 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
         throw e;
       }
       setErr(null);
-      if (out.id !== fid.current) {
-        // Rând nou (prima notă sau vizită expirată): bilet nou, mesajul vechi nu mai contează
-        visit.current = out.visit;
-        setMsgSent(false);
-      }
+      if (out.id !== fid.current) visit.current = out.visit; // rând nou (prima notă sau vizită expirată): bilet nou
       fid.current = out.id;
+      savedAt.current = String(Date.now());
       try {
-        sessionStorage.setItem(fidKey, out.id);
-        sessionStorage.setItem(atKey, String(Date.now()));
-        if (visit.current) sessionStorage.setItem(visitKey, visit.current); else sessionStorage.removeItem(visitKey);
+        const k = visitKeys(slug);
+        sessionStorage.setItem(k.fid, out.id);
+        sessionStorage.setItem(k.at, savedAt.current);
+        if (visit.current) sessionStorage.setItem(k.visit, visit.current); else sessionStorage.removeItem(k.visit);
       } catch {}
       // Doar ultima atingere actualizează confirmarea: fără text vechi pentru o stea anterioară
       const kind = savedOnce.current ? "updated" : "saved"; // calculat acum, nu în updater (rulează mai târziu)
@@ -213,7 +224,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
     setMsg((prev) => (cpLength(v) <= MSG_MAX ? v : cpLength(prev) >= MSG_MAX ? prev : cpSlice(v, MSG_MAX)));
 
   async function submit() {
-    if (sending || msgSent || used > MSG_MAX) return;
+    if (sending || sent || used > MSG_MAX) return;
     if (!phoneOk) { setPhoneTouched(true); document.getElementById("c")?.focus(); return; }
     // Honeypot: câmpul e invizibil pentru oameni; dacă e completat, e un bot.
     // Afișăm succesul ca de obicei, dar nu trimitem nimic.
@@ -228,9 +239,10 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
       await save(rating, msg.trim(), contact || null);
       try {
         localStorage.setItem(cooldownKey, String(Date.now()));
-        if (fid.current) sessionStorage.setItem(msgKey, fid.current);
+        if (fid.current) sessionStorage.setItem(visitKeys(slug).msg, fid.current); // la reîncărcare: vizită nouă
       } catch {}
-      setMsgSent(true);
+      // Vizita s-a încheiat: nicio salvare următoare nu mai poate atinge rândul acestui client
+      fid.current = visit.current = null;
       setCooldownLeft(0);
       focusSent.current = true;
       setSent(true);
@@ -286,7 +298,10 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
   }, []);
 
   function pick(n: number, { debounce = false } = {}) {
-    if (sent) return; // după trimitere stelele sunt blocate până la „Modifică nota”
+    if (sent) return; // după trimitere stelele sunt blocate până la „Feedback nou”
+    // Ecran lăsat deschis: după o pauză lungă, probabil alt client
+    if (startsNewVisit({ id: fid.current, messageSentFor: null, savedAt: savedAt.current, now: Date.now(), draft: !!msg.trim() || !!contact })) newVisit();
+    if (viewDue.current) { viewDue.current = false; trackOnce(slug, "view", trackTicket); }
     setHover(0); // stelele și eticheta arată imediat nota aleasă (și pe touch)
     setRating(n);
     ratingRef.current = n;
@@ -316,11 +331,18 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
     starsRef.current?.querySelectorAll<HTMLButtonElement>("button[role=radio]")[to - 1]?.focus();
   }
   const focusStar = useRef(false);
-  function changeRating() {
+  function newFeedback() {
     focusStar.current = true;
-    setSent(false);
-    setNote(null);
+    newVisit();
   }
+  // Ecranul de mulțumire uitat deschis revine singur la stele
+  const newVisitRef = useRef(newVisit);
+  useEffect(() => { newVisitRef.current = newVisit; });
+  useEffect(() => {
+    if (!sent) return;
+    const id = setTimeout(() => newVisitRef.current(), VISIT_IDLE_MS);
+    return () => clearTimeout(id);
+  }, [sent]);
   // După trimitere: focus pe titlul de mulțumire (butonul „Trimite” dispare, focusul nu cade pe <body>)
   useEffect(() => {
     if (!sent || !focusSent.current) return;
@@ -339,11 +361,11 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
     run();
   }
 
-  // După „Modifică nota”: focus pe steaua aleasă (după ce stelele sunt din nou active)
+  // După „Feedback nou”: focus pe stele (după ce sunt din nou active)
   useEffect(() => {
     if (sent || !focusStar.current) return;
     focusStar.current = false;
-    starsRef.current?.querySelector<HTMLButtonElement>("[aria-checked=true]")?.focus();
+    starsRef.current?.querySelector<HTMLButtonElement>("[tabindex='0']")?.focus();
   }, [sent]);
 
   const shown = sent ? rating : hover || rating;
@@ -416,15 +438,12 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
         <div key="high" className="panel reveal">
           <h2>{t.thanks}</h2>
           <p className="muted">{t.gladYouLiked}</p>
-          {msgSent && <p className="muted hint">{t.msgKept}</p>}
         </div>
       )}
 
       {(group === "low" || group === "mid") && (
         <div key="form" className="panel reveal">
           <h2>{group === "mid" ? t.midTitle : t.sorry}</h2>
-          {/* Mesajul acestei vizite a ajuns deja la proprietar și rămâne cel trimis (migrarea 009) */}
-          {msgSent ? <p className="muted">{t.msgKept}</p> : <>
           <p className="muted">{group === "mid" ? t.midText : t.tellUs}</p>
           <label htmlFor="m">{group === "mid" ? t.yourMessage : t.whatBetter}</label>
           <div className="textarea-wrap">
@@ -449,7 +468,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
           {/* Informarea de la colectare (art. 13 GDPR): cine primește datele și unde e politica */}
           <p id="c-privacy" className="muted hint privacy-note">
             {t.privacyNote(name, APP_NAME)}{" "}
-            <Link href="/privacy" target="_blank" rel="noopener">{t.privacyLink}</Link>
+            <Link href="/privacy" prefetch={false} target="_blank" rel="noopener">{t.privacyLink}</Link>
           </p>
           {showPhoneErr && <p id="c-err" role="alert" className="err field-err">{t.phoneInvalid}</p>}
           {/* Honeypot anti-spam: ascuns vizual și pentru cititoarele de ecran, sărit de Tab */}
@@ -464,7 +483,6 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
           {/* De ce e dezactivat butonul: fără mesaj nu e nimic de trimis (nota e deja salvată) */}
           {!msg.trim() && <p id="m-req" className="muted hint send-hint">{t.msgRequired}</p>}
           {cooldownLeft > 0 && <p role="status" className="notice">{t.cooldown(cooldownLeft)}</p>}
-          </>}
         </div>
       )}
 
@@ -473,7 +491,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
           <AnimatedCheck />
           <h2 ref={sentHeading} tabIndex={-1}>{t.sentTitle}</h2>
           <p className="muted">{t.sentText}</p>
-          <button type="button" className="link-btn" onClick={changeRating}>{t.changeRating}</button>
+          <button type="button" className="btn alt" onClick={newFeedback}>{t.newFeedback}</button>
         </div>
       )}
 
@@ -481,7 +499,7 @@ export default function RatingFlow({ slug, name, googleUrl, logoUrl, trackTicket
     </div>
     {/* Discret, sub card: politica de confidențialitate (filă nouă, ca nota să nu se piardă) */}
     <p className="r-foot">
-      <Link href="/privacy" target="_blank" rel="noopener">{t.privacyLink}</Link>
+      <Link href="/privacy" prefetch={false} target="_blank" rel="noopener">{t.privacyLink}</Link>
     </p>
     </>
   );

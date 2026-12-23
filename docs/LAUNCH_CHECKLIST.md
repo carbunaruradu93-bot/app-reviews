@@ -100,6 +100,10 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 - [x] **Migration 019** (`019_update_feedback_visit.sql`): visit tickets can only update their own row. Run 2026-12-22 (user-confirmed).
 - [ ] Verify query from the 019 file header: one row, `prosecdef = true`, `can_execute = {service_role}`.
 
+## 3h. Pre-pilot fixes: migration 020
+
+- [ ] **Migration 020** (`020_reserve_alert.sql`): alert email caps checked atomically before sending. Read-only check first, then the verify query (both in the file header): two rows, `security_definer = true`, `can_execute = {service_role}`. No deploy order; until it runs, `/api/notify` logs `reserve_alert is missing` and counts as before.
+
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 
 - [ ] Create a dedicated Google Cloud project with the `contact@e-kudos.com` Google account. Write down the numeric **Project Number** (not the Project ID).

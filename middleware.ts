@@ -1,6 +1,8 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isHttps } from "@/lib/supabase/cookies";
 import { supabasePublicEnv } from "@/lib/supabase/env";
+import { supabaseFetch } from "@/lib/supabase/fetch";
 import { RECOVERY_COOKIE, readRecovery } from "@/lib/recovery";
 
 // 1. /dashboard/* cere o sesiune; fără ea → /login?next=…
@@ -21,6 +23,8 @@ export async function middleware(req: NextRequest) {
     url,
     anonKey,
     {
+      global: { fetch: supabaseFetch },
+      cookieOptions: { secure: isHttps(req.headers) },
       cookies: {
         getAll: () => req.cookies.getAll(),
         setAll(list: { name: string; value: string; options: CookieOptions }[]) {

@@ -12,6 +12,14 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      # Throwaway database for the concurrency test of migration 020 (tests/alert-slot.test.mjs)
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
     env:
       # Dummy values: the build only needs them to be present and valid
       NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
@@ -25,6 +33,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm run build

@@ -62,7 +62,8 @@ async function call<T>(url: string, accessToken: string, f: Fetch, init: Request
   let failed: GbpError = "google_failed";
   try {
     const data: unknown = await res.json();
-    if (data && typeof data === "object" && !Array.isArray(data)) return { ok: true, data: data as T };
+    // `{ error: … }` cu 200: un eșec, nu o listă goală
+    if (data && typeof data === "object" && !Array.isArray(data) && !("error" in data)) return { ok: true, data: data as T };
   } catch (e) {
     if ((e as Error)?.name === "TimeoutError") failed = "timeout";
   }
@@ -71,7 +72,7 @@ async function call<T>(url: string, accessToken: string, f: Fetch, init: Request
 }
 
 const badBody = (status: number, error: GbpError = "google_failed") => ({ ok: false as const, error, status, reason: "BAD_BODY" });
-// Câmpurile goale lipsesc din răspunsurile Google (un cont fără recenzii dă `{}`); orice altceva decât o listă e corupt
+// Câmpurile goale lipsesc din răspunsurile Google; orice altceva decât o listă e corupt
 const badList = (v: unknown) => v !== undefined && !Array.isArray(v);
 
 // --- Token de acces nou din refresh token -------------------------------------------------------------
@@ -224,7 +225,9 @@ const ORIG = "(Original)";
 export function splitTranslation(text: string): { original: string; translation: string | null } {
   const t = text.trim();
   if (t.startsWith(TR)) {
-    const i = t.indexOf(ORIG, TR.length);
+    // Marcajul adevărat stă singur pe rând; „(Original)” poate apărea și în textul clientului
+    const own = /\n[ \t]*\(Original\)[ \t]*\r?\n/.exec(t);
+    const i = own ? t.indexOf(ORIG, own.index) : t.indexOf(ORIG, TR.length);
     if (i > 0) {
       const translation = t.slice(TR.length, i).trim();
       const original = t.slice(i + ORIG.length).trim();
@@ -277,7 +280,9 @@ export function oldestRead(rows: readonly ReviewRow[]): string | null {
 }
 
 // Cele mai noi recenzii (după data actualizării), până la REVIEW_MAX_PAGES pagini.
-// complete = am citit tot (doar atunci se pot șterge din baza noastră recenziile care nu mai există la Google).
+// complete = am citit sigur tot (doar atunci se pot șterge din baza noastră recenziile care nu mai există la Google):
+// „0 recenzii” doar dacă Google o spune (totalReviewCount: 0), iar o listă doar dacă nu e mai scurtă decât totalul.
+// `{}` poate fi și un răspuns incomplet, deci nu șterge nimic (reviews/sync păstrează ce avem).
 export async function listReviews(accessToken: string, location: string, fetchImpl: Fetch = fetch): Promise<GbpResult<ReviewPage>> {
   if (!isLocationName(location)) return { ok: false, error: "not_found", status: 0, reason: "" };
   const rows: ReviewRow[] = [];
@@ -298,10 +303,14 @@ export async function listReviews(accessToken: string, location: string, fetchIm
     }
     if (typeof r.data.totalReviewCount === "number" && r.data.totalReviewCount >= 0) total = Math.floor(r.data.totalReviewCount);
     if (typeof r.data.averageRating === "number" && r.data.averageRating >= 0 && r.data.averageRating <= 5) average = Math.round(r.data.averageRating * 100) / 100;
-    seen += r.data.reviews?.length ?? 0;
+    const got = r.data.reviews?.length ?? 0;
+    seen += got;
     token = pageToken(r.data.nextPageToken);
-    // Nu e completă nici lista cu un nextPageToken pe care nu-l putem folosi, nici „0 recenzii” cu un total > 0
-    if (!token) return { ok: true, data: { rows, complete: !r.data.nextPageToken && !(seen === 0 && total), total, average, oldest: oldestRead(rows) } };
+    // Nu e completă nici lista cu un nextPageToken pe care nu-l putem folosi, nici cea cu o ultimă pagină goală
+    if (!token) {
+      const complete = !r.data.nextPageToken && (total === null ? got > 0 : seen >= total && (got > 0 || total === 0));
+      return { ok: true, data: { rows, complete, total, average, oldest: oldestRead(rows) } };
+    }
   }
   return { ok: true, data: { rows, complete: false, total, average, oldest: oldestRead(rows) } };
 }

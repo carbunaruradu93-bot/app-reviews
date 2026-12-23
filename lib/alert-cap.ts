@@ -15,6 +15,7 @@ export const ALERTS_PER_BUSINESS_DAY = 30;
 export const ALERTS_RESERVED_PER_BUSINESS = 5;
 export const GLOBAL_HARD_FACTOR = 1.3; // 70 → 91 din ~100 pe zi
 export const DEFAULT_GLOBAL_ALERTS_PER_DAY = 70;
+export const globalHardCap = (globalDay: number) => Math.floor(globalDay * GLOBAL_HARD_FACTOR);
 
 // Plafonul global din env: întreg 1–100000; orice altceva (lipsă, 0, text) → implicit 70.
 // ALERT_GLOBAL_DAILY_CAP are prioritate; ALERTS_DAILY_CAP e numele vechi (tot global), păstrat ca fallback.
@@ -34,12 +35,13 @@ export type CapSkip = "already_alerted" | "hourly_cap" | "daily_cap" | "global_c
 export type CapCounts = { forRow: number; businessLastHour: number; businessLastDay: number; allLastDay: number };
 export type CapLimits = { perHour: number; perBusinessDay: number; globalDay: number };
 
+// Aceleași reguli, atomic, în Postgres: reserve_alert (migrarea 020). Funcția de aici rămâne doar până e rulată.
 export function capDecision(counts: CapCounts, limits: CapLimits): CapSkip | null {
   if (counts.forRow > 0) return "already_alerted";
   if (counts.businessLastHour >= limits.perHour) return "hourly_cap";
   if (counts.businessLastDay >= limits.perBusinessDay) return "daily_cap";
   const reserved = counts.businessLastDay < ALERTS_RESERVED_PER_BUSINESS;
-  if (counts.allLastDay >= (reserved ? Math.floor(limits.globalDay * GLOBAL_HARD_FACTOR) : limits.globalDay)) return "global_cap";
+  if (counts.allLastDay >= (reserved ? globalHardCap(limits.globalDay) : limits.globalDay)) return "global_cap";
   return null;
 }
 

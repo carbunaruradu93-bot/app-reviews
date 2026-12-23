@@ -1,8 +1,10 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
 import { renderFeedbackAlert, type AlertLang } from "@/lib/email/feedbackAlert";
-import { ALERTS_PER_BUSINESS_DAY, ALERTS_PER_HOUR, capDecision, capFailureReason, globalDailyCap } from "@/lib/alert-cap";
+import {
+  ALERTS_PER_BUSINESS_DAY, ALERTS_PER_HOUR, ALERTS_RESERVED_PER_BUSINESS, capDecision, capFailureReason, globalDailyCap, globalHardCap, type CapSkip,
+} from "@/lib/alert-cap";
 import { alertFrom, networkDetail, resendKey, webhookSecret } from "@/lib/alert-env";
 import { alertLang } from "@/lib/alert-lang";
 
@@ -17,8 +19,8 @@ import { alertLang } from "@/lib/alert-lang";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// Până la 3 încercări × 8 s către Resend
-export const maxDuration = 30;
+// 3 încercări × 8 s către Resend, plus câteva apeluri Supabase (fiecare cel mult 10 s, lib/supabase/fetch.ts)
+export const maxDuration = 60;
 
 const RESEND_URL = "https://api.resend.com/emails";
 const DEFAULT_FROM = "e-Kudos <noreply@mail.e-kudos.com>";
@@ -124,39 +126,6 @@ async function handle(req: NextRequest) {
   if (!biz) return ignored("business_not_found");
   if (!biz.owner_id || typeof biz.name !== "string") return failed("business_incomplete", { key_kind: keyKind });
 
-  // Plafoane (tabelul alert_log, migrarea 009; regulile în lib/alert-cap.ts): o alertă pe rând de
-  // feedback, ALERTS_PER_HOUR pe oră și ALERTS_PER_BUSINESS_DAY în 24 h per afacere, plus întrerupătorul
-  // global ALERT_GLOBAL_DAILY_CAP (implicit 70, loc în cota Resend pentru emailurile Supabase Auth).
-  // O alertă oprită de un plafon se notează în alert_failures (nu dispare în tăcere). Dacă tabelul
-  // lipsește încă (009 nerulată), trimitem ca înainte: alerta e mai importantă decât plafonul.
-  const now = Date.now();
-  const hourAgo = new Date(now - 60 * 60 * 1000).toISOString();
-  const dayAgo = new Date(now - 24 * 60 * 60 * 1000).toISOString();
-  const head = { count: "exact" as const, head: true };
-  const [rowQ, hourQ, bizDayQ, dayQ] = await Promise.all([
-    sb.from("alert_log").select("id", head).eq("feedback_id", rec.id),
-    sb.from("alert_log").select("id", head).eq("business_id", rec.business_id).gte("created_at", hourAgo),
-    sb.from("alert_log").select("id", head).eq("business_id", rec.business_id).gte("created_at", dayAgo),
-    sb.from("alert_log").select("id", head).gte("created_at", dayAgo),
-  ]);
-  const capErr = rowQ.error ?? hourQ.error ?? bizDayQ.error ?? dayQ.error;
-  const capReady = !capErr;
-  if (!capReady) console.error("notify: alert_log unavailable, sending without cap", capErr?.code);
-  if (capReady) {
-    const skip = capDecision(
-      { forRow: rowQ.count ?? 0, businessLastHour: hourQ.count ?? 0, businessLastDay: bizDayQ.count ?? 0, allLastDay: dayQ.count ?? 0 },
-      { perHour: ALERTS_PER_HOUR, perBusinessDay: ALERTS_PER_BUSINESS_DAY, globalDay: globalDailyCap(process.env) },
-    );
-    if (skip) {
-      const reason = capFailureReason(skip);
-      if (reason) {
-        console.warn("notify: alert cap reached", { reason, business_id: rec.business_id });
-        await recordFailure(sb, rec.business_id, rec.id, undefined, reason);
-      }
-      return ignored(skip);
-    }
-  }
-
   const { data: owner, error: ownerErr } = await sb.auth.admin.getUserById(biz.owner_id);
   if (ownerErr) {
     const detail = { status: ownerErr.status, code: ownerErr.code, message: ownerErr.message, key_kind: keyKind };
@@ -188,15 +157,35 @@ async function handle(req: NextRequest) {
     text: mail.text,
     tags: [{ name: "kind", value: "feedback_alert" }],
   });
+  // Plafoanele (lib/alert-cap.ts): locul se ia ATOMIC în Postgres, chiar înainte de Resend, ca o rafală de
+  // webhookuri simultane să nu le depășească (cota Resend e comună cu emailurile de cont). Fără loc confirmat nu
+  // trimitem. O alertă oprită se notează în alert_failures (nu dispare în tăcere).
+  const slot = await takeSlot(sb, rec.business_id, rec.id);
+  if ("error" in slot) {
+    console.error("notify: alert slot not reserved, not sent", slot.error);
+    await recordFailure(sb, rec.business_id, rec.id, undefined, `reserve: ${slot.error}`);
+    return failed("reserve");
+  }
+  const { skip } = slot;
+  if (skip) {
+    const reason = skip === "feedback_deleted" ? null : capFailureReason(skip);
+    if (reason) {
+      console.warn("notify: alert cap reached", { reason, business_id: rec.business_id });
+      await recordFailure(sb, rec.business_id, rec.id, undefined, reason);
+    }
+    return ignored(skip);
+  }
+
   // Webhookul Supabase (pg_net) nu reîncearcă: reîncercăm aici la erori temporare (rețea, timeout,
   // 429, 5xx). Aceeași Idempotency-Key, deci Resend nu trimite de două ori.
   const result = await sendWithRetry(apiKey, idem, payload);
   if (!result.ok) {
     console.error("notify: resend failed", result.status ?? "network", result.detail);
+    if (slot.reserved) await releaseSlot(sb, slot.reserved);
     await recordFailure(sb, rec.business_id, rec.id, result.status, result.detail);
     return failed("send", { status: result.status, resend: result.detail });
   }
-  if (capReady) {
+  if (!slot.reserved) {
     const { error: logErr } = await sb.from("alert_log").upsert(
       { business_id: rec.business_id, feedback_id: rec.id },
       { onConflict: "feedback_id", ignoreDuplicates: true },
@@ -204,6 +193,53 @@ async function handle(req: NextRequest) {
     if (logErr) console.error("notify: alert_log insert failed", logErr.code);
   }
   return NextResponse.json({ ok: true, sent: result.id ?? true });
+}
+
+// reserved = id-ul rândului deja scris în alert_log (de eliberat dacă trimiterea eșuează)
+type Slot = { skip: CapSkip | "feedback_deleted" | null; reserved: string | null } | { error: string };
+
+async function takeSlot(sb: ReturnType<typeof supabaseAdmin>, businessId: string, feedbackId: string): Promise<Slot> {
+  const globalDay = globalDailyCap(process.env);
+  const id = randomUUID();
+  const { data, error } = await sb.rpc("reserve_alert", {
+    p_id: id, p_business_id: businessId, p_feedback_id: feedbackId, p_per_hour: ALERTS_PER_HOUR, p_per_day: ALERTS_PER_BUSINESS_DAY,
+    p_reserved_per_day: ALERTS_RESERVED_PER_BUSINESS, p_global_day: globalDay, p_global_hard: globalHardCap(globalDay),
+  });
+  if (!error && typeof data !== "string") return { error: "bad_answer" };
+  if (!error) return data === "reserved" ? { skip: null, reserved: id } : { skip: data as CapSkip | "feedback_deleted", reserved: null };
+  if (error.code !== "PGRST202") {
+    // Ex. timeout: rezervarea poate să fi reușit totuși, deci eliberăm locul pe care nu-l folosim
+    await releaseSlot(sb, id);
+    return { error: error.code || "unreachable" };
+  }
+  console.warn("notify: reserve_alert is missing (run migration 020); counting without a lock");
+  return { skip: await countedSkip(sb, businessId, feedbackId, globalDay), reserved: null };
+}
+
+async function releaseSlot(sb: ReturnType<typeof supabaseAdmin>, id: string) {
+  const { error } = await sb.rpc("release_alert", { p_id: id });
+  if (error) console.error("notify: alert slot not released", error.code || "unreachable");
+}
+
+// Până la migrarea 020: numără, fără blocare (două cereri simultane văd același număr). Dacă tabelul alert_log
+// lipsește (009 nerulată), trimitem ca înainte: alerta e mai importantă decât plafonul.
+async function countedSkip(sb: ReturnType<typeof supabaseAdmin>, businessId: string, feedbackId: string, globalDay: number): Promise<CapSkip | null> {
+  const now = Date.now();
+  const hourAgo = new Date(now - 60 * 60 * 1000).toISOString();
+  const dayAgo = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+  const head = { count: "exact" as const, head: true };
+  const [rowQ, hourQ, bizDayQ, dayQ] = await Promise.all([
+    sb.from("alert_log").select("id", head).eq("feedback_id", feedbackId),
+    sb.from("alert_log").select("id", head).eq("business_id", businessId).gte("created_at", hourAgo),
+    sb.from("alert_log").select("id", head).eq("business_id", businessId).gte("created_at", dayAgo),
+    sb.from("alert_log").select("id", head).gte("created_at", dayAgo),
+  ]);
+  const capErr = rowQ.error ?? hourQ.error ?? bizDayQ.error ?? dayQ.error;
+  if (capErr) { console.error("notify: alert_log unavailable, sending without cap", capErr.code); return null; }
+  return capDecision(
+    { forRow: rowQ.count ?? 0, businessLastHour: hourQ.count ?? 0, businessLastDay: bizDayQ.count ?? 0, allLastDay: dayQ.count ?? 0 },
+    { perHour: ALERTS_PER_HOUR, perBusinessDay: ALERTS_PER_BUSINESS_DAY, globalDay },
+  );
 }
 
 const RETRY_DELAYS_MS = [0, 600, 2000];

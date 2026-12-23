@@ -5,7 +5,7 @@ import {
   readOAuthEnv, redirectHostMatches, safeAppUrl, sealOAuthState, type OAuthEnv,
 } from "@/lib/google-oauth";
 import { dashboardPath, type GoogleReason } from "@/lib/google-status";
-import { noStore, ownerBusiness, serverCrypto } from "@/lib/google-server";
+import { noStore, ownerBusiness, recoveryPending, serverCrypto } from "@/lib/google-server";
 import { googleBetaAllowed } from "@/lib/google-beta";
 
 export const runtime = "nodejs";
@@ -32,8 +32,11 @@ export async function GET(req: NextRequest) {
   }
 
   const sb = await supabaseServer();
-  const { data: { user } } = await sb.auth.getUser().catch(() => ({ data: { user: null } }));
+  const [{ data: { user } }, resetting] = await Promise.all([
+    sb.auth.getUser().catch(() => ({ data: { user: null } })), recoveryPending(req, sb),
+  ]);
   if (!user) return noStore(NextResponse.redirect(safeAppUrl(env.redirectUri, "/login?next=/dashboard"), 302));
+  if (resetting) return noStore(NextResponse.redirect(safeAppUrl(env.redirectUri, "/reset-password"), 302));
   // Beta pe bază de invitație (COMP-001, lib/google-beta.ts): verificat și aici, nu doar ascuns în panou
   if (!googleBetaAllowed(user.email, process.env)) return fail("not_invited");
 

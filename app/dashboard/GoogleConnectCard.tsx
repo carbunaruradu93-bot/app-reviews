@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import type { GoogleBanner } from "@/lib/google-status";
-import { confirmGuard } from "@/lib/confirm-guard";
+import { confirmGuard, ignoreKeyRepeat } from "@/lib/confirm-guard";
 import { CONTACT_EMAIL } from "@/lib/site-config";
 
 export type GoogleReviewItem = {
@@ -153,7 +153,7 @@ export default function GoogleConnectCard({ conn, banner, onDisconnected }: {
               onSaved={() => { setPicking(false); router.refresh(); }} />
           )}
 
-          <div className="gbp-actions">
+          <div className="gbp-actions" onKeyDown={ignoreKeyRepeat}>
             {confirm ? (
               <>
                 <button type="button" className="gl-text danger" onClick={disconnect} disabled={busy} aria-busy={busy}>

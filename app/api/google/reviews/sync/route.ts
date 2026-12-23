@@ -60,6 +60,17 @@ export async function POST(req: NextRequest) {
   if (!still) return jsonNoStore({ ok: true, skipped: true, reason: "changed" });
 
   const { rows, complete, total, average, oldest } = r.data;
+  if (!rows.length && !complete) {
+    // Nicio recenzie, dar Google nu spune „0”: dacă avem deja recenzii, le păstrăm cu tot cu total, medie și data
+    // ultimei actualizări (răspunsul nu confirmă nimic). O locație nouă, fără rânduri, trece mai departe.
+    const { count, error } = await admin.from("google_reviews").select("google_review_id", { count: "exact", head: true })
+      .eq("business_id", businessId).eq("location_name", location);
+    if (error) { console.error("google_sync", "count", error.code); return fail({ error: "load_failed" }, 500); }
+    if (count) {
+      console.warn("google_sync", "empty_answer_kept", count);
+      return jsonNoStore({ ok: true, count: 0, complete: false });
+    }
+  }
   if (rows.length) {
     const { error } = await admin.from("google_reviews")
       .upsert(rows.map((x) => ({ ...x, business_id: businessId, location_name: location, synced_at: now })), { onConflict: "business_id,google_review_id" });

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
-import { confirmGuard } from "@/lib/confirm-guard";
+import { confirmGuard, ignoreKeyRepeat } from "@/lib/confirm-guard";
 import { StarsRow } from "@/components/icons";
 import ClampedMessage from "./ClampedMessage";
 import { ApiErrorLine, apiErr, type ApiErr, type GoogleReviewItem } from "./GoogleConnectCard";
@@ -170,25 +170,26 @@ function ReviewItem({ r }: { r: GoogleReviewItem }) {
           <label htmlFor={`gbr-${r.id}`}>{g.replyLabel}</label>
           <textarea id={`gbr-${r.id}`} value={text} onChange={(e) => { setText(e.target.value); setStep(""); }} disabled={busy} rows={4} />
           <p className="muted hint">{g.replyHint}</p>
-          <div className="gbp-actions">
+          {/* `key`: butonul de confirmare e un element nou, deci nu moștenește focusul celui apăsat */}
+          <div className="gbp-actions" onKeyDown={ignoreKeyRepeat}>
             {step === "publish" ? (
               <>
-                <button type="button" className="btn btn-sm" onClick={() => send("PUT")} disabled={busy}>{busy ? g.publishing : g.confirmPublish}</button>
+                <button key="confirm" type="button" className="btn btn-sm" onClick={() => send("PUT")} disabled={busy}>{busy ? g.publishing : g.confirmPublish}</button>
                 <button type="button" className="gl-text" onClick={() => setStep("")} disabled={busy}>{g.cancel}</button>
               </>
             ) : (
               <>
-                <button type="button" className="btn btn-sm" onClick={askPublish} disabled={busy}>{g.publish}</button>
+                <button key="ask" type="button" className="btn btn-sm" onClick={askPublish} disabled={busy}>{g.publish}</button>
                 <button type="button" className="gl-text" onClick={() => { setEditing(false); setText(cur.reply ?? ""); setErr(null); }} disabled={busy}>{g.cancel}</button>
               </>
             )}
           </div>
         </div>
       ) : (
-        <div className="gbp-actions gbr-actions">
+        <div className="gbp-actions gbr-actions" onKeyDown={ignoreKeyRepeat}>
           {step === "delete" ? (
             <>
-              <button type="button" className="gl-text danger" onClick={() => send("DELETE")} disabled={busy}>{g.confirmDeleteReply}</button>
+              <button key="confirm" type="button" className="gl-text danger" onClick={() => send("DELETE")} disabled={busy}>{g.confirmDeleteReply}</button>
               <button type="button" className="gl-text" onClick={() => setStep("")} disabled={busy}>{g.cancel}</button>
             </>
           ) : (

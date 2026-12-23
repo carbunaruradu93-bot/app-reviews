@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { adminKeyKind, supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseFetch } from "@/lib/supabase/fetch";
 import { signVisit, turnstileEnabled, verifyTurnstile, verifyVisit } from "@/lib/turnstile";
 import { clientIp, ipLimitKey } from "@/lib/client-ip";
 import { windowLimiter } from "@/lib/rate-limit";
@@ -74,7 +75,7 @@ async function callSubmit(args: RpcArgs) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
   if (!url || !anon) throw new Error("missing_supabase_env");
-  return createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } }).rpc("submit_feedback", args);
+  return createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: supabaseFetch } }).rpc("submit_feedback", args);
 }
 
 // O salvare cu bilet de vizită (fără Turnstile) poate doar să ACTUALIZEZE rândul vizitei, niciodată să creeze
