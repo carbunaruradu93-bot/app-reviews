@@ -102,7 +102,8 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 
 ## 3h. Pre-pilot fixes: migration 020
 
-- [ ] **Migration 020** (`020_reserve_alert.sql`): alert email caps checked atomically before sending. Read-only check first, then the verify query (both in the file header): two rows, `security_definer = true`, `can_execute = {service_role}`. No deploy order; until it runs, `/api/notify` logs `reserve_alert is missing` and counts as before.
+- [x] **Migration 020** (`020_reserve_alert.sql`): alert email caps checked atomically before sending. Run 2026-12-23 (user-confirmed).
+- [ ] Verify query from the 020 file header: two rows, `security_definer = true`, `can_execute = {service_role}`. If `/api/notify` still logs `reserve_alert is missing`, the function is not visible to the API.
 
 ## 4. Google Cloud Console: sign-in OAuth ("Continue with Google")
 
