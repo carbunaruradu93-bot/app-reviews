@@ -51,7 +51,7 @@ html[data-theme=dark] .desk-card,html[data-theme=dark] .phone{--shade:4% .01 40}
 .phone .star{padding:var(--space-3xs)}
 .phone .star-label{margin:0;font-size:.95rem}
 .phone .google-invite,.equal-sheet .google-invite{font-size:.88rem;line-height:1.4}
-.phone .btn.google-cta,.equal-sheet .btn.google-cta{min-height:52px;padding-inline:var(--space-xs);gap:var(--space-xs);font-size:.94rem;cursor:default;white-space:nowrap}
+.phone .btn.google-cta,.equal-sheet .btn.google-cta{min-height:52px;padding-inline:var(--space-xs);gap:var(--space-xs);font-size:.94rem;cursor:default}
 .phone .btn.google-cta:hover,.equal-sheet .btn.google-cta:hover{background:var(--action);transform:none}
 .phone-panels{display:grid;margin-top:var(--space-md);padding-top:var(--space-md);border-top:1px solid var(--line);text-align:left}
 .phone-panels > div{grid-area:1/1;visibility:hidden}

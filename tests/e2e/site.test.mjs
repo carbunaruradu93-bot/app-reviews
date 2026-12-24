@@ -223,3 +223,57 @@ test("print: every paper format is exactly one page, options work from the keybo
     assert.doesNotMatch(await page.locator(".print-sheet .qc").first().getAttribute("style") ?? "", /--pc-accent/);
   });
 });
+
+test("deleting a feedback: a double tap does nothing, a deliberate confirm deletes once", { skip }, async () => {
+  await open("/dashboard", { lang: "ro", owner: true, width: 375 }, async (page) => {
+    let deletes = 0;
+    page.on("request", (r) => { if (r.method() === "DELETE") deletes++; });
+    // Al doilea clic chiar pe „Ștergi definitiv?”, imediat ce apare (oriunde l-ar așeza layoutul)
+    await page.evaluate(async () => {
+      document.querySelector("#fb-panel [data-ask]").click();
+      while (!document.querySelector("#fb-panel .danger")) await new Promise(requestAnimationFrame);
+      document.querySelector("#fb-panel .danger").click();
+    });
+    await page.waitForTimeout(800);
+    assert.equal(deletes, 0);
+    await page.locator("#fb-panel .danger").click();
+    await page.waitForTimeout(300);
+    assert.equal(deletes, 1);
+  });
+});
+
+test("home page: the Google button of the demo keeps its text and icons inside, at every width", { skip }, async () => {
+  await Promise.all(["en", "ro"].map((lang) => open("/", { lang }, async (page) => {
+    for (const width of [320, 375, 660, 700, 768, 980, 1024, 1100, 1180, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 850 });
+      const room = await page.locator(".google-cta").evaluateAll((all) => Math.min(...all.flatMap((el) => {
+        const inside = document.createRange();
+        inside.selectNodeContents(el);
+        const a = el.getBoundingClientRect(), b = inside.getBoundingClientRect();
+        return [b.left - a.left, a.right - b.right, b.top - a.top, a.bottom - b.bottom];
+      })));
+      assert.ok(room >= 3, `${lang} ${width}px: ${room}`);
+    }
+  })));
+});
+
+test("a browser without oklch() still shows the rating, the fields and the buttons", { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 850 }, reducedMotion: "reduce", colorScheme: "light" });
+  // O funcție de culoare necunoscută se poartă ca oklch() într-un browser vechi, inclusiv în condiția @supports
+  await ctx.route(/\.css(\?|$)/, async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replaceAll("oklch(", "unknown(") });
+  });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(base + R, { waitUntil: "networkidle" });
+    await ready(page);
+    await star(page, 2).click();
+    await page.waitForTimeout(500); // tranziția de umplere a stelelor
+    const look = await page.evaluate(() => {
+      const css = (sel, prop) => getComputedStyle(document.querySelector(sel))[prop];
+      return { on: css(".star.on path", "fill"), off: css(".star:not(.on) path", "fill"), button: css(".google-cta", "backgroundColor"), field: css("#m", "borderTopColor"), card: css(".review-card", "backgroundColor") };
+    });
+    assert.deepEqual(look, { on: "rgb(231, 68, 30)", off: "rgb(244, 241, 237)", button: "rgb(34, 27, 25)", field: "rgb(127, 117, 112)", card: "rgb(253, 252, 249)" });
+  } finally { await ctx.close(); }
+});

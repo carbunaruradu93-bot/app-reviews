@@ -1,6 +1,6 @@
 /* Tokenii e-Kudos (Hallmark, tema Coral adaptată): culori OKLCH, hârtie caldă, cerneală, un singur coral.
  * .on-paper = obiect de hârtie, mereu deschis (card, bilet), în orice temă; .on-board = placa de cerneală, mereu închisă.
- * Setul „dark” apare de două ori (alegere explicită + preferința sistemului): schimbă-le împreună. */
+ * Setul „dark” apare de două ori (alegere explicită + preferința sistemului): schimbă-le împreună, plus varianta sRGB de la final. */
 :root,.on-paper{
   --bg:oklch(95.2% .009 78);
   --bg-2:oklch(91.6% .013 76);
@@ -136,3 +136,12 @@ html[data-theme=dark]{--board:oklch(23.5% .014 38);--phone:oklch(31% .014 40);--
 .qc[data-look=mono]{--pc-accent:#000;--pc-ink:#000;--pc-text:#1a1a1a;--pc-line:#000}
 @media (max-width:60rem){:root{--gutter:24px;--section-gap-s:80px;--section-gap:96px;--section-gap-l:120px}}
 @media (max-width:40rem){:root{--gutter:16px;--section-gap-s:56px;--section-gap:72px;--section-gap-l:88px;--gap-columns:16px}}
+/* Browsere fără oklch() (Chrome < 111, Safari < 15.4, Firefox < 113): aceiași tokeni, convertiți în sRGB. Fără ei, pe /r stelele,
+ * câmpurile și butoanele rămân fără culoare. Schimbi un token mai sus → schimbă-l și aici (tests/tokens.test.mjs le compară). */
+@supports not (color:oklch(0% 0 0)){
+  :root,.on-paper{--bg:#f2eee9;--bg-2:#e8e2da;--well:#f4f1ed;--card:#fdfcf9;--field:#fffefc;--ink:#1d1614;--ink-2:#3c3330;--muted:#5c534f;--line:#d9d3cc;--line-strong:#b7b0a8;--field-border:#7f7570;--action:#221b19;--action-2:#423431;--on-action:#f8f4f1;--accent:#e7441e;--accent-text:#b62a12;--focus:#c62c07;--soft:#eee9e3;--star-edge:#c33315;--star-off:#887e79;--good:#22683b;--good-50:#dff3e2;--warn:#8d4e00;--warn-50:#f9ebd3;--bad:#ac1922;--bad-50:#fce9e6}
+  :root{--board:#1d1513;--checker:#ece7e3;--phone:#191210;--glyph-star:#e7441e;--scrim:rgba(18,12,10,.55)}
+  html[data-theme=dark],.on-board{--bg:#120d0b;--bg-2:#1b1412;--well:#171210;--card:#201a18;--field:#17110f;--ink:#f0ece7;--ink-2:#d5d0cb;--muted:#b1a9a4;--line:#38312e;--line-strong:#544b47;--field-border:#827873;--action:#f1eee9;--action-2:#d7d0c9;--on-action:#1b1412;--accent:#fa7957;--accent-text:#fc997f;--focus:#fd8868;--soft:#2d2623;--star-edge:#ff9674;--star-off:#8a817d;--good:#86d29b;--good-50:#1b2e20;--warn:#edbb6a;--warn-50:#372815;--bad:#fa938d;--bad-50:#41211f}
+  html[data-theme=dark]{--board:#241c19;--phone:#372e2b;--glyph-star:#d63911}
+  @media (prefers-color-scheme:dark){html:not([data-theme=light]){--bg:#120d0b;--bg-2:#1b1412;--well:#171210;--card:#201a18;--field:#17110f;--ink:#f0ece7;--ink-2:#d5d0cb;--muted:#b1a9a4;--line:#38312e;--line-strong:#544b47;--field-border:#827873;--action:#f1eee9;--action-2:#d7d0c9;--on-action:#1b1412;--accent:#fa7957;--accent-text:#fc997f;--focus:#fd8868;--soft:#2d2623;--star-edge:#ff9674;--star-off:#8a817d;--good:#86d29b;--good-50:#1b2e20;--warn:#edbb6a;--warn-50:#372815;--bad:#fa938d;--bad-50:#41211f;--board:#241c19;--phone:#372e2b;--glyph-star:#d63911}}
+}

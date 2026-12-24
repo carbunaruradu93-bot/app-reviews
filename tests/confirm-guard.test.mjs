@@ -24,6 +24,12 @@ test("every two-step Google action goes through the guard", () => {
   assert.match(read("GoogleConnectCard.tsx"), /setConfirm\(true\); setMsg\(null\); guard\.open\(\)/);
 });
 
+test("deleting a feedback goes through the guard: a double tap cannot confirm", () => {
+  const src = readFileSync(new URL("../app/dashboard/FeedbackDelete.tsx", import.meta.url), "utf8");
+  assert.match(src, /key="confirm"[^>]*onClick=\{\(\) => \{ if \(guard\.ready\(\)\) onConfirm\(\); \}\}/);
+  assert.match(src, /key="ask"[^>]*onClick=\{\(\) => \{ onAsk\(\); guard\.open\(\); \}\}/);
+});
+
 test("holding Enter or Space never confirms: repeated key presses are cancelled", () => {
   const press = (key, repeat) => { let stopped = false; ignoreKeyRepeat({ key, repeat, preventDefault: () => { stopped = true; } }); return stopped; };
   assert.deepEqual([press("Enter", true), press(" ", true)], [true, true]);
