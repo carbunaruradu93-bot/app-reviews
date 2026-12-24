@@ -7,7 +7,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "node --test --experimental-strip-types tests/*.test.mjs",
-    "test:e2e": "node --test --experimental-strip-types tests/e2e/*.test.mjs"
+    "test:e2e": "node --test --test-concurrency=1 --experimental-strip-types tests/e2e/*.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
@@ -21,6 +21,7 @@
     "@eslint/eslintrc": "^3.3.7",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
+    "axe-core": "^4.14.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.31",
     "playwright-core": "^1.63.0",

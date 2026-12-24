@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { useSelectedLayoutSegment } from "next/navigation";
 import { DEFAULT_LANG, isLang, type Lang } from "./lang";
 export { DEFAULT_LANG, isLang, langFromAcceptLanguage, type Lang } from "./lang";
 const STORAGE_KEY = "lang";
@@ -569,6 +569,35 @@ const en = {
     ],
     contactSubject: "Pro plan",
   },
+  // /lansare și /acces: temporare, până la lansare (docs/LAUNCH_CHECKLIST.md §0)
+  launch: {
+    title: "Getting ready to launch.",
+    starts: (date: string) => `We start on ${date}.`,
+    lead: (year: string) => `Give every customer a say — see you in ${year}.`,
+    timer: "Time left until launch",
+    units: [["day", "days"], ["hour", "hours"], ["minute", "minutes"], ["second", "seconds"]],
+    live: "We're live —",
+    liveAction: "reload the page",
+    reload: "Reload the page",
+    linksLabel: "Legal and contact",
+    internal: "Preview",
+  },
+  access: {
+    title: "Preview access",
+    text: "Enter the PIN to see the site before launch.",
+    pin: "PIN",
+    enter: "Enter",
+    busy: "Checking…",
+    back: "Back to the launch page",
+    openText: "Preview is on in this browser. Everyone else still sees the launch page.",
+    openSite: "Open the site",
+    leave: "Leave preview",
+    errors: {
+      invalid: "That PIN isn't right. Try again.",
+      unavailable: "Preview access isn't set up on the server.",
+      network: "Couldn't check the PIN. Try again.",
+    },
+  },
   // 404
   notFoundTitle: "Page not found",
   notFoundText: "This link doesn't exist or is no longer active.",
@@ -586,6 +615,8 @@ const en = {
     print: "Print QR card",
     pricing: "Pricing",
     alertMute: "Feedback alerts",
+    launch: "Getting ready to launch",
+    access: "Preview access",
     notFound: "Page not found",
     error: "Error",
   },
@@ -1151,6 +1182,34 @@ const ro: Dict = {
     ],
     contactSubject: "Planul Pro",
   },
+  launch: {
+    title: "Ne pregătim de lansare.",
+    starts: (date) => `Începem pe ${date}.`,
+    lead: (year) => `Dă cuvântul fiecărui client — ne vedem în ${year}.`,
+    timer: "Timp rămas până la lansare",
+    units: [["zi", "zile"], ["oră", "ore"], ["minut", "minute"], ["secundă", "secunde"]],
+    live: "Suntem live —",
+    liveAction: "reîncarcă pagina",
+    reload: "Reîncarcă pagina",
+    linksLabel: "Pagini legale și contact",
+    internal: "Acces intern",
+  },
+  access: {
+    title: "Acces intern",
+    text: "Introdu PIN-ul ca să intri înainte de lansare.",
+    pin: "PIN",
+    enter: "Intră",
+    busy: "Se verifică…",
+    back: "Înapoi la pagina de lansare",
+    openText: "Accesul intern e pornit în acest browser. Toți ceilalți văd în continuare pagina de lansare.",
+    openSite: "Deschide site-ul",
+    leave: "Ieși din modul intern",
+    errors: {
+      invalid: "PIN-ul nu e corect. Încearcă din nou.",
+      unavailable: "Accesul intern nu e configurat pe server.",
+      network: "PIN-ul nu s-a putut verifica. Încearcă din nou.",
+    },
+  },
   notFoundTitle: "Pagina nu există",
   notFoundText: "Acest link nu există sau nu mai este activ.",
   notFoundHome: "Mergi la pagina principală",
@@ -1166,6 +1225,8 @@ const ro: Dict = {
     print: "Printează cardul QR",
     pricing: "Prețuri",
     alertMute: "Alerte de feedback",
+    launch: "Ne pregătim de lansare",
+    access: "Acces intern",
     notFound: "Pagina nu există",
     error: "Eroare",
   },
@@ -1182,7 +1243,8 @@ const I18nContext = createContext<Ctx>({ lang: DEFAULT_LANG, t: en, setLang: () 
 
 // Rute cu propriul <I18nProvider initialLang> (limba aleasă pe server): acolo providerul din
 // layout nu mai scrie <html lang>, ca să nu-l suprascrie pe al paginii (efectele părintelui rulează după ale copilului).
-const PAGE_LANG_PREFIXES = ["/r/", "/alerts/"];
+// După segmentul randat, nu după adresă: poarta de dinaintea lansării arată /lansare la orice adresă (middleware.ts).
+const PAGE_LANG_SEGMENTS = ["r", "alerts", "lansare", "acces"];
 
 // scope="site": providerul din app/layout.tsx. scope="page": unul pus de o pagină (ex. /r/[slug]),
 // care are propria bară cu EN/RO și deține <html lang>.
@@ -1194,8 +1256,8 @@ export function I18nProvider({ children, initialLang = DEFAULT_LANG, scope = "si
   // se aplică abia după montare, ca serverul și clientul să genereze același HTML.
   const [lang, setLangState] = useState<Lang>(initialLang);
   const [ready, setReady] = useState(false);
-  const pathname = usePathname() ?? "";
-  const pageOwnsLang = scope === "site" && PAGE_LANG_PREFIXES.some((p) => pathname.startsWith(p));
+  const segment = useSelectedLayoutSegment();
+  const pageOwnsLang = scope === "site" && PAGE_LANG_SEGMENTS.includes(segment ?? "");
 
   useEffect(() => {
     let saved: string | null = null;

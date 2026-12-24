@@ -12,6 +12,8 @@ const { MUTE_TTL_DAYS, muteKey, muteLinks, signMuteToken, verifyMuteToken } = aw
 const { LEGAL } = await import("../lib/legal.ts");
 const entity = await import("../lib/legal-entity.ts");
 const { APP_DOMAIN } = await import("../lib/site-config.ts");
+const { gateVerdict } = await import("../lib/prelaunch.ts");
+const { PREVIEW_COOKIE } = await import("../lib/preview-cookie.ts");
 const { renderFeedbackAlert } = await import("../lib/email/feedbackAlert.ts");
 const mute = await import("../app/api/alerts/unsubscribe/route.ts");
 const notify = await import("../app/api/notify/route.ts");
@@ -24,14 +26,14 @@ const BIZ = "11111111-1111-4111-8111-111111111111";
 const DAY = 86_400_000;
 
 // ---------- security.txt ----------
-test("security.txt: RFC 9116 fields, same address and domain as the site, not covered by the middleware", () => {
+test("security.txt: RFC 9116 fields, same address and domain as the site, open through the middleware", () => {
   const lines = Object.fromEntries(read("public/.well-known/security.txt").trim().split("\n").map((l) => l.split(/: (.*)/s).slice(0, 2)));
   assert.deepEqual(lines, {
     Contact: `mailto:${entity.SECURITY_EMAIL}`, Expires: "2027-12-23T00:00:00.000Z", "Preferred-Languages": "ro, en",
     Canonical: "https://e-kudos.com/.well-known/security.txt",
   });
-  const matcher = JSON.parse(/matcher: (\[[^\]]*\])/.exec(read("middleware.ts"))[1]);
-  assert.deepEqual(matcher, ["/", "/login", "/reset-password", "/dashboard/:path*"]);
+  // Cât timp există poarta de dinaintea lansării, middleware-ul rulează pe toate rutele: fișierul rămâne pe lista deschisă
+  assert.equal(gateVerdict("/.well-known/security.txt", "GET", false), "pass");
 });
 
 // ---------- politica și codul ----------
@@ -42,7 +44,7 @@ test("the privacy policy lists exactly the cookies and browser storage the code 
   // Orice fișier nou care atinge stocarea browserului trebuie trecut aici și în lib/legal.ts (STORAGE)
   const users = sources.filter((f) => /\b(localStorage|sessionStorage)\.|document\.cookie|cookies\.set\(|createBrowserClient\(|createServerClient\(/.test(read(f)));
   assert.deepEqual(users.sort(), [
-    "app/api/google/callback/route.ts", "app/api/google/connect/route.ts", "app/layout.tsx", "app/r/[slug]/RatingFlow.tsx",
+    "app/api/google/callback/route.ts", "app/api/google/connect/route.ts", "app/api/preview/lock/route.ts", "app/api/preview/unlock/route.ts", "app/layout.tsx", "app/r/[slug]/RatingFlow.tsx",
     "components/ThemeToggle.tsx", "lib/auth-landing.ts", "lib/i18n.tsx", "lib/session-hint.ts", "lib/supabase/client.ts", "lib/supabase/server.ts", "lib/track.ts", "middleware.ts",
   ]);
   const flow = read("app/r/[slug]/RatingFlow.tsx");
@@ -54,6 +56,11 @@ test("the privacy policy lists exactly the cookies and browser storage the code 
     ...["view", "google_click"].map((k) => `${/`(funnel):\$\{kind\}:\$\{slug\}`/.exec(read("lib/track.ts"))[1]}:${k}:<slug>`),
   ];
   for (const lang of ["en", "ro"]) assert.deepEqual(tables(LEGAL[lang].privacy)[0].rows.map((r) => r[0]).sort(), [...new Set(inCode)].sort(), lang);
+  // `ek_preview` nu e în politică, intenționat: îl primește doar echipa e-Kudos, după PIN-ul de pe /acces, până la lansare
+  // (lib/preview-cookie.ts). Niciun vizitator sau client nu îl are. Dacă devine permanent, trece-l în STORAGE.
+  assert.equal(PREVIEW_COOKIE, "ek_preview");
+  assert.deepEqual(users.filter((f) => /cookies\.set\(PREVIEW_COOKIE, (?!"")/.test(read(f))), ["app/api/preview/unlock/route.ts"], "set only after the PIN");
+  assert.ok(!inCode.includes(PREVIEW_COOKIE));
 });
 
 test("every external host in the code belongs to a provider named in the privacy policy", () => {

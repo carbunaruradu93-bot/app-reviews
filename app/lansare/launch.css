@@ -1,0 +1,70 @@
+/* /lansare și /acces (temporare, până la lansare). Bara, butoanele, cardul și linkurile din subsol vin din site.css / globals.css.
+ * Doar tokeni din app/tokens.css: varianta sRGB pentru browserele fără oklch() vine de acolo. */
+.launch{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;min-height:100dvh}
+.launch .site-nav{position:static;background:none;box-shadow:none}
+.launch-hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--space-xl);align-items:center;padding-block:var(--space-lg)}
+.launch-hero h1{max-width:12ch}
+.launch-second{display:block;color:var(--muted)}
+.launch-reload{justify-self:start}
+
+/* ---------- Numărătoarea: o foaie împărțită de linii, ca rezultatele din panou ---------- */
+.countdown{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:480px;margin-top:var(--space-xs)}
+.countdown-part{display:grid;gap:var(--space-2xs);min-width:0;padding-left:var(--space-md);border-left:1px solid var(--line-strong)}
+.countdown-part:first-child{padding-left:0;border-left:0}
+.countdown-n{font:680 clamp(2.1rem,1.3rem + 2.4vw,3.2rem)/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow:hidden}
+.countdown-n > span{display:inline-block;animation:count-in var(--dur-short) var(--ease)}
+.countdown-u{color:var(--muted);font-size:var(--text-sm)}
+/* Fără opacitate: cifra rămâne lizibilă (contrast AA) și în timpul tranziției */
+@keyframes count-in{from{transform:translateY(.14em)}to{transform:none}}
+
+/* ---------- Vizorul: trei colțuri de cadru, iar în al patrulea steaua ---------- */
+.finder{--c:22%;--w:10px;--out:6px;position:relative}
+.finder-c{position:absolute;top:0;left:0;width:var(--c);aspect-ratio:1;border:solid var(--ink);border-width:var(--w) 0 0 var(--w);border-top-left-radius:18px;--x:-1;--y:-1}
+.finder-c:nth-child(2){left:auto;right:0;border-width:var(--w) var(--w) 0 0;border-radius:0 18px 0 0;--x:1}
+.finder-c:nth-child(3){top:auto;bottom:0;border-width:0 0 var(--w) var(--w);border-radius:0 0 0 18px;--y:1}
+.finder-star{position:absolute;right:0;bottom:0;width:var(--c);line-height:0;--x:1;--y:1}
+.finder-star svg{width:100%;height:auto;fill:var(--star);stroke:var(--star);animation:star-turn 7s var(--ease-in-out) infinite}
+.finder-c,.finder-star{animation:finder-breathe 3.6s var(--ease-in-out) infinite alternate}
+@keyframes finder-breathe{to{translate:calc(var(--x) * var(--out)) calc(var(--y) * var(--out))}}
+/* O cincime de tură: steaua ajunge identică, deci bucla nu se vede */
+@keyframes star-turn{0%,72%{transform:none}100%{transform:rotate(72deg)}}
+
+/* ---------- Cardul tipărit, cu data în locul codului ---------- */
+.launch-desk{--card-w:max(250px,min(33vw,430px,56dvh));display:grid;justify-items:center}
+.launch-card{
+  container-type:inline-size;display:flex;flex-direction:column;justify-content:space-between;width:var(--card-w);aspect-ratio:148/202;padding:calc(var(--card-w) * .085);border-radius:6px;transform:rotate(3deg);
+  box-shadow:var(--edge-stock),26px 30px 44px -26px oklch(var(--shade) / .55),10px 10px 18px -12px oklch(var(--shade) / .4);animation:launch-settle .75s var(--ease) both;
+}
+html[data-theme=dark] .launch-card{--shade:4% .01 40}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) .launch-card{--shade:4% .01 40}}
+.launch-card p{margin:0;font:680 11cqw/1 var(--display);letter-spacing:-.025em}
+.launch-month span{color:var(--muted)}
+.launch-card .finder{display:grid;place-items:center;width:100%;aspect-ratio:1;--w:3.4cqw;--out:2.4cqw}
+.launch-day{font:680 88cqw/.7 var(--display);letter-spacing:-.05em}
+.launch-day[data-long]{font-size:66cqw}
+.launch-now{line-height:0;color:var(--ink)}
+.launch-now svg{width:46cqw;height:auto;fill:none;stroke:currentColor}
+@keyframes launch-settle{from{transform:translate(18px,22px) rotate(7deg)}to{transform:rotate(3deg)}}
+
+/* ---------- Subsolul: un singur rând de linkuri discrete ---------- */
+.launch-foot{padding-block:var(--space-md) var(--space-lg)}
+.launch-foot .site-footer-links{justify-content:flex-start}
+.launch-foot .site-footer-links a{font-size:var(--text-sm);color:var(--muted)}
+.launch-foot .site-footer-links a:hover{color:var(--ink)}
+.launch-foot .launch-internal{margin-left:auto}
+
+/* ---------- /acces ---------- */
+.access{display:grid;justify-items:center;align-content:center;gap:var(--space-xl);padding-block:var(--space-2xl)}
+.access .finder{--c:44px;--w:6px;width:min(100%,424px);padding:18px}
+.access-card{margin:0;padding:var(--space-xl)}
+.site .access-card h1{font-size:clamp(2.1rem,1.5rem + 1.8vw,2.9rem);line-height:1;margin:0 0 var(--space-xs)}
+.access-card form .btn-block{margin-top:var(--space-lg)}
+.access-card a + form .btn-block{margin-top:var(--space-sm)}
+.access-pin{font-size:1.5rem;letter-spacing:.3em;font-variant-numeric:tabular-nums}
+
+@media (max-width:47.99rem){
+  .launch-hero{grid-template-columns:minmax(0,1fr);gap:var(--space-2xl);padding-block:var(--space-lg) var(--space-2xl)}
+  .launch-desk{--card-w:min(76vw,340px)}
+  .launch-foot .launch-internal{margin-left:0}
+}
+@media (max-width:30rem){.countdown-part{padding-left:var(--space-sm)}.access-card{padding:var(--space-lg) 20px}}
