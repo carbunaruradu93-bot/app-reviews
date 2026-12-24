@@ -1,19 +1,28 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { gateActive, gateVerdict, prelaunchConfig, retryAfterSeconds, unavailableMessage } from "@/lib/prelaunch";
+import { PREVIEW_COOKIE, previewCookieOptions, verifyPreview } from "@/lib/preview-cookie";
 import { isHttps } from "@/lib/supabase/cookies";
 import { supabasePublicEnv } from "@/lib/supabase/env";
 import { supabaseFetch } from "@/lib/supabase/fetch";
 import { RECOVERY_COOKIE, readRecovery } from "@/lib/recovery";
 
+// 0. Poarta de dinaintea lansării (temporară, lib/prelaunch.ts): fără cookie-ul `ek_preview`, paginile arată /lansare,
+//    iar API-ul răspunde 503. Cu poarta oprită sau cu acces intern, urmează regulile 1 și 2, neschimbate.
 // 1. /dashboard/* cere o sesiune; fără ea → /login?next=…
 // 2. O sesiune deschisă de un link de resetare a parolei (lib/recovery.ts) nu e o autentificare:
 //    cât timp e în cele 15 minute, /, /login și /dashboard/* trimit înapoi la /reset-password
 //    (403 pentru cereri care nu sunt GET/HEAD); după ele (sau fără cookie, dacă `amr` spune
 //    „recovery”) sesiunea e închisă (signOut) și utilizatorul ajunge pe /login cu „link expirat”.
 export async function middleware(req: NextRequest) {
+  const gated = await prelaunchGate(req);
+  if (gated) return gated;
+
   const path = req.nextUrl.pathname;
-  const marker = req.cookies.get(RECOVERY_COOKIE)?.value;
   const isDash = path === "/dashboard" || path.startsWith("/dashboard/");
+  // Middleware-ul rulează pe toate rutele doar pentru poartă; regulile de sesiune rămân pe aceste pagini
+  if (!isDash && path !== "/" && path !== "/login" && path !== "/reset-password") return NextResponse.next();
+  const marker = req.cookies.get(RECOVERY_COOKIE)?.value;
   // „/” e static: fără cookie de resetare nu facem nicio cerere la Supabase
   if (!marker && !isDash && path !== "/reset-password") return NextResponse.next();
 
@@ -77,4 +86,38 @@ export async function middleware(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ["/", "/login", "/reset-password", "/dashboard/:path*"] };
+const NO_STORE = "no-store, max-age=0, must-revalidate";
+
+// Răspunsul porții sau null, dacă cererea merge mai departe
+async function prelaunchGate(req: NextRequest): Promise<NextResponse | null> {
+  const cfg = prelaunchConfig();
+  const now = Date.now();
+  if (!gateActive(cfg, now)) return null;
+  const path = req.nextUrl.pathname;
+  const verdict = gateVerdict(path, req.method, cfg.allowPublicR);
+
+  // ?preview=off pe orice pagină: iese din modul intern și curăță adresa
+  if (verdict !== "unavailable" && !path.startsWith("/api/") && req.nextUrl.searchParams.get("preview") === "off") {
+    const to = req.nextUrl.clone();
+    to.searchParams.delete("preview");
+    const r = NextResponse.redirect(to);
+    r.cookies.set(PREVIEW_COOKIE, "", { ...previewCookieOptions(isHttps(req.headers)), maxAge: 0 });
+    r.headers.set("Cache-Control", NO_STORE);
+    return r;
+  }
+
+  if (verdict === "pass" || await verifyPreview(cfg.pin, req.cookies.get(PREVIEW_COOKIE)?.value, now)) return null;
+
+  if (verdict === "unavailable") {
+    return NextResponse.json({ error: unavailableMessage(cfg.launchAt, now) },
+      { status: 503, headers: { "Cache-Control": NO_STORE, "Retry-After": String(retryAfterSeconds(cfg.launchAt, now)) } });
+  }
+  // Rewrite cu 200, nu redirect: browserele și motoarele de căutare nu țin minte nimic după lansare
+  const res = NextResponse.rewrite(new URL("/lansare", req.url));
+  res.headers.set("Cache-Control", NO_STORE);
+  if (path !== "/") res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return res;
+}
+
+// După lansare, odată cu poarta: înapoi la ["/", "/login", "/reset-password", "/dashboard/:path*"]
+export const config = { matcher: ["/((?!_next/).*)"] };

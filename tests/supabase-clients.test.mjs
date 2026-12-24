@@ -71,10 +71,10 @@ test("session cookies: Secure on HTTPS, usable on http://localhost", async () =>
   assert.match(read("lib/supabase/client.ts"), /cookieOptions: \{ secure: typeof window !== "undefined" && window\.location\.protocol === "https:" \}/);
 });
 
-test("/r/<slug> does not load the Supabase browser client", () => {
+test("/r/<slug>, /lansare and /acces do not load the Supabase browser client", () => {
   // Importurile statice ale layout-ului și ale paginii (cele din import() se încarcă doar la nevoie)
   const seen = new Set(), queue = ["app/layout.tsx", "app/error.tsx", "app/global-error.tsx", "app/not-found.tsx",
-    ...readdirSync(join(ROOT, "app/r/[slug]")).filter((f) => /\.tsx?$/.test(f)).map((f) => `app/r/[slug]/${f}`)];
+    ...["app/r/[slug]", "app/lansare", "app/acces"].flatMap((d) => readdirSync(join(ROOT, d)).filter((f) => /\.tsx?$/.test(f)).map((f) => `${d}/${f}`))];
   while (queue.length) {
     const f = queue.pop();
     if (seen.has(f)) continue;
@@ -85,7 +85,7 @@ test("/r/<slug> does not load the Supabase browser client", () => {
       if (hit) queue.push(hit);
     }
   }
-  assert.ok(seen.has("components/SignOutButton.tsx") && seen.has("app/r/[slug]/RatingFlow.tsx"), "the walk really follows imports");
+  assert.ok(seen.has("components/SignOutButton.tsx") && seen.has("app/r/[slug]/RatingFlow.tsx") && seen.has("app/lansare/Launch.tsx"), "the walk really follows imports");
   assert.ok(!seen.has("lib/supabase/client.ts"));
   // Linkurile spre /privacy nu preîncarcă pagina (care are bara site-ului, deci supabase-js)
   assert.doesNotMatch(read("app/r/[slug]/RatingFlow.tsx"), /<Link href="\/privacy" (?!prefetch=\{false\})/);

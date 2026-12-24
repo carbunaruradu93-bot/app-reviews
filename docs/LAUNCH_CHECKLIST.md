@@ -6,6 +6,39 @@ Never paste real keys, client secrets or passwords into this file or anywhere in
 Production domain: **`https://e-kudos.com`** (canonical; `www` redirects to it).
 Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Project Settings → General).
 
+## 0. Pre-launch gate (temporary, until Monday 4 January 2027, 09:00 Romanian time)
+
+While the gate is on, the public sees `/lansare` at every address and the API answers `503`. You get in with a PIN on `/acces`.
+It is a curtain, not a security boundary: `/dashboard` and the data stay behind Supabase sign-in + RLS.
+
+**Vercel → Settings → Environment Variables, Production only** (previews stay open). Every change needs a **Redeploy** to take effect.
+
+| Variable | Value | Notes |
+|---|---|---|
+| `PRELAUNCH_GATE` | `auto` | `auto` = on until `LAUNCH_AT`, then opens by itself. `on` = closed whatever the date. `off` or missing = no gate. A typo counts as `auto` |
+| `LAUNCH_AT` | `2027-01-04T09:00:00+02:00` | Optional, this is the default. Without an offset it is read as Romanian time. The page (headline, card, countdown) and the API message follow it |
+| `PREVIEW_PIN` | 4–8 digits, **Sensitive** | Missing or malformed = nobody can unlock. Prefer 8 digits. A new PIN ends all existing access |
+| `PRELAUNCH_ALLOW_PUBLIC_R` | `false` | `true` keeps `/r/<slug>` working for QR codes that are already printed, together with the routes it needs (`/api/feedback`, `/api/track`, `/api/notify`) |
+
+- [ ] Set the variables, then merge (the merge deploys with the gate already on). Without them the merge changes nothing.
+- [ ] **Decide on `PRELAUNCH_ALLOW_PUBLIC_R` before turning the gate on**: with `false`, customers who scan an existing QR code see the launch page and cannot leave feedback.
+- [ ] Private window: `https://e-kudos.com` and `/pricing` show the launch page; `curl -i -X POST https://e-kudos.com/api/track` answers `503`.
+- [ ] `https://e-kudos.com/acces` → PIN → the real site. Leave with the button on `/acces`, or by adding `?preview=off` to any address.
+- [ ] With `PRELAUNCH_ALLOW_PUBLIC_R=false`, 1–3★ alert emails are not sent even for your own tests: the Supabase webhook has no PIN and gets `503` on `/api/notify`.
+- [ ] Account emails (password reset, sign-up confirmation) open only in a browser where the PIN was entered.
+- [ ] Do not submit the Google OAuth verification while the gate is on: Google checks that the home page describes the app.
+- [ ] Share `https://e-kudos.com`, not `/lansare`: that address goes away after the launch.
+
+**Turn it off now**: `PRELAUNCH_GATE=off` → Redeploy. **Postpone**: change `LAUNCH_AT` → Redeploy; access by PIN lasts until 24 h after the launch time, so enter the PIN again after postponing.
+
+**Clean-up after 4 January 2027** (one PR; the gate is already open by itself, so there is no rush):
+
+- [ ] Delete `app/lansare/`, `app/acces/`, `app/api/preview/`, `lib/prelaunch.ts`, `lib/preview-cookie.ts`, `tests/prelaunch.test.mjs`, `tests/e2e/prelaunch.test.mjs`.
+- [ ] `middleware.ts`: remove rule 0, `prelaunchGate` and the path check after it; matcher back to `["/", "/login", "/reset-password", "/dashboard/:path*"]` (until then the middleware runs on every request).
+- [ ] `lib/i18n.tsx`: remove `launch`, `access`, `docTitle.launch`, `docTitle.access` and the two segments in `PAGE_LANG_SEGMENTS`; the same two segments in `components/TopBar.tsx`.
+- [ ] Tests: the preview entries in `tests/compliance.test.mjs` (put the matcher check back) and `tests/supabase-clients.test.mjs`.
+- [ ] Vercel: delete the four variables. `CLAUDE.md`: remove the pre-launch row and status line.
+
 ## 1. Domain, DNS & hosting ✅
 
 - [x] Name and domain check done; `e-kudos.com` bought on Cloudflare Registrar (expires 17 Dec 2027, auto-renew on, WHOIS privacy on).
