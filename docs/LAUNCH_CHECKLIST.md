@@ -102,13 +102,13 @@ Placeholder: `<project-ref>` = your Supabase project reference (Supabase → Pro
 
 ## 3h. Pre-pilot fixes: migration 020
 
-- [ ] **Migration 020** (`020_reserve_alert.sql`): alert email caps checked atomically before sending. Read-only check first, then the verify query (both in the file header): two rows, `security_definer = true`, `can_execute = {service_role}`. No deploy order; until it runs, `/api/notify` logs `reserve_alert is missing` and counts as before.
+- [x] **Migration 020** (`020_reserve_alert.sql`, verified on production 2026-12-24): alert email caps checked atomically before sending. Read-only check first, then the verify query (both in the file header): two rows, `security_definer = true`, `can_execute = {service_role}`. No deploy order; until it runs, `/api/notify` logs `reserve_alert is missing` and counts as before.
 
 ## 3i. EU compliance: company data and migration 021
 
 - [x] Company data in `lib/legal-entity.ts` (footer, `/privacy`, `/terms`, alert emails).
 - [ ] Confirm the Supabase region (Project Settings → General) and how long Vercel and Supabase keep logs and backups on your plans, then replace the general wording in `lib/legal-entity.ts` (`RETENTION`) and the Supabase row in `lib/legal.ts`.
-- [ ] **Migration 021** (`021_mute_alert_emails.sql`): `businesses.email_alerts` + `mute_alerts`. Read-only check first, then the verify query (both in the file header). No deploy order, but run it soon: `/privacy` already says that owners can turn alerts off. After any re-run of 011, run 021 again.
+- [x] **Migration 021** (`021_mute_alert_emails.sql`, verified on production 2026-12-24): `businesses.email_alerts` + `mute_alerts`. Read-only check first, then the verify query (both in the file header). After any re-run of 011, run 021 again.
 - [ ] `NOTIFY_WEBHOOK_SECRET` has at least 16 characters (it also signs the turn-off link).
 - [ ] After the deploy: send a test alert, check "Turn off these alerts" at the bottom, turn alerts off, then on again in the dashboard. In Gmail → Show original, the DKIM `h=` list must include `List-Unsubscribe` and `List-Unsubscribe-Post`.
 - [ ] Renew `Expires` in `public/.well-known/security.txt` before 2027-12-23.
