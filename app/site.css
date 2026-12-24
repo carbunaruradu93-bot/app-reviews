@@ -1,0 +1,319 @@
+/* Hallmark · site public (/, /pricing, /login, pagini legale) · genre: modern-minimal · theme: Coral · redesign: full
+ * hero: Stage (/), Banner (/pricing), Counter (/login) · job: sign up · axes: light/grotesk-sans/warm · posture: restrained · v2.0.0 · deciziile complete sunt în app/globals.css */
+/* Paginile .site au bara lor de navigare și lățime proprie; tokenii și controalele vin din globals.css */
+body:has(.site) .top{display:none}
+main:has(> .site){max-width:none;padding:0}
+html:has(.site){scroll-behavior:smooth;scroll-padding-top:var(--space-3xl)}
+.site{min-width:0}
+.site-wrap{width:100%;max-width:var(--container);margin-inline:auto;padding-inline:var(--gutter);min-width:0}
+.site h1{font-size:var(--text-display);line-height:.98;letter-spacing:-.018em;margin:0}
+.site h2{font-size:var(--text-section);line-height:1.04;letter-spacing:-.014em;margin:0;max-width:18ch}
+.site h3{font-family:var(--font);font-size:var(--text-title);font-weight:600;line-height:1.2;letter-spacing:-.012em;margin:0}
+.lead{font-size:var(--text-lead);line-height:1.45;color:var(--ink-2);max-width:46ch;margin:0}
+
+/* ---------- Navigare: o singură linie, marca la stânga, controalele la dreapta ---------- */
+.site-nav{position:sticky;top:0;z-index:300;background:var(--bg);box-shadow:0 1px 0 var(--line)}
+.site-nav-in{display:flex;align-items:center;gap:var(--space-xl);min-height:72px}
+.site-links{display:flex;gap:var(--space-lg);flex:1;min-width:0}
+.site-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.site-links a:hover{text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px}
+.site-nav-end{display:flex;align-items:center;gap:var(--space-sm);margin-left:auto;flex:none}
+.nav-account{min-height:44px;padding-inline:var(--space-md);white-space:nowrap}
+.site-menu{display:none;position:relative}
+.site-menu summary{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;cursor:pointer;list-style:none}
+.site-menu summary::-webkit-details-marker{display:none}
+.site-menu summary:hover,.site-menu[open] summary{background:var(--soft)}
+.site-menu-sheet{position:absolute;right:0;top:52px;z-index:100;display:grid;width:min(280px,82vw);padding:var(--space-xs) var(--space-md)}
+.site-menu-sheet a{display:flex;align-items:center;min-height:52px;color:var(--ink);text-decoration:none;font-weight:600;font-size:1.06rem;border-top:1px solid var(--line)}
+.site-menu-sheet a:first-child{border-top:0}
+@media (max-width:66rem){.site-links{display:none}.site-menu{display:block}}
+@media (max-width:30rem){.site-nav .nav-account{display:none}.site-nav-in{min-height:64px;gap:var(--space-xs)}.site-nav-end{gap:var(--space-2xs)}.site-nav .brand-glyph{display:none}}
+@media (min-width:30.01rem){.site-menu-account{display:none !important}}
+
+/* ---------- Hero: biroul cu cardul tipărit și pagina pe care o deschide ---------- */
+.hero{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,7fr);gap:var(--space-xl);align-items:center;min-height:min(calc(100dvh - 72px),752px);padding-block:var(--space-lg) var(--space-lg)}
+.hero-copy{display:grid;gap:var(--space-lg);min-width:0}
+.hero-ctas{display:flex;gap:var(--space-sm);flex-wrap:wrap;margin-top:var(--space-xs)}
+.desk{position:relative;margin:0;display:grid;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);align-items:center;min-width:0;max-width:720px;justify-self:end;width:100%}
+.desk figcaption{grid-column:1/-1;margin-top:var(--space-lg);font-size:var(--text-sm);color:var(--muted);text-align:right;text-wrap:balance}
+.desk-card{
+  aspect-ratio:148/210;width:100%;border-radius:6px;overflow:hidden;transform:rotate(-4deg);transform-origin:60% 60%;
+  display:grid;background:var(--qr-paper);box-shadow:var(--edge-stock),26px 30px 44px -26px oklch(var(--shade) / .55),10px 10px 18px -12px oklch(var(--shade) / .4);
+}
+html[data-theme=dark] .desk-card,html[data-theme=dark] .phone{--shade:4% .01 40}
+.desk-card .qc{width:100%;height:100%}
+/* Telefonul: o singură ramă de cerneală; în ea, pagina de notare reală, în tema vizitatorului */
+.phone{position:relative;z-index:1;margin-left:calc(-1 * var(--space-lg));padding:var(--space-xs);border-radius:38px;background:var(--phone);box-shadow:22px 26px 44px -24px oklch(var(--shade) / .6),8px 8px 16px -10px oklch(var(--shade) / .45)}
+.phone-screen{border-radius:30px;padding:var(--space-2xl) var(--space-md) var(--space-xl);text-align:center;background-color:var(--card);background-image:var(--tex-cotton);color:var(--ink);overflow:hidden}
+.phone-q{margin:0;font:680 1.5rem/1.08 var(--display);letter-spacing:-.012em;text-wrap:balance}
+.phone-sub{margin:var(--space-xs) 0 0;font-size:.95rem}
+.phone .stars{margin-top:var(--space-md);gap:0}
+.phone .star{padding:var(--space-3xs)}
+.phone .star-label{margin:0;font-size:.95rem}
+.phone .google-invite,.equal-sheet .google-invite{font-size:.88rem;line-height:1.4}
+.phone .btn.google-cta,.equal-sheet .btn.google-cta{min-height:52px;padding-inline:var(--space-xs);gap:var(--space-xs);font-size:.94rem;cursor:default;white-space:nowrap}
+.phone .btn.google-cta:hover,.equal-sheet .btn.google-cta:hover{background:var(--action);transform:none}
+.phone-panels{display:grid;margin-top:var(--space-md);padding-top:var(--space-md);border-top:1px solid var(--line);text-align:left}
+.phone-panels > div{grid-area:1/1;visibility:hidden}
+.phone-panels > .on{visibility:visible;animation:note-in .3s var(--ease)}
+.phone-h{margin:0 0 var(--space-2xs);font-weight:600;line-height:1.25}
+.phone-panels .muted{margin:0;font-size:.9rem;line-height:1.4}
+/* O singură așezare la încărcare: cardul și telefonul ajung pe birou */
+@keyframes settle-card{from{transform:translate(-18px,22px) rotate(-8deg)}to{transform:rotate(-4deg)}}
+@keyframes settle-phone{from{transform:translateY(34px)}to{transform:none}}
+.hero .desk-card{animation:settle-card .75s var(--ease) both}
+.hero .phone{animation:settle-phone .75s var(--ease) .06s both}
+@media (max-width:60rem){
+  .hero{grid-template-columns:minmax(0,1fr);gap:var(--space-2xl);min-height:0;padding-block:var(--space-2xl)}
+  .hero-copy{max-width:640px}
+  .desk{justify-self:center}
+}
+@media (max-width:40rem){
+  .hero{gap:var(--space-xl);padding-block:var(--space-xl) var(--space-2xl)}
+  .hero-ctas .btn{flex:1 1 100%}
+  .desk{grid-template-columns:minmax(0,1fr);justify-items:center}
+  .desk-card{width:78%;margin-right:12%}
+  .phone{width:min(100%,320px);margin:0 0 0 4%}
+  .desk figcaption{text-align:center}
+}
+
+/* ---------- Placa de cerneală: 1★ = 5★ ---------- */
+.board{background:var(--board);color:var(--ink)}
+.trust{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gap-columns);row-gap:var(--space-2xl);padding-block:var(--section-gap-s)}
+.trust h2{grid-column:1/-1;font-size:var(--text-display);line-height:.98;letter-spacing:-.018em;max-width:14ch}
+.equal{grid-column:1/9;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--space-lg)}
+.equal-sheet{padding:var(--space-lg) var(--space-lg) var(--space-lg);text-align:center;--shade:4% .01 40}
+.equal-sheet:first-child{transform:rotate(-1.5deg)}
+.equal-sheet:last-child{transform:rotate(1.2deg)}
+.equal-label{margin:var(--space-sm) 0 0;font:680 1.7rem/1.05 var(--display);letter-spacing:-.012em}
+/* Semnul egal: două bare coral */
+.equal-sign{display:grid;gap:var(--space-sm);width:56px}
+.equal-sign::before,.equal-sign::after{content:"";height:12px;border-radius:2px;background:var(--accent)}
+.trust-list{grid-column:9/-1;list-style:none;margin:0;padding:0;align-self:center;padding-left:var(--space-lg)}
+.trust-list li{padding-block:20px;border-top:1px solid var(--line-strong)}
+.trust-list li:first-child{border-top:0;padding-top:0}
+.trust-list li:last-child{padding-bottom:0}
+.trust-list p{margin:var(--space-xs) 0 0}
+@media (max-width:75rem){.equal{grid-column:1/-1}.trust-list{grid-column:1/-1;padding-left:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap-columns)}.trust-list li,.trust-list li:first-child{border-top:1px solid var(--line-strong);padding-block:20px 0}}
+@media (max-width:48rem){.trust-list{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:40rem){.equal{grid-template-columns:minmax(0,1fr);justify-items:center;gap:var(--space-md)}.equal-sheet{width:100%;max-width:340px}.trust{row-gap:var(--space-xl)}}
+
+/* ---------- Trei pași: interfața reală, pe foi ---------- */
+.how{padding-block:var(--section-gap)}
+.visit{list-style:none;counter-reset:step;margin:var(--space-2xl) 0 0;padding:0;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,4fr);gap:var(--gap-columns)}
+.visit li{counter-increment:step;display:grid;grid-template-rows:auto auto auto;align-content:start;gap:var(--space-sm)}
+.visit li:nth-child(2){margin-top:var(--space-2xl)}
+.visit li:nth-child(3){margin-top:var(--space-lg)}
+.visit h3{display:flex;gap:var(--space-sm);align-items:baseline;margin-top:var(--space-lg)}
+.visit h3::before{content:counter(step);font:680 2.6rem/.8 var(--display);letter-spacing:-.04em;color:var(--accent);font-variant-numeric:tabular-nums}
+.visit p{margin:0}
+.step-sheet{display:grid;align-content:space-between;justify-items:start;gap:var(--space-md);min-height:320px;padding:var(--space-lg)}
+.visit li:nth-child(1) .step-sheet{transform:rotate(-1.4deg)}
+.visit li:nth-child(2) .step-sheet{transform:rotate(1deg)}
+.visit li:nth-child(3) .step-sheet{transform:rotate(-.7deg)}
+.step-label{font-weight:600;color:var(--muted);font-size:var(--text-sm)}
+.step-text{font-size:1.25rem;line-height:1.4;align-self:start;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;line-clamp:6;overflow:hidden;overflow-wrap:break-word}
+.step-sheet .btn{cursor:default}
+.step-sheet .btn:hover{transform:none}
+@media (max-width:60rem){.visit{grid-template-columns:minmax(0,1fr);gap:var(--space-2xl)}.visit li,.visit li:nth-child(n){margin-top:0;max-width:560px}.step-sheet{min-height:240px}}
+
+/* ---------- Funcții: panoul rămâne pe loc, lista trece pe lângă el ---------- */
+.features{padding-block:0 var(--section-gap-l);display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gap-columns);row-gap:var(--space-2xl);align-items:start}
+.split-head{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:end;row-gap:var(--space-md)}
+.split-head h2{grid-column:1/8}
+.split-head .lead{grid-column:8/-1}
+.inbox{grid-column:1/8;position:sticky;top:var(--space-3xl);margin:0;min-width:0}
+.inbox .card{margin:0;padding:var(--space-xl)}
+.inbox figcaption{margin-top:var(--space-md);font-size:var(--text-sm);color:var(--muted)}
+.inbox-range{margin:var(--space-2xs) 0 0;font-size:.95rem}
+.inbox-biz{margin:0;font:680 2rem/1.05 var(--display);letter-spacing:-.03em}
+.inbox .kpis{grid-template-columns:repeat(3,minmax(0,1fr));margin:var(--space-lg) 0;padding:0;background:none;box-shadow:none;border-radius:0}
+.inbox .kpi:nth-child(n){border-top:0;border-left:1px solid var(--line)}
+.inbox .kpi:first-child{padding-left:0;border-left:0}
+.inbox .kpi-value{font-size:clamp(2.4rem,4.4vw,4rem)}
+.inbox .trend{height:112px;margin:0 0 var(--space-lg)}
+.inbox .btn{cursor:default}
+.inbox .btn:hover{transform:none}
+.feature-rows{grid-column:8/-1;list-style:none;margin:0;padding:0}
+.feature-rows li{padding-block:var(--space-lg);border-top:1px solid var(--line-strong)}
+.feature-rows li:first-child{padding-top:0;border-top:0}
+.feature-rows p{margin:var(--space-xs) 0 0}
+@media (max-width:60rem){.split-head h2,.split-head .lead,.inbox,.feature-rows{grid-column:1/-1}.inbox{position:static}}
+@media (max-width:40rem){.inbox .card{padding:var(--space-md)}.inbox .kpi{padding:0 var(--space-xs)}}
+
+/* ---------- Ce urmează ---------- */
+.band{background:var(--bg-2);color:var(--ink)}
+.roadmap{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--space-2xl) var(--gap-columns);padding-block:var(--section-gap-s)}
+.roadmap > div{grid-column:1/6;display:grid;gap:var(--space-md);align-content:start}
+.roadmap ul{grid-column:6/-1;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xl)}
+.roadmap li{padding-top:var(--space-md);border-top:2px solid var(--ink)}
+.roadmap li p{margin:var(--space-sm) 0 0}
+@media (max-width:60rem){.roadmap > div,.roadmap ul{grid-column:1/-1}}
+@media (max-width:22.5rem){.phone .btn.google-cta,.equal-sheet .btn.google-cta{font-size:.84rem;gap:var(--space-2xs);padding-inline:var(--space-2xs)}.phone .g-badge,.equal-sheet .g-badge{width:24px;height:24px}.phone .google-cta > svg,.equal-sheet .google-cta > svg{width:13px}}
+@media (max-width:40rem){.roadmap ul{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Încheierea ---------- */
+.close{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--space-xl) var(--gap-columns);align-items:end;padding-block:var(--section-gap-l)}
+.close h2{font-size:clamp(3rem,7.4vw,7.5rem);line-height:.92;letter-spacing:-.026em;max-width:9ch}
+.close > div{display:grid;gap:var(--space-lg)}
+@media (max-width:60rem){.close{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Subsol: numele mare, linkurile, datele firmei ---------- */
+.site-footer{border-top:1px solid var(--line-strong)}
+.site-footer-in{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--space-xl) var(--gap-columns);padding-block:var(--space-2xl) var(--space-xl);align-items:end}
+.footer-mast{grid-column:1/8;color:var(--ink);text-decoration:none;line-height:1}
+.footer-mast .brand-name{font-size:clamp(4rem,12vw,11rem);line-height:.8;letter-spacing:-.045em}
+.site-footer-links{grid-column:8/-1;display:flex;flex-wrap:wrap;gap:0 var(--space-lg);justify-content:flex-end}
+.site-footer-links a,.footer-signout{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font:400 1rem/1.2 var(--font);text-decoration:none;white-space:nowrap}
+.footer-signout{background:none;border:0;padding:0;cursor:pointer}
+.footer-signout:disabled{cursor:progress;color:var(--muted)}
+.site-footer-links a:hover,.footer-signout:hover:not(:disabled){text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:.2em}
+.site-legal{grid-column:1/-1;display:grid;gap:var(--space-2xs);font-size:var(--text-sm)}
+.site-legal p{margin:0;overflow-wrap:anywhere}
+.site-contact{font-size:1rem}
+@media (max-width:60rem){.footer-mast,.site-footer-links{grid-column:1/-1;justify-content:flex-start}}
+/* Stare de autentificare necunoscută (primele milisecunde): locul rămâne rezervat, butonul nu se vede */
+.auth-pending{visibility:hidden}
+
+/* ---------- /pricing: prețul pe placă ---------- */
+.back-link{display:inline-flex;align-items:center;gap:var(--space-2xs);min-height:44px;color:var(--muted);text-decoration:none;font-weight:400}
+.back-link:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent)}
+.pricing{padding-block:var(--space-lg) var(--section-gap-s)}
+.price-head{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--space-lg) var(--gap-columns);align-items:end;margin:var(--space-lg) 0 var(--space-2xl)}
+.price-head .lead{margin-top:var(--space-md)}
+.pricing-pilot{margin:0;padding-left:0;max-width:52ch;color:var(--ink-2)}
+.price-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--space-lg) var(--gap-columns);align-items:start}
+.price-card{display:flex;flex-direction:column;padding:var(--space-xl);border-radius:var(--radius);min-width:0}
+.price-start{background:var(--board);grid-row:1/span 2}
+.price-pro{margin-top:var(--space-2xl)}
+.price-pro .price-list li{font-size:1.06rem}
+.price-card h2{font-size:var(--text-section)}
+.price-tag{margin:var(--space-xs) 0 0}
+.price{margin:var(--space-xl) 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-xs) var(--space-sm)}
+.price strong{font:680 1.9rem/1 var(--display);letter-spacing:-.03em;color:var(--ink)}
+.price-n{font-size:clamp(5.5rem,9vw,8.5rem);line-height:.78;letter-spacing:-.045em;margin-right:.04em}
+.price-start .price-n{font-size:clamp(7rem,17vw,16rem)}
+.price-loc{margin:var(--space-lg) 0 0}
+.price-plus{margin:var(--space-lg) 0 0;font-weight:600}
+.price-list{list-style:none;margin:var(--space-lg) 0 var(--space-xl);padding:0}
+.price-list li{display:flex;gap:var(--space-sm);align-items:flex-start;min-width:0;overflow-wrap:break-word;padding-block:var(--space-sm);border-top:1px solid var(--line)}
+.price-start .price-list li{border-color:var(--line-strong)}
+.price-list .soon{margin:0 0 0 var(--space-3xs)}
+.price-check{flex:none;display:inline-flex;margin-top:var(--space-2xs);color:var(--accent)}
+.price-cta{margin-top:auto;display:grid;gap:var(--space-sm);justify-items:start}
+.price-cta p{margin:0;font-size:var(--text-sm)}
+.pricing-beta{margin:0;max-width:60ch;font-size:var(--text-sm)}
+.price-extra,.price-rows{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--space-lg) var(--gap-columns);margin-top:var(--section-gap-s);padding-top:var(--space-lg);border-top:2px solid var(--ink)}
+.price-extra .muted{margin:var(--space-sm) 0 0}
+.price-list.every{margin:0}
+.price-list.every li{font-size:var(--text-lead);line-height:1.4;padding-block:var(--space-md)}
+.price-list.every li:first-child{border-top:0;padding-top:0}
+.faq details{border-top:1px solid var(--line-strong)}
+.faq details:first-child{border-top:0}
+.faq summary{display:flex;justify-content:space-between;align-items:center;gap:var(--space-md);min-height:72px;cursor:pointer;list-style:none;font-size:var(--text-title);font-weight:600;line-height:1.2;letter-spacing:-.012em}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";flex:none;width:12px;height:12px;margin-right:var(--space-2xs);border:solid var(--accent);border-width:0 2.5px 2.5px 0;transform:translateY(-3px) rotate(45deg);transition:transform var(--dur-short) var(--ease)}
+.faq details[open] summary::after{transform:translateY(3px) rotate(225deg)}
+.faq summary:hover{text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:.2em}
+.faq details p{margin:0;padding:0 var(--space-xl) var(--space-lg) 0;max-width:65ch}
+@media (max-width:60rem){.price-head,.price-grid,.price-extra,.price-rows{grid-template-columns:minmax(0,1fr)}.price-start{grid-row:auto}.price-pro{margin-top:0}.price-card{padding:var(--space-lg)}}
+@media (max-width:40rem){.price-card{padding:var(--space-lg) var(--space-md)}.price-cta{justify-items:stretch}}
+
+/* ---------- Pagini legale: cuprinsul rămâne în stânga ---------- */
+.legal{padding-block:var(--space-lg) var(--section-gap-s)}
+.legal-card{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);column-gap:var(--space-2xl)}
+.legal-card > *{grid-column:2;min-width:0}
+/* Textul rămâne la o măsură citibilă; tabelele folosesc toată coloana */
+.legal-card > p,.legal-card section > :not(table){max-width:72ch}
+.legal-card > h1{grid-column:1/-1;max-width:16ch;margin:var(--space-lg) 0 var(--space-xl)}
+.legal-date{margin:0 0 var(--space-sm)}
+.legal-intro{font-size:var(--text-lead);line-height:1.5}
+.legal-card h2{font-size:clamp(1.5rem,1.1rem + 1vw,2.1rem);line-height:1.12;letter-spacing:-.022em;max-width:26ch;margin:var(--space-2xl) 0 var(--space-sm)}
+.legal-card h3{font-size:1.12rem;margin:var(--space-lg) 0 var(--space-xs)}
+.legal-card p{overflow-wrap:anywhere}
+.legal-card ul{margin:0 0 var(--space-md);padding-left:1.25em}
+.legal-card li{margin:0 0 var(--space-xs);overflow-wrap:anywhere}
+.legal-card li::marker{color:var(--accent)}
+.legal-quote{margin:var(--space-md) 0;padding:var(--space-lg);border-radius:var(--radius-sm);background:var(--soft)}
+.legal-quote p{margin:0;font-weight:600}
+/* Tabele (cookie-uri, furnizori): pe ecrane înguste fiecare rând devine un bloc, cu eticheta coloanei lângă valoare */
+.legal-table{width:100%;margin:var(--space-lg) 0;border-collapse:collapse;font-size:.92rem;line-height:1.45}
+.legal-table caption{text-align:left;font-weight:600;font-size:1.02rem;padding:0 0 var(--space-xs)}
+.legal-table th,.legal-table td{text-align:left;vertical-align:top;padding:var(--space-sm) var(--space-sm) var(--space-sm) 0;border-top:1px solid var(--line-strong);overflow-wrap:break-word}
+.legal-table thead th{border-top:0;color:var(--muted);font-weight:400;font-size:var(--text-sm)}
+/* Doar cheile lungi (funnel:google_click:<slug>) se pot rupe oriunde; celelalte coloane păstrează cuvintele întregi */
+.legal-table tbody th{font-weight:600;min-width:112px;overflow-wrap:anywhere}
+.legal-toc{grid-column:1;grid-row:2/span 40;align-self:start;position:sticky;top:var(--space-3xl);max-height:calc(100dvh - 120px);overflow-y:auto;padding-right:var(--space-md)}
+.legal-toc-h{font-weight:600;margin:0 0 var(--space-xs)}
+.legal-toc ol{margin:0;padding-left:1.7em}
+.legal-toc li{margin:0;padding:var(--space-2xs) 0 var(--space-2xs) var(--space-2xs)}
+.legal-toc li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
+.legal-toc a{color:var(--ink-2);text-decoration:none}
+.legal-toc a:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent)}
+.legal-contact{margin-top:var(--space-2xl);padding-top:var(--space-md);border-top:2px solid var(--ink)}
+@media (max-width:60rem){
+  .legal-card{grid-template-columns:minmax(0,1fr)}
+  .legal-card > *,.legal-toc{grid-column:1}
+  .legal-toc{grid-row:auto;position:static;max-height:none;margin:var(--space-md) 0;padding:var(--space-md) 0 0;border-top:1px solid var(--line-strong)}
+}
+@media (max-width:760px){
+  .legal-table,.legal-table caption,.legal-table tbody,.legal-table tr,.legal-table th,.legal-table td{display:block}
+  .legal-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .legal-table tbody tr{border-top:1px solid var(--line-strong);padding:var(--space-sm) 0}
+  .legal-table tbody th{border:0;padding:0 0 var(--space-2xs);font-size:1rem}
+  .legal-table td{border:0;padding:var(--space-3xs) 0}
+  .legal-table td::before{content:attr(data-label) ": ";color:var(--muted);font-weight:400}
+}
+
+/* ---------- Autentificare: formularul pe hârtie, lângă placa cu cardul tipărit ---------- */
+.auth-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100dvh}
+.auth-page .site-nav{grid-column:1/-1}
+.auth-wrap{width:100%;max-width:500px;margin:auto;padding:var(--space-xl) var(--gutter);min-width:0}
+.auth-page .site-nav-in{gap:var(--space-xs)}
+.auth-card{padding:var(--space-xl);margin:0}
+.site .auth-card h1{font-size:clamp(2.1rem,1.5rem + 1.8vw,2.9rem);line-height:1;outline:none;max-width:none;margin:0 0 var(--space-xs)}
+.auth-sub{margin:0 0 var(--space-lg)}
+.auth-legal{margin:var(--space-md) auto 0;text-align:center;font-size:var(--text-sm);max-width:360px}
+.auth-legal a{font-weight:600}
+.auth-desk{position:relative;display:grid;justify-items:center;align-content:center;gap:var(--space-2xl);overflow:hidden;padding:var(--space-2xl) var(--gutter)}
+.auth-desk .desk-card{width:min(100%,380px,46dvh);--shade:3% .01 40}
+.auth-line{margin:0;max-width:12ch;text-align:center;font:680 clamp(2rem,3.2vw,3.2rem)/1 var(--display);letter-spacing:-.018em;text-wrap:balance}
+@media (max-width:60rem){.auth-page{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;min-height:0}.auth-desk{display:none}.auth-wrap{padding:var(--space-xl) var(--gutter)}}
+@media (max-width:30rem){.auth-card{padding:var(--space-lg) 20px}}
+.btn-google{
+  display:flex;align-items:center;justify-content:center;gap:var(--space-sm);width:100%;min-height:48px;padding:var(--space-sm) var(--space-md);
+  border:0;border-radius:var(--radius-sm);background-color:var(--card);background-image:var(--tex-cotton);color:var(--ink);font:600 1rem/1.2 var(--font);cursor:pointer;
+  box-shadow:var(--edge-stock),var(--cast-stock);transition:box-shadow var(--dur-short) var(--ease);
+}
+.btn-google svg{flex:none}
+.btn-google:hover{box-shadow:var(--edge-stock),var(--cast-lift)}
+.btn-google:active{box-shadow:var(--press-groove)}
+.btn-google:disabled,.btn-google:disabled:hover{color:var(--muted);cursor:not-allowed;box-shadow:var(--press-groove)}
+/* Logo-ul Google pe fundal închis: mic disc alb, ca G-ul multicolor să rămână lizibil */
+html[data-theme=dark] .btn-google svg{background:var(--g-plate);border-radius:50%;padding:var(--space-3xs);width:22px;height:22px}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) .btn-google svg{background:var(--g-plate);border-radius:50%;padding:var(--space-3xs);width:22px;height:22px}}
+.auth-or{display:flex;align-items:center;gap:var(--space-sm);margin:var(--space-md) 0 var(--space-3xs);color:var(--muted);font-size:var(--text-sm);font-weight:400}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line-strong)}
+.auth-form label:first-child{margin-top:var(--space-sm)}
+.auth-label-row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-sm);margin:var(--space-md) 0 var(--space-xs)}
+.auth-label-row label{margin:0}
+.auth-link{background:none;border:0;padding:0 var(--space-3xs);min-height:44px;margin-block:calc(-1 * var(--space-sm));font:inherit;font-size:.94rem;font-weight:600;color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:1.5px;text-underline-offset:.24em;border-radius:4px}
+.auth-link:hover{text-decoration-thickness:2.5px}
+.auth-submit{margin-top:var(--space-lg)}
+.auth-switch{margin:var(--space-lg) 0 0;text-align:center;color:var(--muted)}
+.auth-alert{margin:0 0 var(--space-md);padding:var(--space-sm);border-radius:var(--radius-input);background:var(--bad-50);color:var(--bad);font-weight:400;overflow-wrap:anywhere}
+.auth-ok{margin:var(--space-sm) 0 0;color:var(--good);font-weight:600;font-size:.94rem}
+.auth-done{display:flex;flex-direction:column;align-items:center;text-align:center}
+.auth-done h1{margin-top:var(--space-sm)}
+.auth-done p{margin:var(--space-xs) 0 0;overflow-wrap:anywhere}
+.auth-done .btn-block{margin-top:20px}
+.auth-done .link-btn{margin-top:var(--space-xs);min-height:44px}
+.auth-done .auth-alert{margin:var(--space-md) 0 0;width:100%}
+.auth-notice{margin:0 0 var(--space-md);padding:var(--space-sm);border-radius:var(--radius-input);background:var(--good-50);color:var(--good);font-weight:400;overflow-wrap:anywhere}
+.auth-cancel{display:flex;min-height:44px;margin:var(--space-sm) auto 0}
+.auth-small{font-size:.9rem}
+.auth-checking{text-align:center;margin:var(--space-xs) 0}
+.pw-wrap{position:relative}
+.pw-wrap input{padding-right:var(--space-2xl)}
+.pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;background:none;border:0;border-radius:var(--radius-input);color:var(--muted);cursor:pointer}
+.pw-eye:hover{color:var(--ink);background:var(--soft)}

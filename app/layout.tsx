@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { I18nProvider } from "@/lib/i18n";
 import { APP_DESCRIPTION, APP_DOMAIN, APP_NAME } from "@/lib/site-config";
 import TopBar from "@/components/TopBar";
+import { fontVars } from "./fonts";
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_DOMAIN),
@@ -18,7 +19,7 @@ const themeScript = `try{var t=localStorage.getItem("theme");if(t==="light"||t==
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={fontVars} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

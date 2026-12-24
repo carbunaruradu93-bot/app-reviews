@@ -10,6 +10,7 @@ import { LEGAL, type LegalBlock, type LegalKind, type LegalTable } from "@/lib/l
 import { DELETION_DAYS, GDPR_EMAIL, LEGAL_ENTITY, LEGAL_UPDATED, RETENTION, SECURITY_EMAIL } from "@/lib/legal-entity";
 import { useDocTitle } from "@/components/useDocTitle";
 import SiteNav, { SiteFooter } from "@/components/SiteNav";
+import { BackIcon } from "@/components/icons";
 import { APP_DOMAIN, APP_NAME, CONTACT_EMAIL } from "@/lib/site-config";
 
 const fmt = (d: string, locale: string) =>
@@ -82,11 +83,11 @@ export default function LegalPage({ kind, year }: { kind: LegalKind; year: numbe
     <div className="site">
       <SiteNav />
       <article className="site-wrap legal" lang={lang}>
-        <Link href="/" className="back-link">← {t.site.backHome}</Link>
-        <div className="site-card legal-card">
+        <Link href="/" className="back-link"><BackIcon /> {t.site.backHome}</Link>
+        <div className="legal-card">
           <h1>{doc.title}</h1>
-          <p className="muted">{t.site.lastUpdated(fmt(LEGAL_UPDATED, lang === "en" ? "en-US" : t.dateLocale))}</p>
-          <p><Rich text={doc.intro} /></p>
+          <p className="muted legal-date">{t.site.lastUpdated(fmt(LEGAL_UPDATED, lang === "en" ? "en-US" : t.dateLocale))}</p>
+          <p className="legal-intro"><Rich text={doc.intro} /></p>
           <nav className="legal-toc" aria-label={t.site.legalToc}>
             <p className="legal-toc-h">{t.site.legalToc}</p>
             <ol>

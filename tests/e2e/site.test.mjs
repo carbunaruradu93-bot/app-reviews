@@ -204,3 +204,22 @@ test("dashboard confirmations: focus goes to Cancel, Esc cancels and returns to 
     assert.equal(await page.locator("dialog[open]").count(), 0);
   });
 });
+
+test("print: every paper format is exactly one page, options work from the keyboard", { skip }, async () => {
+  await open("/dashboard/print", { lang: "ro", owner: true, width: 1280 }, async (page) => {
+    const copies = { A5: 1, TENT: 2, A4: 1, "2A5": 2, "4A6": 4 };
+    const papers = page.locator("input[name=print-paper]");
+    await papers.first().focus();
+    for (const [i, [paper, n]] of Object.entries(copies).entries()) {
+      if (i) await page.keyboard.press("ArrowRight");
+      await page.locator(`.print-sheet[data-paper="${paper}"]`).waitFor();
+      assert.equal(await page.locator(".print-sheet .qc").count(), n, paper);
+      const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+      assert.equal((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length, 1, `${paper}: one page`);
+    }
+    // Alb-negru: culoarea de accent nu se mai poate alege, iar cardul nu o primește
+    await page.locator("input[name=print-look]").nth(2).check({ force: true });
+    assert.ok(await page.locator("input[name=print-accent]").first().isDisabled());
+    assert.doesNotMatch(await page.locator(".print-sheet .qc").first().getAttribute("style") ?? "", /--pc-accent/);
+  });
+});

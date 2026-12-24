@@ -5,6 +5,10 @@ import { useI18n, LangToggle } from "@/lib/i18n";
 import ThemeToggle from "./ThemeToggle";
 import { GoogleG } from "./icons";
 import BrandMark from "./BrandMark";
+import QrCard from "./QrCard";
+import DemoQr from "./DemoQr";
+import { APP_DOMAIN } from "@/lib/site-config";
+import "@/app/site.css";
 
 // Cadrul comun pentru /login și /reset-password: bara ca pe „/”, card centrat, notă legală.
 // Rădăcina .site ascunde bara .top a aplicației (vezi globals.css).
@@ -13,7 +17,7 @@ import BrandMark from "./BrandMark";
 export default function AuthShell({ children, onBrandClick, legalNote = true }: {
   children: React.ReactNode; onBrandClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void; legalNote?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const a = t.auth;
   return (
     <div className="site auth-page">
@@ -26,6 +30,7 @@ export default function AuthShell({ children, onBrandClick, legalNote = true }: 
           </div>
         </div>
       </header>
+      {/* Biroul cu cardul tipărit: decorativ, doar pe ecrane late (CSS); formularul e primul în ordinea de citire */}
       <div className="auth-wrap">
         <div className="card auth-card">{children}</div>
         {legalNote && (
@@ -33,6 +38,13 @@ export default function AuthShell({ children, onBrandClick, legalNote = true }: 
             {a.legal} <Link href="/terms">{a.terms}</Link> {a.and} <Link href="/privacy">{a.privacy}</Link>.
           </p>
         )}
+      </div>
+      <div className="auth-desk board on-board" aria-hidden="true">
+        <div className="desk-card on-paper">
+          <QrCard lang={lang} name={t.site.previewBiz} logoUrl={null} url={APP_DOMAIN} look="classic" headline={0} showLink showBadge={false}
+            accent="espresso" logoShape="rounded" qr={<DemoQr />} />
+        </div>
+        <p className="auth-line">{t.site.heroTitle}</p>
       </div>
     </div>
   );

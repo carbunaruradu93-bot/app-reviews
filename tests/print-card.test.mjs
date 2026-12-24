@@ -1,13 +1,11 @@
-// Cardul QR de printat: culori de accent sigure la print, variabile CSS per stil. npm test
+// Cardul QR de printat: culori de accent sigure la print, variabile CSS per stil, formate de hârtie. npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACCENTS, ACCENT_IDS, DEFAULT_ACCENT, STAR_COLOR, cardVars, contrastRatio, isAccentId } from "../lib/print-card.ts";
+import { ACCENTS, ACCENT_IDS, DEFAULT_ACCENT, LOOKS, PAPERS, cardVars, contrastRatio, isAccentId } from "../lib/print-card.ts";
 
-test("six accent presets, emerald (e-Kudos) is the default", () => {
-  assert.deepEqual(ACCENT_IDS, ["emerald", "charcoal", "forest", "navy", "burgundy", "espresso"]);
-  assert.equal(DEFAULT_ACCENT, "emerald");
-  assert.equal(ACCENTS.emerald.accent, "#1f6f5c"); // culoarea de până acum
-  assert.equal(ACCENTS.emerald.dark, "#173a34");
+test("seven accent presets, coral (e-Kudos) is the default", () => {
+  assert.deepEqual(ACCENT_IDS, ["coral", "charcoal", "emerald", "forest", "navy", "burgundy", "espresso"]);
+  assert.equal(DEFAULT_ACCENT, "coral");
   assert.ok(isAccentId("navy") && !isAccentId("pink") && !isAccentId(undefined) && !isAccentId("toString"));
 });
 
@@ -17,26 +15,26 @@ test("contrastRatio matches WCAG reference values", () => {
   assert.equal(Math.round(contrastRatio("#ffffff", "#767676") * 100) / 100, 4.54);
 });
 
-test("every preset is dark and print-safe: white text >= 4.5:1, icons on soft >= 3:1", () => {
+test("every preset is print-safe: the white text and the star outlines read on it and on white paper", () => {
   for (const id of ACCENT_IDS) {
-    const a = ACCENTS[id];
-    for (const hex of [a.accent, a.dark, a.soft]) assert.match(hex, /^#[0-9a-f]{6}$/, `${id} ${hex}`);
-    assert.ok(contrastRatio("#ffffff", a.accent) >= 4.5, `${id}: white on accent ${contrastRatio("#ffffff", a.accent).toFixed(2)}`);
-    assert.ok(contrastRatio("#ffffff", a.dark) >= 7, `${id}: white on dark header ${contrastRatio("#ffffff", a.dark).toFixed(2)}`);
-    assert.ok(contrastRatio(a.accent, a.soft) >= 3, `${id}: icon on soft ${contrastRatio(a.accent, a.soft).toFixed(2)}`);
-    assert.ok(contrastRatio(STAR_COLOR.onDark, a.dark) >= 3, `${id}: stars on dark header ${contrastRatio(STAR_COLOR.onDark, a.dark).toFixed(2)}`);
+    assert.match(ACCENTS[id], /^#[0-9a-f]{6}$/, id);
+    assert.ok(contrastRatio("#ffffff", ACCENTS[id]) >= 4.5, `${id}: ${contrastRatio("#ffffff", ACCENTS[id]).toFixed(2)}`);
   }
-  assert.ok(contrastRatio(STAR_COLOR.light, "#ffffff") >= 2.5, "gold stars still visible on white paper");
-  assert.ok(contrastRatio(STAR_COLOR.mono, "#ffffff") >= 15);
 });
 
-test("cardVars: classic uses the accent, dark header the darker shade, B&W ignores the accent", () => {
-  assert.deepEqual(cardVars("classic", "navy"), { "--pc-accent": "#1f3a6b", "--pc-accent-soft": "#e7ebf4", "--pc-star": STAR_COLOR.light });
-  assert.deepEqual(cardVars("dark", "navy"), { "--pc-accent": "#15274a", "--pc-accent-soft": "#e7ebf4", "--pc-star": STAR_COLOR.onDark });
+test("cardVars: paper and full colour use the accent, B&W ignores it, the QR code never gets it", () => {
+  for (const look of ["classic", "dark"]) assert.deepEqual(cardVars(look, "navy"), { "--pc-accent": "#1f3a6b" });
   assert.deepEqual(cardVars("mono", "burgundy"), {});
-  assert.equal(cardVars("classic", "bogus")["--pc-accent"], ACCENTS.emerald.accent);
-  // QR-ul nu primește niciodată accentul: variabilele nu ating culorile codului
-  for (const id of ACCENT_IDS) for (const look of ["classic", "dark", "mono"]) {
-    assert.ok(!Object.keys(cardVars(look, id)).some((k) => /qr/i.test(k)));
+  assert.equal(cardVars("classic", "bogus")["--pc-accent"], ACCENTS.coral);
+  for (const id of ACCENT_IDS) for (const look of LOOKS) assert.ok(!Object.keys(cardVars(look, id)).some((k) => /qr/i.test(k)));
+});
+
+test("paper formats: the cards fill the printed sheet, every card keeps the A-series proportion", () => {
+  const sheet = { "A5 portrait": [148, 210], "A4 portrait": [210, 297], "A4 landscape": [297, 210] };
+  for (const [id, p] of Object.entries(PAPERS)) {
+    const [w, h] = p.size, [sw, sh] = sheet[p.page];
+    assert.ok(Math.abs((w * h * p.copies) / (sw * sh) - 1) < 0.01, `${id} fills ${p.page}`);
+    assert.ok(Math.abs(Math.max(w, h) / Math.min(w, h) - Math.SQRT2) < 0.01, id);
+    assert.equal(!!p.landscape, w > h, id);
   }
 });
